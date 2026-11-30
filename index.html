@@ -4155,6 +4155,31 @@
       .callc.upd { background: var(--surface); border-color: var(--info); }
       .tqr .qrbox { width: 110px; height: 110px; overflow: hidden; display: grid; place-items: center; }
       .tqr .qrbox > * { max-width: 110px; max-height: 110px; }
+
+      /* Kendi online siparişimiz paneli */
+      .panel.onl { display: grid; gap: 14px; }
+      .onl-head { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; }
+      .onl-sw { flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--surface2); font-weight: 700; cursor: pointer; }
+      .onl-sw input { width: 18px; height: 18px; accent-color: var(--ok); }
+      .onl-sw.on { background: var(--accent-soft); color: var(--accent); }
+      .onl-link { padding: 14px; border-radius: var(--r); background: var(--accent-soft); display: grid; gap: 8px; }
+      .onl-url { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      .onl-url code { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; background: var(--surface); padding: 10px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; }
+      .onl-link small code { font-size: 12px; }
+      .onl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; }
+      .onl-card { border: 1px solid var(--line); border-radius: var(--r); padding: 14px; display: grid; gap: 10px; align-content: start; background: var(--surface); }
+      .onl-card.wide { grid-column: 1 / -1; }
+      .onl-card h4 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+      .onl-card h4 i { font-style: normal; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-fg); font-size: 13px; }
+      .pchip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1.5px solid var(--line); border-radius: 999px; cursor: pointer; font-size: 14px; }
+      .pchip.on { border-color: var(--accent); background: var(--accent-soft); }
+      .pchip input { accent-color: var(--accent); }
+      .onl-card .gform { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+      .onl-card .inunit { display: flex; align-items: center; gap: 6px; }
+      .onl-card .inunit input { width: 100%; min-width: 0; }
+      .onl-card .check { display: flex; gap: 8px; align-items: flex-start; }
+      .onl-grid { grid-template-columns: 1fr 1fr; }
+      @media (max-width: 900px) { .onl-grid { grid-template-columns: 1fr; } }
     </style>
   </head>
   <body>
@@ -6052,7 +6077,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202611301542";
+      const APP_BUILD = "202611301607";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -6074,37 +6099,57 @@
         setTimeout(checkUpdate, 8000);
       }
 
-      // ---------- Sıfırdan başla: demo verilerinin hepsi silinir, sadece bir yönetici kalır ----------
+      // ---------- Sıfırdan başla ----------
+      // wipeOps: satış, müşteri, istatistik ve demo kayıtları silinir; menü, reçete, malzeme kalır.
+      function wipeOps(keepId) {
+        S.orders.length = 0;
+        [CUSTOMERS, GIFTS, LOG, GIDER, REM, SHIFTS, STAFFNOTES, MSGLOG, QRQ, YEARP, RESV, WASTE, IKRAM, PURCH, SUPPLIERS, CAMPS].forEach(x => (x.length = 0));
+        // kasa kapalı başlar: ilk gün yönetici kasadaki nakdi sayıp açar
+        Object.assign(KASA, { open: false, openAt: 0, opening: 0, by: "", moves: [], hist: [] });
+        // cihaz ve platform bağlantıları kurulumda yapılır
+        DEV.forEach(d => (d.on = false));
+        ["trendyol", "yemeksepeti", "getir", "migros", "efat", "wa"].forEach(k => INTEG[k] && (INTEG[k].on = false));
+        DEVICES.splice(0, DEVICES.length, { id: 1, n: "Bu bilgisayar", t: "tarayıcı", on: true, me: true });
+        // personel: sadece bir yönetici kalır; diğerlerini kurulumda ekleyin
+        STAFF.splice(0, STAFF.length, ...STAFF.filter(x => x.id === keepId));
+        S.clean = true;
+      }
+      // wipeAll: menü dahil her şey silinir (tamamen boş restoran)
       function wipeAll(keepId) {
         PRODUCTS.length = 0;
         CATS.length = 0;
         Object.keys(ING).forEach(k => delete ING[k]);
         Object.keys(RECIPES).forEach(k => delete RECIPES[k]);
-        S.orders.length = 0;
-        CUSTOMERS.length = 0;
-        GIFTS.length = 0;
-        LOG.length = 0;
         HALLS.Salon = [];
         Object.keys(HALLS).forEach(h => h !== "Salon" && delete HALLS[h]);
+        MODS.length = 0;
         S.sel.clear();
-        // demo kayıtları da gider: giderler, hatırlatıcılar, vardiyalar, mesaj geçmişi, QR kuyruğu, kasa hareketleri
-        [GIDER, REM, SHIFTS, STAFFNOTES, MSGLOG, QRQ, YEARP].forEach(x => (x.length = 0));
-        KASA.moves = [];
-        KASA.hist = [];
-        // personel: sadece silen yönetici kalır; diğerlerini kurulumda ekleyin
-        STAFF.splice(0, STAFF.length, ...STAFF.filter(x => x.id === keepId));
-        [RESV, WASTE, IKRAM, PURCH, SUPPLIERS, MODS, CAMPS].forEach(x => (x.length = 0));
-        S.clean = true;
+        wipeOps(keepId);
       }
+      // Nazura'ya özel başlangıç: menü, reçeteler, malzemeler, seçenekler, ekstralar, masalar ve QR ayarları hazır;
+      // sipariş, satış, istatistik, müşteri ve demo personel yok. Stok miktarları sıfırdan sayılır.
+      function wipeKeepMenu(keepId) {
+        wipeOps(keepId);
+        Object.values(ING).forEach(i => {
+          i.s = 0;
+          i.use = 0;
+        });
+        SET.stockBlock = false; // stok sayılana kadar satış durmasın
+      }
+      // Stok bitince satış durur mu? (Ayarlar → İşletme)
+      const canSell = pid => (SET.stockBlock === false ? Infinity : canMake(pid));
 
       // İlk açılış (adres sonunda ?kurulum ve bu cihazda kayıt yok): demo yüklenmez, restoran sıfırdan kurulur
-      function firstRun() {
+      function firstRun(mode) {
         const adm = STAFF.find(x => x.role === "admin" && x.active) || STAFF[0];
-        wipeAll(adm.id);
+        if (mode === "nazura") wipeKeepMenu(adm.id);
+        else wipeAll(adm.id);
         ACTLOG.length = 0;
-        S.rname = "";
-        modal(`<h2>Yeni restoran kurulumu</h2><p class="hint" style="margin:0">Program bu bilgisayarda <b>boş</b> açılıyor. Önce restoranın adını ve yöneticinin giriş PIN'ini belirleyin; sonra kurulum sihirbazı menü, masa ve personeli adım adım sorar.</p>
-       ${fld("fr-r", "Restoran adı", '<input id="fr-r" maxlength="40" placeholder="Örn. Nazura Burger">')}
+        S.rname = mode === "nazura" ? "Nazura" : "";
+        S.firstMode = mode || "";
+        const nz = mode === "nazura";
+        modal(`<h2>${nz ? "Nazura · çalışmaya başla" : "Yeni restoran kurulumu"}</h2><p class="hint" style="margin:0">${nz ? `Menü, reçeteler, malzemeler, seçenekler, masalar ve QR menü <b>hazır</b> (${PRODUCTS.length} ürün, ${Object.keys(ING).length} malzeme). Sipariş, satış, müşteri ve örnek personel <b>yok</b>. Önce yöneticinin PIN'ini ve rapor şifresini belirleyin.` : "Program bu bilgisayarda <b>boş</b> açılıyor. Önce restoranın adını ve yöneticinin giriş PIN'ini belirleyin; sonra kurulum sihirbazı menü, masa ve personeli adım adım sorar."}</p>
+       ${fld("fr-r", "Restoran adı", `<input id="fr-r" maxlength="40" placeholder="Örn. Nazura Burger" value="${esc(S.rname)}">`)}
        ${fld("fr-n", "Yöneticinin adı", '<input id="fr-n" maxlength="30" placeholder="Örn. Ahmet">')}
        <div class="tf2">${fld("fr-p", "Yönetici PIN (4 rakam)", '<input id="fr-p" class="num" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password">')}${fld("fr-p2", "PIN tekrar", '<input id="fr-p2" class="num" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password">')}</div>
        ${fld("fr-rp", "Rapor şifresi (4–8 rakam; raporları ve işlem geçmişini açar)", '<input id="fr-rp" class="num" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password">')}
@@ -7954,7 +7999,7 @@
           .filter(p => p.cat === S.cat)
           .map(p => {
             const inCart = o.items.filter(i => i.pid === p.id && !i.sent).reduce((s, i) => s + i.qty, 0);
-            const cm = canMake(p.id),
+            const cm = canSell(p.id),
               left = cm === Infinity ? null : cm - inCart,
               opt = p.combo || modsFor(p).length;
             const tag =
@@ -9175,7 +9220,6 @@
           ["mods", "Seçenekler"],
           ["ekstra", "Ekstralar"],
           ["combo", "Menüler (kombo)"],
-          ["qr", "QR menü"],
           ["arsiv", "Arşiv"],
         ]
           .map(
@@ -9183,7 +9227,7 @@
               `<button class="tab ${t === k ? "on" : ""}" data-act="menuTab" data-s="${k}">${n}${k === "arsiv" && na ? ` <span class="num">(${na})</span>` : ""}</button>`,
           )
           .join("");
-        return `<div class="tabs">${tabs}</div>${t === "mods" ? modsBody() : t === "ekstra" ? extraBody() : t === "combo" ? comboBody() : t === "qr" ? qrMenuBody() : t === "arsiv" ? archBody() : menuPrices()}`;
+        return `<div class="tabs">${tabs}</div>${t === "mods" ? modsBody() : t === "ekstra" ? extraBody() : t === "combo" ? comboBody() : t === "arsiv" ? archBody() : menuPrices()}`;
       }
     </script>
 
@@ -9674,7 +9718,7 @@
         ]
           .map(([k, n]) => `<button class="tab ${S.rtab === k ? "on" : ""}" data-act="rtab" data-r="${k}">${n}</button>`)
           .join("")}</div>
-        <span class="hint">${period}${S.rtab === "gun" ? " · örnek veri" : S.rtab === "ay" ? " · geçmiş günler örnek veri" : S.rtab === "yil" ? " · geçmiş aylar örnek veri" : " · ayrıntılı analiz"}</span>${S.rtab === "gun" ? `<button class="btn pri" data-act="z" style="margin-left:auto">Gün sonu (Z) raporu</button>` : ""}</div>`;
+        <span class="hint">${period}${S.rtab === "analiz" ? " · ayrıntılı analiz" : S.clean ? "" : S.rtab === "gun" ? " · örnek veri" : S.rtab === "ay" ? " · geçmiş günler örnek veri" : " · geçmiş aylar örnek veri"}</span>${S.rtab === "gun" ? `<button class="btn pri" data-act="z" style="margin-left:auto">Gün sonu (Z) raporu</button>` : ""}</div>`;
         if (S.rtab === "analiz") return head + analizBody();
         const eq = `<section class="eq">
         <div class="eqc"><span class="lbl">Ciro</span><b class="num">${fmt(ciro)}</b></div><span class="eqop">−</span>
@@ -9912,11 +9956,12 @@
       // Ayarlar: вкладки настроек.
 
       function vDev() {
-        return `<p class="hint" style="margin:0 0 14px">Bu ekran gerçek bağlantıyı taklit eder. Canlı sistemde ÖKC, ödeme ve mali fiş için cihaz üreticisinin entegrasyonu üzerinden bağlanır; yazıcılar ağ veya USB ile.</p><div class="devs">${DEV.map(
+        const real = S.clean;
+        return `<p class="hint" style="margin:0 0 14px">${real ? "ÖKC (yazarkasa POS) ve yazıcı bağlantısı kurulumda cihaz üreticisinin entegrasyonuyla yapılır. Bağlanana kadar adisyon ve mutfak fişi bilgisayarın normal yazdırma penceresiyle basılır." : "Bu ekran gerçek bağlantıyı taklit eder. Canlı sistemde ÖKC, ödeme ve mali fiş için cihaz üreticisinin entegrasyonu üzerinden bağlanır; yazıcılar ağ veya USB ile."}</p><div class="devs">${DEV.map(
           d => `<div class="dev">
        <div class="split"><h3>${d.n}</h3><span class="dot" style="--c:${d.on ? "var(--ok)" : "var(--bad)"}">${d.on ? "Bağlı" : "Bağlı değil"}</span></div>
        <div class="hint">${d.m}</div><div>${d.d}</div>
-       ${testLine(d.id)}<div class="row"><button class="btn ghost" data-act="devToggle" data-d="${d.id}">${d.on ? "Bağlantıyı kes (demo)" : "Bağlan (demo)"}</button></div></div>`,
+       ${real ? '<div class="hint">Kurulumda bağlanacak.</div>' : `${testLine(d.id)}<div class="row"><button class="btn ghost" data-act="devToggle" data-d="${d.id}">${d.on ? "Bağlantıyı kes (demo)" : "Bağlan (demo)"}</button></div>`}</div>`,
         ).join("")}</div>
        <div class="panels" style="margin-top:16px">
        <section class="panel"><h3>Yazıcı yönlendirme</h3><p class="hint" style="margin:0">Mutfağa gönderilen ürün, kategorisine göre hangi yazıcıdan çıksın. Örneğin içecekler bara, yemekler mutfağa.</p>
@@ -9934,11 +9979,11 @@
             )}</div>`,
         ).join("")}
         <div class="row"><button class="btn" data-act="printTest">Test fişi yazdır</button><span class="hint">80 mm termal kağıt</span></div></section>
-       <section class="panel"><div class="split"><h3>Bağlı cihazlar</h3><button class="btn" data-act="pairModal">${IC.plus} Cihaz ekle</button></div>
+       <section class="panel"><div class="split"><h3>Bağlı cihazlar</h3>${real ? "" : `<button class="btn" data-act="pairModal">${IC.plus} Cihaz ekle</button>`}</div>
         ${DEVICES.map(d => `<div class="split devrow"><span><b>${esc(d.n)}</b>${d.me ? ' <span class="chip">bu cihaz</span>' : ""}<br><small class="hint">${esc(d.t)}</small></span><span class="dot" style="--c:${d.on ? "var(--ok)" : "var(--muted)"}">${d.on ? "Çevrimiçi" : "Çevrimdışı"}</span></div>`).join("")}
         <p class="hint" style="margin:0">Kasa, garson telefonları ve mutfak tableti aynı anda çalışır; bir cihazda alınan sipariş diğerlerinde anında görünür.</p></section>
        <section class="panel"><h3>İnternet kesilirse</h3><p class="hint" style="margin:0">Program çalışmaya devam eder: masa siparişleri, mutfak ve ödeme bu cihazda kaydedilir, internet gelince otomatik gönderilir. Kart ödemesi ÖKC üzerinden çalışır. Platform siparişleri internet gelince düşer.</p>
-        <label class="tg"><button class="switch ${S.forceOff ? "on" : ""}" role="switch" aria-checked="${!!S.forceOff}" data-act="tgOffline" aria-label="Çevrimdışı modu dene"></button><span>Çevrimdışı modu dene (demo)</span></label></section></div>`;
+        ${real ? "" : `<label class="tg"><button class="switch ${S.forceOff ? "on" : ""}" role="switch" aria-checked="${!!S.forceOff}" data-act="tgOffline" aria-label="Çevrimdışı modu dene"></button><span>Çevrimdışı modu dene (demo)</span></label>`}</section></div>`;
       }
 
       function masaUI() {
@@ -9984,7 +10029,7 @@
          <div class="row qract"><button class="btn sm" data-act="qrPng" data-id="${id}">PNG indir</button><button class="btn sm ghost" data-act="qrPrint" data-id="${id}">${IC.print}Yazdır</button>${main ? "" : `<button class="btn sm ghost" data-act="qrDel" data-id="${id}" aria-label="Sil">${IC.trash}</button>`}</div></div>`;
           body = `<section class="panel"><h3>Genel menü QR</h3><p class="hint" style="margin:0">Masalara ve vitrine konacak tek QR. Basmadan önce birkaç telefonla deneyin, en az 3×3 cm basın.</p>
         <div class="gform"><div class="field wide2"><label class="lbl" for="qrbase">Menü adresi</label><input id="qrbase" value="${esc(menuUrl)}" placeholder="https://menu.restoraniniz.com" data-act="qrBase"><small class="hint">Restoranın menü sitesinin adresi. Adres yazılınca QR kodu oluşur.</small></div></div>
-        <div class="qrpair"><div class="qrgrid one">${menuUrl ? card("menu", "Genel menü", menuUrl, true) : '<div class="qrcard main qrempty"><b class="qrt">QR henüz yok</b><span class="hint">Yukarıya menü adresini yazın.</span></div>'}</div><div class="qrprev"><span class="lbl">QR okutulunca açılan menü</span>${qrPhone()}<button class="btn" data-act="goQrMenu">Fotoğraf ve açıklamaları düzenle</button></div></div></section>
+        <div class="qrpair"><div class="qrgrid one">${menuUrl ? card("menu", "Genel menü", menuUrl, true) : '<div class="qrcard main qrempty"><b class="qrt">QR henüz yok</b><span class="hint">Yukarıya menü adresini yazın.</span></div>'}</div><div class="qrprev"><span class="lbl">QR okutulunca açılan menü</span>${qrPhone()}<button class="btn" data-act="goQrMenu">Fotoğraf ve açıklama: Menü ve Fiyatlar → ürünü “Düzenle”</button></div></div></section>
         <section class="panel"><h3>Masadan QR sipariş</h3><p class="hint" style="margin:0">Misafir masadaki QR'dan sipariş verip öder. Sahte veya fazladan siparişe karşı garson onayı ve masa başı sınır kullanılır.</p>
         <label class="tg"><button class="switch ${QRORD.on ? "on" : ""}" role="switch" aria-checked="${QRORD.on}" data-act="qrOrdSet" data-k="on" aria-label="QR sipariş açık"></button><span>QR'dan sipariş alınsın</span></label>
         <label class="tg"><button class="switch ${QRORD.approve ? "on" : ""}" role="switch" aria-checked="${QRORD.approve}" data-act="qrOrdSet" data-k="approve" aria-label="Garson onayı"></button><span>Garson onaylamadan mutfağa gitmesin <small class="hint">(önerilir)</small></span></label>
@@ -10042,7 +10087,7 @@
         const body = {
           ozet: setOverview,
           kur: vWizard,
-          isl: () => islBody() + colorPanel(),
+          isl: () => islBody() + stockPanel() + colorPanel(),
           menu: () => katUI() + qrSetBody(),
           yetki: () => yetkiBody(false),
           kasa: kasaBody,
@@ -10055,41 +10100,40 @@
 
       // Kendi online paket siparişimiz: WhatsApp / Instagram'a konan link. Komisyon yok.
       function onlPanel() {
-        const base = (S.qrBase || "").replace(/\/?$/, "/"),
-          link = base ? base + "?paket=wa" : "",
-          ig = base ? base + "?paket=ig" : "",
-          hello = "";
-        const pay = (k, l) => `<label class="check"><input type="checkbox" data-act="onlPay" data-k="${k}" ${ONL.pay[k] ? "checked" : ""}> ${l}</label>`;
-        return `<section class="panel" style="margin-bottom:14px"><div class="split"><h3>Kendi online siparişimiz (WhatsApp linki)</h3>${ONL.on ? '<span class="chip ok">Açık</span>' : '<span class="chip">Kapalı</span>'}</div>
-        <p class="hint" style="margin:0">Müşteri WhatsApp'tan yazınca otomatik cevapla bu link gider; menüden seçip adresini yazar, online veya kapıda öder. Sipariş Ana Sayfa'ya <b>WhatsApp</b> siparişi olarak düşer (onay → mutfak → kurye). Platform komisyonu yok. Çalışması için sunucu bağlı olmalı (Menü ve QR → Sunucu bağlantısı).</p>
-        <label class="check"><input type="checkbox" data-act="onlSet" data-k="on" ${ONL.on ? "checked" : ""}> Online paket sipariş açık</label>
-        <div class="gform">
-         <div class="field"><label class="lbl" for="onl-min">Minimum sipariş (₺)</label><input id="onl-min" class="num" type="number" min="0" step="5" value="${ONL.min}" data-act="onlSet" data-k="min"></div>
-         <div class="field"><label class="lbl" for="onl-fee">Teslimat ücreti (₺)</label><input id="onl-fee" class="num" type="number" min="0" step="5" value="${ONL.fee}" data-act="onlSet" data-k="fee"></div>
-         <div class="field"><label class="lbl" for="onl-free">Şu tutarın üstü ücretsiz (₺, 0 = yok)</label><input id="onl-free" class="num" type="number" min="0" step="10" value="${ONL.free}" data-act="onlSet" data-k="free"></div>
-         <div class="field"><label class="lbl" for="onl-open">Sipariş başlangıç</label><input id="onl-open" type="time" value="${ONL.open}" data-act="onlSet" data-k="open"></div>
-         <div class="field"><label class="lbl" for="onl-close">Sipariş bitiş</label><input id="onl-close" type="time" value="${ONL.close}" data-act="onlSet" data-k="close"></div>
-         <div class="field"><label class="lbl" for="onl-eta">Tahmini teslim süresi</label><input id="onl-eta" value="${esc(ONL.eta)}" maxlength="20" placeholder="30–45 dk" data-act="onlSet" data-k="eta"></div>
-        </div>
-        <div class="field"><span class="lbl">Ödeme yöntemleri</span><div class="row">${pay("online", "Online öde")}${pay("kapida_nakit", "Kapıda nakit")}${pay("kapida_kart", "Kapıda kart")}</div></div>
-        ${onlSafePanel()}
+        const link = onlLink("wa"),
+          ig = onlLink("ig");
+        const pay = (k, l) => `<label class="pchip ${ONL.pay[k] ? "on" : ""}"><input type="checkbox" data-act="onlPay" data-k="${k}" ${ONL.pay[k] ? "checked" : ""}> ${l}</label>`;
+        const num = (k, l, step) => `<div class="field"><label class="lbl" for="onl-${k}">${l}</label><span class="inunit"><input id="onl-${k}" class="num" type="number" min="0" step="${step}" value="${ONL[k]}" data-act="onlSet" data-k="${k}"><small>₺</small></span></div>`;
+        return `<section class="panel onl" style="margin-bottom:14px">
+        <div class="onl-head"><div><h3>Kendi online siparişimiz</h3><p class="hint" style="margin:0">WhatsApp veya Instagram'dan yazan müşteriye otomatik link gider; menüden seçer, adresini yazar, öder. Sipariş Ana Sayfa'ya <b>WhatsApp</b> siparişi olarak düşer. <b>Komisyon yok.</b></p></div>
+         <label class="onl-sw ${ONL.on ? "on" : ""}"><input type="checkbox" data-act="onlSet" data-k="on" ${ONL.on ? "checked" : ""}><span>${ONL.on ? "Açık" : "Kapalı"}</span></label></div>
         ${
           link
-            ? `<div class="field"><span class="lbl">WhatsApp linki</span><div class="row"><code class="lnk">${esc(link)}</code><button class="btn sm" data-act="copyTxt" data-t="${esc(link)}">Kopyala</button></div><small class="hint">Instagram için: <code>${esc(ig)}</code> — raporda hangi kanaldan geldiği görünür.</small></div>
-        ${waTplBlock()}`
-            : '<p class="hint">Önce Menü ve QR bölümünde QR menü adresini yazın.</p>'
-        }</section>`;
+            ? `<div class="onl-link"><span class="lbl">Sipariş linkiniz</span><div class="onl-url"><code>${esc(link)}</code><button class="btn pri" data-act="copyTxt" data-t="${esc(link)}">Kopyala</button><a class="btn ghost" href="${esc(link)}" target="_blank" rel="noopener">Aç</a></div><small class="hint">Instagram profilinize: <code>${esc(ig)}</code> — raporda siparişin hangi kanaldan geldiği görünür.</small></div>`
+            : '<p class="notice info">Önce Menü ve QR bölümünde QR menü adresini yazın; link kendiliğinden oluşur.</p>'
+        }
+        <div class="onl-grid">
+         <div class="onl-card"><h4><i>1</i> Sipariş kuralları</h4>
+          <div class="gform">${num("min", "Minimum sipariş", 5)}${num("fee", "Teslimat ücreti", 5)}${num("free", "Şu tutarın üstü ücretsiz (0 = yok)", 10)}</div>
+          <div class="gform"><div class="field"><label class="lbl" for="onl-open">Sipariş başlangıç</label><input id="onl-open" type="time" value="${ONL.open}" data-act="onlSet" data-k="open"></div>
+          <div class="field"><label class="lbl" for="onl-close">Sipariş bitiş</label><input id="onl-close" type="time" value="${ONL.close}" data-act="onlSet" data-k="close"></div>
+          <div class="field"><label class="lbl" for="onl-eta">Tahmini teslim</label><input id="onl-eta" value="${esc(ONL.eta)}" maxlength="20" placeholder="30–45 dk" data-act="onlSet" data-k="eta"></div></div></div>
+         <div class="onl-card"><h4><i>2</i> Ödeme ve güvenlik</h4>
+          <div class="field"><span class="lbl">Müşteri nasıl ödeyebilir?</span><div class="row">${pay("online", "Online (kart)")}${pay("kapida_nakit", "Kapıda nakit")}${pay("kapida_kart", "Kapıda kart")}</div></div>
+          ${onlSafePanel()}</div>
+         <div class="onl-card wide"><h4><i>3</i> WhatsApp otomatik mesajı</h4>${link ? waTplBlock() : '<p class="hint">Link oluşunca burada hazır mesajlar çıkar.</p>'}</div>
+        </div></section>`;
       }
 
       function entBody() {
         const st = (on, t) =>
-            `<span class="dot" style="--c:${on ? "var(--ok)" : "var(--warn)"}">${on ? "Bağlı (demo)" : t || "Bağlı değil"}</span>`,
+            `<span class="dot" style="--c:${on ? "var(--ok)" : "var(--warn)"}">${on ? (S.clean ? "Bağlı" : "Bağlı (demo)") : t || "Bağlı değil"}</span>`,
           I = INTEG;
         const ap = (k, n, h) =>
-          `<div class="dev"><div class="split"><h3>${n}</h3>${st(I[k].on, "Başvuru gerekli")}</div><div class="hint">${h}</div>${testLine(k)}<div class="row"><button class="btn ghost" data-act="intToggle" data-k="${k}">${I[k].on ? "Bağlantıyı kes (demo)" : "Bağlandı olarak işaretle (demo)"}</button></div></div>`;
+          `<div class="dev"><div class="split"><h3>${n}</h3>${st(I[k].on, "Başvuru gerekli")}</div><div class="hint">${h}</div>${S.clean ? "" : `${testLine(k)}<div class="row"><button class="btn ghost" data-act="intToggle" data-k="${k}">${I[k].on ? "Bağlantıyı kes (demo)" : "Bağlandı olarak işaretle (demo)"}</button></div>`}</div>`;
         return onlPanel() + `<section class="panel" style="margin-bottom:14px"><h3>Platform komisyonları</h3><p class="hint" style="margin:0">Yemek uygulamaları her siparişten komisyon alır. Sözleşmenizdeki oranı yazın; raporlarda ciro, komisyon ve restorana kalan tutar ayrı görünür. Oran değişirse eski siparişler kendi oranıyla kalır.</p>
         <div class="gform">${APPCH.map(k => `<div class="field"><label class="lbl" for="cm-${k}">${CH[k].n} (%)</label><input id="cm-${k}" class="num" type="number" min="0" max="60" step="0.5" value="${I.comm?.[k] ?? 0}" data-act="commSet" data-k="${k}"></div>`).join("")}</div></section>
-        <p class="hint" style="margin:0 0 14px">Her kartta “Test et” bağlantıyı dener ve sonucu yazar: bağlı mı, değilse ne yapmalı. ÖKC ve e-Arşiv “Kasa ve ÖKC” sekmesinde. Demo: bağlantılar taklit edilir. Canlı sistemde her platformun resmi API erişimi gerekir; erişim gelince siparişler ana sayfaya otomatik düşer, fiyat ve “ürün kapandı” bilgisi platformlara otomatik gider.</p>
+        <p class="hint" style="margin:0 0 14px">Her kartta “Test et” bağlantıyı dener ve sonucu yazar: bağlı mı, değilse ne yapmalı. ÖKC ve e-Arşiv “Kasa ve ÖKC” sekmesinde. ${S.clean ? "" : "Demo: bağlantılar taklit edilir. "}Canlı sistemde her platformun resmi API erişimi gerekir; erişim gelince siparişler ana sayfaya otomatik düşer, fiyat ve “ürün kapandı” bilgisi platformlara otomatik gider.</p>
        <div class="devs"><div class="dev"><div class="split"><h3>Trendyol Yemek</h3>${st(I.trendyol.on)}</div><div class="hint">Partner paneli → Hesap Bilgilerim → Entegrasyon Bilgileri'ndeki bilgileri girin.</div>
         ${fld("it-sid", "Satıcı ID", inp("it-sid", I.trendyol.sid, 'class="num"'))}${fld("it-key", "API Key", inp("it-key", I.trendyol.key))}${fld("it-sec", "API Secret", `<input id="it-sec" type="password" value="${esc(I.trendyol.sec)}">`)}<button class="btn pri" data-act="intTy">Kaydet ve test et</button>${testLine("trendyol")}</div>
         ${ap("yemeksepeti", "Yemeksepeti", "Entegrasyon için Yemeksepeti iş ortağı (entegratör) programına başvuru yapılır. Onaydan sonra anahtar buraya girilir.")}
@@ -10964,10 +11008,18 @@
         ).join("")}</div></section>`;
       }
 
+      // Ayarlar → İşletme: stok bitince satış dursun mu
+      function stockPanel() {
+        const on = SET.stockBlock !== false;
+        return `<section class="panel" style="margin-top:14px"><h3>Stok ve satış</h3>
+        <label class="tg"><button class="switch ${on ? "on" : ""}" role="switch" aria-checked="${on}" data-act="stockBlock" aria-label="Stok bitince satış dursun"></button><span>Malzeme bitince ürün satışı dursun</span></label>
+        <p class="hint" style="margin:0">${on ? "Açık: reçetedeki malzeme bitince ürün kasada ve QR menüde satılamaz." : "Kapalı: stok sayımı girilene kadar satış durmaz; malzeme yine reçeteye göre düşer, eksi stok raporda görünür. Stok sayımını girdikten sonra açmanız önerilir."}</p></section>`;
+      }
+
       // Platformlar → WhatsApp otomatik mesaj şablonları
       function waTplBlock() {
         const t = waTplSel();
-        return `<div class="field"><div class="split"><span class="lbl">WhatsApp otomatik mesajı (Karşılama ve Uzakta mesajı)</span><button class="linkbtn" data-act="waTplEdit">+ Yeni şablon</button></div>
+        return `<div class="field"><div class="split"><span class="lbl">Hazır şablonlar — birini seçin, kopyalayın</span><button class="linkbtn" data-act="waTplEdit">+ Yeni şablon</button></div>
         <div class="tplrow">${ONL.wtpl
           .map(
             x => `<span class="tplchip ${x.id === t?.id ? "on" : ""}"><button class="tplbtn" data-act="waTpl" data-id="${x.id}">${esc(x.n)}</button><button class="tpled" data-act="waTplEdit" data-id="${x.id}" aria-label="${esc(x.n)} şablonunu düzenle">✎</button></span>`,
@@ -10988,7 +11040,7 @@
       // Platformlar → sahte siparişe karşı: yeni numara online öder, engelli numaralar
       function onlSafePanel() {
         return `<div class="field"><span class="lbl">Sahte siparişe karşı</span>
-        <label class="check"><input type="checkbox" data-act="onlSet" data-k="newOnline" ${ONL.newOnline ? "checked" : ""}> Yeni (tanınmayan) numara ilk siparişte sadece <b>online</b> ödeyebilsin</label>
+        <label class="check"><input type="checkbox" data-act="onlSet" data-k="newOnline" ${ONL.newOnline ? "checked" : ""}> Yeni (tanınmayan) numara ilk siparişte sadece online ödeyebilsin</label>
         <small class="hint">Kayıtlı müşteriler ve daha önce siparişi teslim edilmiş numaralar kapıda ödeyebilir. Sınır: bir numaradan 30 dakikada en fazla 2 sipariş.</small></div>
         <div class="field"><div class="split"><span class="lbl">Engelli numaralar (${ONL.blocked.length})</span><button class="linkbtn" data-act="blockAsk">+ Numara engelle</button></div>
         ${
@@ -11969,7 +12021,7 @@
           case "goQrMenu":
             modal("");
             S.view = "menu";
-            S.menuTab = "qr";
+            S.menuTab = "fiyat"; // fotoğraf ve açıklama ürün formunda (Düzenle)
             break;
           default:
             return false;
@@ -12087,7 +12139,7 @@
             if (i.gift && +b.dataset.d > 0) return;
             if (+b.dataset.d > 0 && !i.sent && RECIPES[i.pid]) {
               const inCart = o.items.filter(x => x.pid === i.pid && !x.sent).reduce((s, x) => s + x.qty, 0);
-              if (inCart >= canMake(i.pid)) {
+              if (inCart >= canSell(i.pid)) {
                 toast("Bu üründen daha fazla yapmaya malzeme yetmiyor");
                 return;
               }
@@ -12387,7 +12439,7 @@
               }),
             );
             const inCart = o.items.filter(i => i.pid === p.id && !i.sent).reduce((s, i) => s + i.qty, 0);
-            if (inCart >= canMake(p.id)) {
+            if (inCart >= canSell(p.id)) {
               toast("Bu üründen daha fazla yapmaya malzeme yetmiyor");
               return;
             }
@@ -14370,6 +14422,7 @@
             S.lastBackup = now();
             act("Tüm veriler silindi", "Önce yedek indirildi", "", "Ayarlar");
             wipeAll(S.user.id);
+            ACTLOG.length = 0;
             RESV.length = 0;
             WASTE.length = 0;
             IKRAM.length = 0;
@@ -14726,13 +14779,23 @@
             $("#app").hidden = false;
             document.title = r;
             modal("");
-            S.view = "set";
-            S.setTab = "kur";
-            S.wz = 1;
-            act("Yeni restoran kurulumu başladı", r, "", "Ayarlar");
+            if (S.firstMode === "nazura") {
+              S.view = "set";
+              S.setTab = "ozet";
+              setTimeout(() => toast("Hazır! Şimdi: personeli ekleyin, kasayı açın, stok sayımını girin."), 400);
+            } else {
+              S.view = "set";
+              S.setTab = "kur";
+              S.wz = 1;
+            }
+            act("Yeni restoran kurulumu başladı", r + (S.firstMode === "nazura" ? " · hazır menüyle" : ""), "", "Ayarlar");
             history.replaceState(null, "", location.pathname); // ?kurulum adresten kalkar
             break;
           }
+          case "stockBlock":
+            SET.stockBlock = SET.stockBlock === false;
+            act("Stok ayarı", `Stok bitince satış ${SET.stockBlock ? "durur" : "durmaz"}`, "", "Ayarlar");
+            break;
           case "callOk":
             S.calls = S.calls.filter(c => c.id !== +b.dataset.id);
             break;
@@ -14943,7 +15006,7 @@
 
       document.title = APP_NAME;
       applyColor();
-      if (!S.restored && /[?&]kurulum\b/.test(location.search)) firstRun();
+      if (!S.restored && /[?&]kurulum\b/.test(location.search)) firstRun(new URLSearchParams(location.search).get("kurulum"));
       // Gerçek restoranda giriş ekranı demo PIN'lerini göstermez, restoranın adını gösterir
       if (S.clean) {
         document.querySelector(".lg-demo")?.remove();
