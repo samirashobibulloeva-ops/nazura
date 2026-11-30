@@ -6052,7 +6052,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202611301458";
+      const APP_BUILD = "202611301542";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -6072,6 +6072,45 @@
         setInterval(checkUpdate, 5 * 60000);
         window.addEventListener("focus", checkUpdate);
         setTimeout(checkUpdate, 8000);
+      }
+
+      // ---------- Sıfırdan başla: demo verilerinin hepsi silinir, sadece bir yönetici kalır ----------
+      function wipeAll(keepId) {
+        PRODUCTS.length = 0;
+        CATS.length = 0;
+        Object.keys(ING).forEach(k => delete ING[k]);
+        Object.keys(RECIPES).forEach(k => delete RECIPES[k]);
+        S.orders.length = 0;
+        CUSTOMERS.length = 0;
+        GIFTS.length = 0;
+        LOG.length = 0;
+        HALLS.Salon = [];
+        Object.keys(HALLS).forEach(h => h !== "Salon" && delete HALLS[h]);
+        S.sel.clear();
+        // demo kayıtları da gider: giderler, hatırlatıcılar, vardiyalar, mesaj geçmişi, QR kuyruğu, kasa hareketleri
+        [GIDER, REM, SHIFTS, STAFFNOTES, MSGLOG, QRQ, YEARP].forEach(x => (x.length = 0));
+        KASA.moves = [];
+        KASA.hist = [];
+        // personel: sadece silen yönetici kalır; diğerlerini kurulumda ekleyin
+        STAFF.splice(0, STAFF.length, ...STAFF.filter(x => x.id === keepId));
+        [RESV, WASTE, IKRAM, PURCH, SUPPLIERS, MODS, CAMPS].forEach(x => (x.length = 0));
+        S.clean = true;
+      }
+
+      // İlk açılış (adres sonunda ?kurulum ve bu cihazda kayıt yok): demo yüklenmez, restoran sıfırdan kurulur
+      function firstRun() {
+        const adm = STAFF.find(x => x.role === "admin" && x.active) || STAFF[0];
+        wipeAll(adm.id);
+        ACTLOG.length = 0;
+        S.rname = "";
+        modal(`<h2>Yeni restoran kurulumu</h2><p class="hint" style="margin:0">Program bu bilgisayarda <b>boş</b> açılıyor. Önce restoranın adını ve yöneticinin giriş PIN'ini belirleyin; sonra kurulum sihirbazı menü, masa ve personeli adım adım sorar.</p>
+       ${fld("fr-r", "Restoran adı", '<input id="fr-r" maxlength="40" placeholder="Örn. Nazura Burger">')}
+       ${fld("fr-n", "Yöneticinin adı", '<input id="fr-n" maxlength="30" placeholder="Örn. Ahmet">')}
+       <div class="tf2">${fld("fr-p", "Yönetici PIN (4 rakam)", '<input id="fr-p" class="num" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password">')}${fld("fr-p2", "PIN tekrar", '<input id="fr-p2" class="num" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password">')}</div>
+       ${fld("fr-rp", "Rapor şifresi (4–8 rakam; raporları ve işlem geçmişini açar)", '<input id="fr-rp" class="num" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password">')}
+       <p class="hint" style="margin:0">PIN'i ve rapor şifresini unutmayın, kimseyle paylaşmayın. 1234, 0000 gibi kolay şifre kullanmayın.</p>
+       <div class="err" id="fr-err"></div><button class="btn pri" data-act="frDo" data-id="${adm.id}">Kurulumu başlat</button>`);
+        setTimeout(() => $("#fr-r")?.focus(), 50);
       }
     </script>
 
@@ -7538,7 +7577,7 @@
             LOCK.n = 0;
             act("Hatalı PIN denemeleri", "5 yanlış PIN · giriş 30 sn kilitlendi", "", "Personel", "Sistem");
             $("#pinerr").textContent = "5 kez yanlış PIN girildi. 30 saniye bekleyin.";
-          } else $("#pinerr").textContent = `PIN hatalı (${LOCK.n}/5). Demo için 1234 kullanın.`;
+          } else $("#pinerr").textContent = `PIN hatalı (${LOCK.n}/5).${S.clean ? "" : " Demo için 1234 kullanın."}`;
         }
         pin = "";
         drawDots();
@@ -14330,24 +14369,7 @@
             saveFile(`${S.rname}-silmeden-once-${T0}.json`.replace(/\s+/g, "-"), new Blob([JSON.stringify(snapshot(), null, 1)], { type: "application/json" }), "application/json");
             S.lastBackup = now();
             act("Tüm veriler silindi", "Önce yedek indirildi", "", "Ayarlar");
-            PRODUCTS.length = 0;
-            CATS.length = 0;
-            Object.keys(ING).forEach(k => delete ING[k]);
-            Object.keys(RECIPES).forEach(k => delete RECIPES[k]);
-            S.orders.length = 0;
-            CUSTOMERS.length = 0;
-            GIFTS.length = 0;
-            LOG.length = 0;
-            HALLS.Salon = [];
-            Object.keys(HALLS).forEach(h => h !== "Salon" && delete HALLS[h]);
-            S.sel.clear();
-            // demo kayıtları da gider: giderler, hatırlatıcılar, vardiyalar, mesaj geçmişi, QR kuyruğu, kasa hareketleri
-            [GIDER, REM, SHIFTS, STAFFNOTES, MSGLOG, QRQ, YEARP].forEach(x => (x.length = 0));
-            KASA.moves = [];
-            KASA.hist = [];
-            // personel: sadece silen yönetici kalır; diğerlerini kurulumda ekleyin
-            STAFF.splice(0, STAFF.length, ...STAFF.filter(x => x.id === S.user.id));
-            S.clean = true;
+            wipeAll(S.user.id);
             RESV.length = 0;
             WASTE.length = 0;
             IKRAM.length = 0;
@@ -14681,6 +14703,36 @@
             persist();
             setTimeout(() => location.reload(), 500);
             return;
+          case "frDo": {
+            const r = $("#fr-r").value.trim(),
+              n = $("#fr-n").value.trim(),
+              p1 = $("#fr-p").value,
+              p2 = $("#fr-p2").value,
+              err = t => ($("#fr-err").textContent = t);
+            if (r.length < 2) return err("Restoran adını yazın.");
+            if (n.length < 2) return err("Yöneticinin adını yazın.");
+            if (!/^\d{4}$/.test(p1)) return err("PIN 4 rakam olmalı.");
+            if (p1 !== p2) return err("İki PIN aynı değil.");
+            if (/^(\d)\1{3}$/.test(p1) || ["1234", "4321", "1212", "2580"].includes(p1)) return err("Bu PIN çok kolay tahmin edilir, başka bir PIN seçin.");
+            const rp = $("#fr-rp").value;
+            if (!/^\d{4,8}$/.test(rp) || rp === "2580" || /^(\d)\1+$/.test(rp)) return err("Rapor şifresi 4–8 rakam olmalı ve kolay olmamalı.");
+            const u = STAFF.find(x => x.id === +b.dataset.id);
+            Object.assign(u, { n, pin: p1 });
+            S.rname = r;
+            S.repPass = rp;
+            S.user = u;
+            S.repOK = false;
+            $("#login").hidden = true;
+            $("#app").hidden = false;
+            document.title = r;
+            modal("");
+            S.view = "set";
+            S.setTab = "kur";
+            S.wz = 1;
+            act("Yeni restoran kurulumu başladı", r, "", "Ayarlar");
+            history.replaceState(null, "", location.pathname); // ?kurulum adresten kalkar
+            break;
+          }
           case "callOk":
             S.calls = S.calls.filter(c => c.id !== +b.dataset.id);
             break;
@@ -14891,6 +14943,16 @@
 
       document.title = APP_NAME;
       applyColor();
+      if (!S.restored && /[?&]kurulum\b/.test(location.search)) firstRun();
+      // Gerçek restoranda giriş ekranı demo PIN'lerini göstermez, restoranın adını gösterir
+      if (S.clean) {
+        document.querySelector(".lg-demo")?.remove();
+        const tag = document.querySelector(".lg-tag");
+        if (tag) tag.textContent = "";
+        const mk = document.querySelector(".lg-mark");
+        if (mk && S.rname) mk.innerHTML = esc(S.rname) + "<b>.</b>";
+        if (S.rname) document.title = S.rname;
+      }
       if (S.clean) YEARP.length = 0; // sıfırdan başlayan restoranda örnek yıllık rapor gösterilmez
 
       lgClock();
