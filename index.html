@@ -4180,6 +4180,12 @@
       .onl-card .check { display: flex; gap: 8px; align-items: flex-start; }
       .onl-grid { grid-template-columns: 1fr 1fr; }
       @media (max-width: 900px) { .onl-grid { grid-template-columns: 1fr; } }
+      .qrbar { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 8px; padding: 8px 12px; border-radius: var(--r); background: var(--surface2); font-size: 13px; }
+      .qrbar .btn { margin-left: auto; flex: none; }
+      .qrbar.on { background: var(--accent-soft); }
+      .qrbar svg { width: 16px; height: 16px; flex: none; }
+      .callc .btn.pri { margin-left: auto; }
+      .callc .btn.pri + .btn { margin-left: 0; }
     </style>
   </head>
   <body>
@@ -6077,7 +6083,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202611301607";
+      const APP_BUILD = "202611301634";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -7746,7 +7752,7 @@
       // Ana Sayfa: столы и все заказы.
 
       function tileChip(o) {
-        if (!o.items.length) return '<span class="chip">Oturdu</span>';
+        if (!o.items.length) return o.qrOpen ? '<span class="chip ok">QR açık</span>' : '<span class="chip">Oturdu</span>';
         if (o.items.some(i => !i.sent))
           return '<span class="chip bad" title="Mutfağa gönderilmemiş ürün var">Yeni ürün</span>';
         const m = { alindi: "warn", hazirlaniyor: "warn", hazir: "ok", servis: "ok" },
@@ -7762,7 +7768,7 @@
             mine = meG && !!o && o.by === S.user.n && (o.items.length || o.custId);
           if (qp.some(q => q.table === t))
             return `<button class="tile busy qrwait" style="--c:var(--bad)" data-act="table" data-t="${t}"><span class="tt"><span class="tn">${t}</span><span class="chip bad">QR onay</span></span>${o?.by ? `<span class="wtr">${IC.staff}${esc(waitersOf(o).join(", "))}</span>` : ""}<span class="tf"><span class="amt num">${fmt((o ? net(o) : 0) + qp.filter(q => q.table === t).reduce((x, q) => x + q.total, 0))}</span></span></button>`;
-          if (!o || (!o.items.length && !o.custId)) {
+          if (!o || (!o.items.length && !o.custId && !o.qrOpen)) {
             const rv = resFor(t);
             return `<button class="tile free ${rv ? "resv" : ""} ${mine ? "mine" : ""}" data-act="table" data-t="${t}" ${rv ? `title="${esc(rv.name)} · ${rv.people} kişi"` : ""}><span class="tn">${t}</span><span class="st">${rv ? `Rez. ${rv.time} · ${rv.people} kişi` : "Boş"}</span>${meG ? `<span class="wtr">Dokun · masayı al</span>` : ""}</button>`;
           }
@@ -8060,6 +8066,11 @@
           head =
             `<h2>Masa ${o.table}</h2><span class="hint" data-since="${o.createdAt}">${ago(o.createdAt)}</span>${paidOnline(o) ? ` <span class="chip ok">Online ödendi</span>` : ""}` +
             waiterBar(o) +
+            (QRORD.on && QRORD.onlyOpen && srvReady()
+              ? o.qrOpen || o.items.length
+                ? `<div class="qrbar on">${IC.check || ""}<span>Masa QR siparişe <b>açık</b>: misafir telefondan sipariş verebilir. Hesap kapanınca kendiliğinden kapanır.</span>${o.items.length ? "" : '<button class="btn sm ghost" data-act="qrOpenT">Kapat</button>'}</div>`
+                : `<div class="qrbar"><span>Misafir QR'dan sipariş verecekse masayı açın.</span><button class="btn sm pri" data-act="qrOpenT">QR siparişe aç</button></div>`
+              : "") +
             (c
               ? `<div class="custchip"><span><b>${esc(c.name)}</b> · bugün ${c.visits + 1}. ziyaret${LOY.on ? ` · sadakat ${loyNext(c)}/${LOY.every}` : ""}${c.note ? `<br><span class="hint">${esc(c.note)}</span>` : ""}</span><button class="btn ghost" data-act="custModal">Değiştir</button></div>`
               : `<button class="btn ghost" style="width:100%" data-act="custModal">${IC.cust} Müşteri bağla</button>`);
@@ -10994,7 +11005,7 @@
         if (!S.calls?.length) return up ? `<div class="callsbar" role="status">${up}</div>` : "";
         return `<div class="callsbar" role="status">${up}${S.calls
           .map(
-            c => `<div class="callc ${c.kind}"><span>${c.kind === "call" ? "🔔" : "📱"}</span><b>Masa ${esc(c.table)}</b><span>${c.kind === "call" ? "garson çağırıyor" : "menüyü açtı"}</span><span class="hint" data-since="${c.t}">${ago(c.t)}</span><button class="btn sm" data-act="callOk" data-id="${c.id}">Tamam</button></div>`,
+            c => `<div class="callc ${c.kind}"><span>${c.kind === "call" ? "🔔" : "📱"}</span><b>Masa ${esc(c.table)}</b><span>${c.kind === "call" ? "garson çağırıyor" : "menüyü açtı"}</span><span class="hint" data-since="${c.t}">${ago(c.t)}</span>${QRORD.onlyOpen && !(tableOrder(c.table) || tableOrder(+c.table)) ? `<button class="btn sm pri" data-act="callOpen" data-t="${esc(c.table)}">Masayı aç</button>` : ""}<button class="btn sm" data-act="callOk" data-id="${c.id}">Tamam</button></div>`,
           )
           .join("")}</div>`;
       }
@@ -12115,7 +12126,7 @@
             payModal();
             return;
           case "back":
-            if (o && o.channel === "masa" && !o.items.length && !o.custId) S.orders.splice(S.orders.indexOf(o), 1);
+            if (o && o.channel === "masa" && !o.items.length && !o.custId && !o.qrOpen) S.orders.splice(S.orders.indexOf(o), 1);
             else if (o && o.status === "taslak") S.orders.splice(S.orders.indexOf(o), 1);
             S.view = "home";
             break;
@@ -14796,6 +14807,40 @@
             SET.stockBlock = SET.stockBlock === false;
             act("Stok ayarı", `Stok bitince satış ${SET.stockBlock ? "durur" : "durmaz"}`, "", "Ayarlar");
             break;
+          // Masayı QR siparişe aç / kapat (boş masa da açık kalır; hesap kapanınca kapanır)
+          case "qrOpenT": {
+            if (!o || o.channel !== "masa") return;
+            o.qrOpen = !o.qrOpen;
+            if (o.qrOpen) {
+              if (!o.by) o.by = S.user.n;
+              act("Masa QR siparişe açıldı", "Masa " + o.table, "", "Sipariş");
+              toast(`Masa ${o.table} açıldı: misafir QR'dan sipariş verebilir`);
+              S.view = "home";
+            } else {
+              act("Masa QR siparişe kapandı", "Masa " + o.table, "", "Sipariş");
+              if (!o.items.length && !o.custId) S.orders.splice(S.orders.indexOf(o), 1);
+              toast(`Masa ${o.table} kapatıldı`);
+              S.view = "home";
+            }
+            srvPushTables();
+            break;
+          }
+          // Bildirimden tek dokunuşla masayı aç
+          case "callOpen": {
+            const t = b.dataset.t;
+            let x = tableOrder(t) || tableOrder(+t);
+            if (!x) {
+              x = mk({ channel: "masa", table: t });
+              S.orders.push(x);
+            }
+            x.qrOpen = true;
+            if (!x.by) x.by = S.user.n;
+            S.calls = S.calls.filter(c => !(c.table === t && c.kind === "open"));
+            act("Masa QR siparişe açıldı", "Masa " + t + " · bildirimden", "", "Sipariş");
+            toast(`Masa ${t} açıldı: misafir QR'dan sipariş verebilir`);
+            srvPushTables();
+            break;
+          }
           case "callOk":
             S.calls = S.calls.filter(c => c.id !== +b.dataset.id);
             break;
