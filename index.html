@@ -6083,7 +6083,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202611301634";
+      const APP_BUILD = "202611301726";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -6162,6 +6162,17 @@
        <p class="hint" style="margin:0">PIN'i ve rapor şifresini unutmayın, kimseyle paylaşmayın. 1234, 0000 gibi kolay şifre kullanmayın.</p>
        <div class="err" id="fr-err"></div><button class="btn pri" data-act="frDo" data-id="${adm.id}">Kurulumu başlat</button>`);
         setTimeout(() => $("#fr-r")?.focus(), 50);
+      }
+
+      // Giriş ekranı: restoranın adı; gerçek restoranda demo PIN ipucu ve demo sloganı görünmez
+      function lgBrand() {
+        const mk = document.querySelector(".lg-mark"),
+          tag = document.querySelector(".lg-tag"),
+          demo = document.querySelector(".lg-demo");
+        if (mk) mk.innerHTML = esc(S.rname || "Nazura") + "<b>.</b>";
+        if (tag) tag.hidden = !!S.clean;
+        if (demo) demo.hidden = !!S.clean;
+        document.title = S.rname || "Nazura";
       }
     </script>
 
@@ -11456,6 +11467,7 @@
         }
         if (a === "wzName") {
           S.rname = b.value.trim() || S.rname;
+          lgBrand();
           render();
         }
         if (a === "ingEdit") {
@@ -11919,6 +11931,7 @@
             S.user = null;
             $("#app").hidden = true;
             $("#login").hidden = false;
+            lgBrand();
             return;
           case "bell":
             bellModal();
@@ -14788,7 +14801,7 @@
             S.repOK = false;
             $("#login").hidden = true;
             $("#app").hidden = false;
-            document.title = r;
+            lgBrand();
             modal("");
             if (S.firstMode === "nazura") {
               S.view = "set";
@@ -15052,15 +15065,7 @@
       document.title = APP_NAME;
       applyColor();
       if (!S.restored && /[?&]kurulum\b/.test(location.search)) firstRun(new URLSearchParams(location.search).get("kurulum"));
-      // Gerçek restoranda giriş ekranı demo PIN'lerini göstermez, restoranın adını gösterir
-      if (S.clean) {
-        document.querySelector(".lg-demo")?.remove();
-        const tag = document.querySelector(".lg-tag");
-        if (tag) tag.textContent = "";
-        const mk = document.querySelector(".lg-mark");
-        if (mk && S.rname) mk.innerHTML = esc(S.rname) + "<b>.</b>";
-        if (S.rname) document.title = S.rname;
-      }
+      lgBrand();
       if (S.clean) YEARP.length = 0; // sıfırdan başlayan restoranda örnek yıllık rapor gösterilmez
 
       lgClock();
