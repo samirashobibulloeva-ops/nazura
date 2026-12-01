@@ -4186,6 +4186,7 @@
       .qrbar svg { width: 16px; height: 16px; flex: none; }
       .callc .btn.pri { margin-left: auto; }
       .callc .btn.pri + .btn { margin-left: 0; }
+      .testbar { margin: 0 0 12px; padding: 8px 14px; border-radius: var(--r); background: #fde9b6; color: #5a3d00; font-weight: 700; font-size: 13px; text-align: center; border: 1px dashed #c48a00; }
     </style>
   </head>
   <body>
@@ -4385,6 +4386,9 @@
     <!-- ============================== js/core/state.js ============================== -->
     <script>
       // Состояние экрана S: какой раздел открыт, выбранный стол, фильтры, все заказы.
+
+      // Test sürümü (…/nazura/test/): ayrı kayıt, sunucuya bağlanmaz, yeni özellikler önce burada denenir
+      const IS_TEST = "__TEST__" === "yes";
 
       let NEXT = 4821;
 
@@ -5569,7 +5573,7 @@
     <script>
       // Сохранение данных в браузере и восстановление из резервной копии.
 
-      const SKEY = "nazura-data",
+      const SKEY = IS_TEST ? "nazura-test-data" : "nazura-data",
         SVER = 20;
 
       function snapshot() {
@@ -5750,7 +5754,7 @@
         pend: [], // gönderilemeyen onay/red bildirimleri (internet gelince tekrar)
       };
 
-      const srvReady = () => SRV.on && !!SRV.sync && !!SRV.url && !!SRV.key;
+      const srvReady = () => !IS_TEST && SRV.on && !!SRV.sync && !!SRV.url && !!SRV.key; // test sürümü gerçek sunucuya dokunmaz
 
       async function srvRpc(fn, args) {
         const r = await fetch(SRV.url.replace(/\/$/, "") + "/rest/v1/rpc/" + fn, {
@@ -6083,7 +6087,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202611301726";
+      const APP_BUILD = "202612011635";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -10869,7 +10873,7 @@
     <script>
       // Sipariş arşivi: salon, telefon, platform ve QR'dan gelen bütün siparişler; filtre, arama, detay, Excel.
 
-      const ARS_ST = { kapali: ["Tamamlandı", "ok"], iptal: ["İptal", "bad"], acik: ["Açık", "warn"] };
+      const ARS_ST = { kapali: ["Tamamlandı", "ok"], iptal: ["İptal", "bad"], acik: ["Açık", "warn"], silindi: ["Silindi", "bad"] };
 
       function arsRows() {
         const from = S.arFrom || addDays(T0, -6),
@@ -10904,7 +10908,7 @@
         <div class="field"><label class="lbl" for="ar-f">Başlangıç</label><input id="ar-f" type="date" value="${S.arFrom || addDays(T0, -6)}" max="${T0}" data-act="arF" data-k="arFrom"></div>
         <div class="field"><label class="lbl" for="ar-t">Bitiş</label><input id="ar-t" type="date" value="${S.arTo || T0}" max="${T0}" data-act="arF" data-k="arTo"></div>
         <div class="field"><label class="lbl" for="ar-c">Kanal</label>${sel("ar-c", chOpts, S.arCh || "", 'data-act="arF" data-k="arCh"')}</div>
-        <div class="field"><label class="lbl" for="ar-s">Durum</label>${sel("ar-s", [["", "Hepsi"], ["kapali", "Tamamlandı"], ["iptal", "İptal"], ["acik", "Açık"]], S.arSt || "", 'data-act="arF" data-k="arSt"')}</div>
+        <div class="field"><label class="lbl" for="ar-s">Durum</label>${sel("ar-s", [["", "Hepsi"], ["kapali", "Tamamlandı"], ["iptal", "İptal"], ["silindi", "Silindi"], ["acik", "Açık"]], S.arSt || "", 'data-act="arF" data-k="arSt"')}</div>
         <div class="field wide2"><label class="lbl" for="ar-q">Ara</label><input id="ar-q" class="search" style="width:100%" placeholder="Sipariş no, müşteri, telefon, ürün, garson" value="${esc(S.arQ || "")}" data-act="arQ"></div></div>
         <div class="row arsum"><span><b class="num">${rows.length}</b> sipariş</span><span>Tamamlanan ciro <b class="num">${fmt(sum)}</b></span><span class="hint">${Object.entries(
           rows.reduce((m, o) => ((m[o.channel] = (m[o.channel] || 0) + 1), m), {}),
@@ -10954,7 +10958,9 @@
        ${o.payChange ? `<div class="field"><span class="lbl">Kapıda ödeme değişti</span><div>${esc(o.payChange.from)} → <b>${esc(o.payChange.to)}</b> · kurye ${esc(o.payChange.by)} · ${o.payChange.ok ? `onaylayan <b>${esc(o.payChange.ok)}</b>` : '<span class="chip warn">onay bekliyor</span>'}</div></div>` : ""}
        <div class="field"><span class="lbl">Ödeme${paidOnline(o) ? ' <span class="chip ok">Online ödendi</span>' : ""}</span>${o.paid.length ? o.paid.map(p => `<div class="split"><span>${esc(p.m)}</span><span class="num">${fmt(p.a)}</span></div>`).join("") : `<span class="hint">${esc(o.pay || "Kayıt yok")}</span>`}</div>
        <div class="field"><span class="lbl">Kim</span><span>${[o.by ? (o.channel === "masa" ? "Masanın garsonu: " : "Siparişi alan: ") + esc(o.by) : "", o.waiters?.length ? "Diğer garsonlar: " + esc(o.waiters.join(", ")) : "", isQr(o) ? "QR sipariş" : "", o.courier ? "Kurye: " + esc(o.courier) : "", o.cancelBy ? "<b>İptal eden: " + esc(o.cancelBy) + "</b>" : "", o.cancelReason || o.cancelWhy ? "İptal nedeni: " + esc(o.cancelReason || o.cancelWhy) : ""].filter(Boolean).join(" · ") || '<span class="hint">—</span>'}</span></div>
-       <button class="btn ghost" data-act="close">Kapat</button>`,
+       ${o.edits?.length ? `<div class="field"><span class="lbl">Düzenlemeler</span>${o.edits.map(e => `<div><b>${esc(e.by)}</b> <small class="hint num">${dtStr(e.t)}</small> · ${esc(e.why)}<br><small class="hint">${fmt(e.from)} → <b>${fmt(e.to)}</b>${e.what ? " · " + esc(e.what) : ""}</small></div>`).join("")}</div>` : ""}
+       ${o.status === "silindi" ? `<div class="field"><span class="lbl">Silindi</span><div><b>Silen: ${esc(o.delBy)}</b> · <span class="num">${dtStr(o.delAt)}</span> · Neden: ${esc(o.delWhy)}</div></div>` : ""}
+       <div class="row">${arcCanEdit(o) ? `<button class="btn" data-act="arcEdit" data-id="${o.id}">Düzenle</button><button class="btn danger" data-act="arcDel" data-id="${o.id}">Sil</button>` : ""}<button class="btn ghost" data-act="close">Kapat</button></div>`,
           true,
         );
       }
@@ -11012,6 +11018,10 @@
 
       // Tüm ekranların üstünde: "Masa 5 garson çağırıyor" / "Masa 3'te menü açıldı"
       function callsBar() {
+        const tb = IS_TEST ? '<div class="testbar">TEST SÜRÜMÜ · ayrı kayıt, sunucuya bağlanmaz · yeni özellikler önce burada denenir</div>' : "";
+        return tb + callsBar0();
+      }
+      function callsBar0() {
         const up = S.newVer ? `<div class="callc upd"><span>⬆</span><b>Yeni sürüm hazır.</b><span>Yenileyince tüm veriler aynen kalır.</span><button class="btn sm pri" data-act="appReload">Yenile</button></div>` : "";
         if (!S.calls?.length) return up ? `<div class="callsbar" role="status">${up}</div>` : "";
         return `<div class="callsbar" role="status">${up}${S.calls
@@ -11145,6 +11155,44 @@
         if (o.channel === "masa" || o.status !== "acik" || o.stage === "yeni") return "";
         const ph = o.customer?.phone;
         return `<div class="row lnks"><button class="lnk" data-act="addTo" data-id="${o.id}">+ Siparişe ekle</button>${ph && ["whatsapp", "telefon"].includes(o.channel) && !isBlocked(ph) ? `<button class="lnk danger" data-act="blockAsk" data-id="${o.id}">Numarayı engelle</button>` : ""}</div>`;
+      }
+
+      // ---------- Sipariş arşivi: düzenle / sil (sadece yönetici; önce testte denendi) ----------
+      const arcCanEdit = o => S.user?.role === "admin" && o && o.status !== "acik" && o.status !== "silindi";
+      const PAYM = () => [...new Set(["Nakit", "Kart", "Online", "Yemek kartı", ...S.orders.flatMap(o => (o.paid || []).map(p => p.m))].filter(Boolean))];
+      function arcEditModal(o) {
+        const one = (o.paid || []).length <= 1,
+          pm = PAYM();
+        modal(
+          `<h2>Siparişi düzenle · ${esc(oTitle(o))}</h2><p class="hint" style="margin:0">Adet 0 yazılan ürün siparişten çıkar. Değişiklik ve nedeni sipariş detayında ve işlem geçmişinde görünür.</p>
+       <div class="wrapx"><table class="mtable sm"><thead><tr><th>Ürün</th><th class="r">Adet</th><th class="r">Birim fiyat (₺)</th></tr></thead><tbody>${o.items
+         .map(
+           (i, n) =>
+             `<tr><td>${esc(iName(i))}${i.mods?.length ? ` <small class="hint">${esc(iMods(i))}</small>` : ""}</td><td class="r"><input class="num" style="width:70px" type="number" min="0" max="99" step="1" value="${i.qty}" id="ae-q${n}" aria-label="${esc(iName(i))} adet"></td><td class="r"><input class="num" style="width:100px" type="number" min="0" step="0.5" value="${i.price ?? P(i.pid)?.price ?? 0}" id="ae-p${n}" aria-label="${esc(iName(i))} fiyat"></td></tr>`,
+         )
+         .join("")}</tbody></table></div>
+       <div class="tf2">${fld("ae-d", "İndirim (%)", `<input id="ae-d" class="num" type="number" min="0" max="100" step="1" value="${o.discount || 0}">`)}
+       ${
+         one
+           ? fld("ae-m0", "Ödeme şekli", sel("ae-m0", pm.map(x => [x, x]), o.paid?.[0]?.m || "Nakit"))
+           : '<div class="field"><span class="lbl">Ödeme</span><small class="hint">Parçalı ödeme: tutarların toplamı yeni sipariş tutarına eşit olmalı.</small></div>'
+       }</div>
+       ${one ? "" : (o.paid || []).map((p, n) => `<div class="tf2">${fld("ae-m" + n, "Ödeme " + (n + 1), sel("ae-m" + n, pm.map(x => [x, x]), p.m))}${fld("ae-a" + n, "Tutar (₺)", `<input id="ae-a${n}" class="num" type="number" min="0" step="0.5" value="${p.a}">`)}</div>`).join("")}
+       ${o.status === "kapali" ? '<label class="check"><input type="checkbox" id="ae-s" checked> Adet değişen ürünlerin malzemesini stokta düzelt</label>' : ""}
+       ${fld("ae-w", "Düzenleme nedeni (zorunlu)", '<input id="ae-w" maxlength="120" placeholder="Örn. kasada yanlış ödeme seçildi">')}
+       <div class="err" id="ae-err"></div><div class="row"><button class="btn pri" data-act="arcEditDo" data-id="${o.id}">Kaydet</button><button class="btn ghost" data-act="arDet" data-id="${o.id}">Vazgeç</button></div>`,
+          true,
+        );
+      }
+      function arcDelModal(o) {
+        modal(
+          `<h2>Siparişi sil · ${esc(oTitle(o))}</h2><p class="hint" style="margin:0">Sipariş satış ve raporlardan çıkar; arşivde <b>“Silindi”</b> olarak, kimin ve neden sildiğiyle kalır. Bu işlem geri alınamaz.</p>
+       <div class="split" style="margin:6px 0"><span>${o.items.reduce((s, i) => s + i.qty, 0)} ürün</span><b class="num">${fmt(net(o))}</b></div>
+       ${o.status === "kapali" ? '<label class="check"><input type="checkbox" id="ad-s" checked> Ürünlerin malzemesini stoğa geri ekle</label>' : ""}
+       ${fld("ad-w", "Silme nedeni (zorunlu)", '<input id="ad-w" maxlength="120" placeholder="Örn. deneme siparişi, yanlış girildi">')}
+       <div class="err" id="ad-err"></div><div class="row"><button class="btn danger solid" data-act="arcDelDo" data-id="${o.id}">Siparişi sil</button><button class="btn ghost" data-act="arDet" data-id="${o.id}">Vazgeç</button></div>`,
+          true,
+        );
       }
     </script>
 
@@ -14134,6 +14182,10 @@
             return;
           }
           case "srvOn": {
+            if (IS_TEST) {
+              toast("Test sürümü gerçek sunucuya bağlanmaz (restoranın menüsü bozulmasın)");
+              return;
+            }
             const k = $("#srv-k").value.trim();
             if (k.length < 32) {
               $("#srv-err").textContent = "Anahtar eksik görünüyor. Supabase'te çıkan uzun anahtarın tamamını yapıştırın.";
@@ -14852,6 +14904,71 @@
             act("Masa QR siparişe açıldı", "Masa " + t + " · bildirimden", "", "Sipariş");
             toast(`Masa ${t} açıldı: misafir QR'dan sipariş verebilir`);
             srvPushTables();
+            break;
+          }
+          // ---- Sipariş arşivi: düzenle / sil (TEST sürümü, yönetici) ----
+          case "arcEdit":
+          case "arcDel": {
+            const x = S.orders.find(y => y.id === +b.dataset.id);
+            if (!arcCanEdit(x)) return;
+            (a === "arcEdit" ? arcEditModal : arcDelModal)(x);
+            return;
+          }
+          case "arcEditDo": {
+            const x = S.orders.find(y => y.id === +b.dataset.id),
+              err = t => ($("#ae-err").textContent = t);
+            if (!arcCanEdit(x)) return;
+            const why = $("#ae-w").value.trim();
+            if (why.length < 3) return err("Düzenleme nedenini yazın.");
+            const from = net(x),
+              before = x.items.map(i => ({ ...i })),
+              nq = x.items.map((i, n) => Math.max(0, Math.round(+$("#ae-q" + n).value || 0))),
+              np = x.items.map((i, n) => Math.max(0, +$("#ae-p" + n).value || 0));
+            if (nq.every(q => !q)) return err("Siparişte en az bir ürün kalmalı. Tamamen kaldırmak için “Sil”i kullanın.");
+            const disc = Math.min(100, Math.max(0, +$("#ae-d").value || 0));
+            // önce yeni tutarı hesapla
+            const trial = { ...x, items: x.items.map((i, n) => ({ ...i, qty: nq[n], price: np[n] })).filter(i => i.qty), discount: disc };
+            const to = Math.round(net(trial) * 100) / 100;
+            let paid;
+            if ((x.paid || []).length <= 1) paid = [{ m: $("#ae-m0").value, a: to }];
+            else {
+              paid = x.paid.map((p, n) => ({ m: $("#ae-m" + n).value, a: Math.max(0, +$("#ae-a" + n).value || 0) }));
+              const sum = paid.reduce((s, p) => s + p.a, 0);
+              if (Math.abs(sum - to) > 0.01) return err(`Ödemelerin toplamı (${fmt(sum)}) yeni tutara (${fmt(to)}) eşit olmalı.`);
+            }
+            // stok farkı: azalan adet stoğa döner, artan adet stoktan düşer
+            if ($("#ae-s")?.checked) {
+              x.items.forEach((i, n) => {
+                const d = nq[n] - i.qty;
+                if (d) moveStock([{ ...i, qty: Math.abs(d) }], d > 0 ? -1 : 1, "Arşiv düzenleme: " + oTitle(x), x.channel !== "masa");
+              });
+            }
+            const what = x.items
+              .map((i, n) => (nq[n] !== i.qty ? `${iName(i)} ${i.qty}→${nq[n]}` : np[n] !== (i.price ?? P(i.pid)?.price) ? `${iName(i)} fiyat ${fmt(i.price ?? 0)}→${fmt(np[n])}` : ""))
+              .concat(disc !== (x.discount || 0) ? [`indirim %${x.discount || 0}→%${disc}`] : [])
+              .concat(paid.map(p => p.m).join("+") !== (x.paid || []).map(p => p.m).join("+") ? [`ödeme ${(x.paid || []).map(p => p.m).join("+") || "—"}→${paid.map(p => p.m).join("+")}`] : [])
+              .filter(Boolean)
+              .join(", ");
+            x.items = trial.items;
+            x.discount = disc;
+            if (x.override != null) x.override = to;
+            x.paid = x.status === "kapali" ? paid : x.paid;
+            (x.edits = x.edits || []).push({ by: S.user.n, t: now(), why, from, to: net(x), what, before });
+            act("Arşivde sipariş düzenlendi", `${oTitle(x)} · ${fmt(from)} → ${fmt(net(x))}${what ? " · " + what : ""} · Neden: ${why}`, "", "Sipariş");
+            toast("Sipariş düzenlendi");
+            arsDetail(x.id);
+            break;
+          }
+          case "arcDelDo": {
+            const x = S.orders.find(y => y.id === +b.dataset.id);
+            if (!arcCanEdit(x)) return;
+            const why = $("#ad-w").value.trim();
+            if (why.length < 3) return ($("#ad-err").textContent = "Silme nedenini yazın.");
+            if ($("#ad-s")?.checked) moveStock(x.items, 1, "Silinen sipariş: " + oTitle(x), x.channel !== "masa");
+            Object.assign(x, { prevStatus: x.status, status: "silindi", delBy: S.user.n, delAt: now(), delWhy: why });
+            act("Arşivde sipariş silindi", `${oTitle(x)} · ${fmt(net(x))} · Neden: ${why}`, "", "Sipariş");
+            modal("");
+            toast("Sipariş silindi: raporlardan çıktı, arşivde “Silindi” olarak duruyor");
             break;
           }
           case "callOk":

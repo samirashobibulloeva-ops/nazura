@@ -6087,7 +6087,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612011631";
+      const APP_BUILD = "202612011635";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -11157,8 +11157,8 @@
         return `<div class="row lnks"><button class="lnk" data-act="addTo" data-id="${o.id}">+ Siparişe ekle</button>${ph && ["whatsapp", "telefon"].includes(o.channel) && !isBlocked(ph) ? `<button class="lnk danger" data-act="blockAsk" data-id="${o.id}">Numarayı engelle</button>` : ""}</div>`;
       }
 
-      // ---------- Sipariş arşivi: düzenle / sil (sadece TEST sürümünde, sadece yönetici) ----------
-      const arcCanEdit = o => IS_TEST && S.user?.role === "admin" && o && o.status !== "acik" && o.status !== "silindi";
+      // ---------- Sipariş arşivi: düzenle / sil (sadece yönetici; önce testte denendi) ----------
+      const arcCanEdit = o => S.user?.role === "admin" && o && o.status !== "acik" && o.status !== "silindi";
       const PAYM = () => [...new Set(["Nakit", "Kart", "Online", "Yemek kartı", ...S.orders.flatMap(o => (o.paid || []).map(p => p.m))].filter(Boolean))];
       function arcEditModal(o) {
         const one = (o.paid || []).length <= 1,
