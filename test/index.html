@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr">
+<html lang="tr" data-theme="light">
   <head>
     <!--
   НАЗУРА — программа для ресторана. Весь код в одном файле.
@@ -90,6 +90,7 @@
     <title>Nazura TEST</title>
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="theme-color" content="#0d4f40" />
+    <meta name="color-scheme" content="light" />
     <link rel="icon" href="icon-192.png" />
     <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -6098,7 +6099,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612032032";
+      const APP_BUILD = "202612032050";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -6223,6 +6224,17 @@
         ni.added = { t: now(), by: S.user.n };
         (S.arcPend = S.arcPend || []).push(ni);
       }
+
+      // Geçmiş güne ait kasa hareketi değişince o günün "kasada olmalı" ve farkı güncellenir
+      function kasaHistAdj(m, sign) {
+        if (!(KASA.past || []).includes(m)) return;
+        const h = KASA.hist.find(x => x.date === iso(new Date(m.t)));
+        if (!h) return;
+        h.exp += sign * (m.type === "in" ? m.amt : -m.amt);
+        h.diff = h.counted - h.exp;
+        h.edited = true;
+      }
+      const kasaFind = id => kasaAllMoves().find(x => x.id === id);
     </script>
 
     <!-- ============================== js/data/menu.js ============================== -->
@@ -9321,7 +9333,7 @@
 
       function kasaHist() {
         return KASA.hist.length
-          ? `<section class="panel" style="margin-top:14px"><h3>Önceki günler</h3><div class="wrapx"><table class="mtable sm"><thead><tr><th>Tarih</th><th class="r">Açılış</th><th class="r">Nakit</th><th class="r">Kart</th><th class="r">Online</th><th class="r">Kasada olmalı</th><th class="r">Sayılan</th><th class="r">Fark</th><th>Kapatan</th></tr></thead><tbody>${KASA.hist.map(h => `<tr><td>${dShort(h.date)}</td><td class="r num">${fmt(h.opening)}</td><td class="r num">${fmt(h.cash)}</td><td class="r num">${fmt(h.card)}</td><td class="r num">${fmt(h.online)}</td><td class="r num">${fmt(h.exp)}</td><td class="r num">${fmt(h.counted)}</td><td class="r num" style="color:${h.diff < 0 ? "var(--bad)" : h.diff > 0 ? "var(--warn)" : "var(--ok)"};font-weight:600">${h.diff ? (h.diff > 0 ? "+" : "") + fmt(h.diff) : "Tam"}</td><td>${esc(h.u)}</td></tr>`).join("")}</tbody></table></div></section>`
+          ? `<section class="panel" style="margin-top:14px"><h3>Önceki günler</h3><div class="wrapx"><table class="mtable sm"><thead><tr><th>Tarih</th><th class="r">Açılış</th><th class="r">Nakit</th><th class="r">Kart</th><th class="r">Online</th><th class="r">Kasada olmalı</th><th class="r">Sayılan</th><th class="r">Fark</th><th>Kapatan</th><th></th></tr></thead><tbody>${KASA.hist.map(h => `<tr><td>${dShort(h.date)}</td><td class="r num">${fmt(h.opening)}</td><td class="r num">${fmt(h.cash)}</td><td class="r num">${fmt(h.card)}</td><td class="r num">${fmt(h.online)}</td><td class="r num">${fmt(h.exp)}</td><td class="r num">${fmt(h.counted)}</td><td class="r num" style="color:${h.diff < 0 ? "var(--bad)" : h.diff > 0 ? "var(--warn)" : "var(--ok)"};font-weight:600">${h.diff ? (h.diff > 0 ? "+" : "") + fmt(h.diff) : "Tam"}</td><td>${esc(h.u)}</td><td class="r"><button class="btn sm ghost" data-act="khDay" data-d="${h.date}">Hareketler${h.edited ? " ✎" : ""}</button></td></tr>`).join("")}</tbody></table></div></section>`
           : "";
       }
 
@@ -9375,7 +9387,7 @@
       function kasaMoveModal(t) {
         const out = t === "out";
         modal(`<h2>${out ? "Kasadan para çıkışı" : "Kasaya para girişi"}</h2>
-       <div class="tf2">${fld("km-a", "Tutar (₺)", `<input id="km-a" class="num" type="number" min="0">`)}${fld("km-w", "Neden", sel("km-w", out ? ["Malzeme / ekmek alımı", "Kurye benzin", "Personel avansı", "Bahşiş dağıtımı", "Bankaya yatırıldı", "Diğer"] : ["Bozuk para eklendi", "Sermaye / işletme sahibi koydu", "Bankadan çekildi", "Diğer gelir (satış dışı)", "Diğer"], ""))}</div>
+       <div class="tf2">${fld("km-a", "Tutar (₺)", `<input id="km-a" class="num" type="number" min="0">`)}${fld("km-w", "Neden", sel("km-w", out ? ["Malzeme / ekmek alımı", "Personel maaşı", "Kurye benzin", "Personel avansı", "Bahşiş dağıtımı", "Bankaya yatırıldı", "Diğer"] : ["Bozuk para eklendi", "Sermaye / işletme sahibi koydu", "Bankadan çekildi", "Diğer gelir (satış dışı)", "Diğer"], ""))}</div>
        ${fld("km-n", "Not", `<input id="km-n" placeholder="Örn. Has Fırın, 40 ekmek">`)}
        ${out ? `<label class="check"><input type="checkbox" id="km-g" checked> Giderlere de ekle</label>${fld("km-c", "Gider kategorisi", sel("km-c", GCATS, "Malzeme"))}` : ""}
        <button class="btn pri" data-act="kasaMoveDo" data-t="${t}">Kaydet</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
@@ -11329,6 +11341,40 @@
           i.qty = Math.max(1, Math.round(+$("#ae-nq" + n)?.value || i.qty));
           i.price = Math.max(0, +($("#ae-np" + n)?.value ?? i.price));
         });
+      }
+
+      // ---------- Kasa: önceki günün hareketleri (sonradan ekle / düzenle / sil) ----------
+      function khDayModal(date) {
+        const h = KASA.hist.find(x => x.date === date),
+          mv = (KASA.past || []).filter(m => iso(new Date(m.t)) === date),
+          adm = S.user?.role === "admin";
+        modal(
+          `<h2>Kasa · ${dLong(date)}</h2>
+       ${h ? `<div class="paylist"><div class="split"><span>Açılış</span><span class="num">${fmt(h.opening)}</span></div><div class="split"><span>Nakit satış</span><span class="num">+${fmt(h.cash)}</span></div><div class="split"><span>Kasada olmalı</span><b class="num">${fmt(h.exp)}</b></div><div class="split"><span>Sayılan</span><span class="num">${fmt(h.counted)}</span></div><div class="split"><span>Fark</span><b class="num" style="color:${h.diff < 0 ? "var(--bad)" : h.diff > 0 ? "var(--warn)" : "var(--ok)"}">${h.diff ? (h.diff > 0 ? "+" : "") + fmt(h.diff) : "Tam"}</b></div></div>${h.edited ? '<p class="hint" style="margin:0">Bu gün kapandıktan sonra düzeltildi; “kasada olmalı” ve fark yeniden hesaplandı.</p>' : ""}` : ""}
+       <div class="field"><span class="lbl">Kasa hareketleri</span>${
+         mv.length
+           ? `<div class="wrapx"><table class="mtable sm"><thead><tr><th>Saat</th><th>Açıklama</th><th>Kim</th><th class="r">Tutar</th><th></th></tr></thead><tbody>${mv
+               .sort((a, b) => a.t - b.t)
+               .map(
+                 m =>
+                   `<tr><td class="num">${tStr(m.t)}</td><td>${esc(m.why)}${isIncome(m) ? ' <span class="chip ok">gelir</span>' : ""}${m.late ? ' <span class="chip warn">sonradan</span>' : ""}${m.note ? `<br><small class="hint">${esc(m.note)}</small>` : ""}${m.edits?.length ? `<br><small class="addby">Düzenlendi: ${esc(m.edits.at(-1).by)} · ${esc(m.edits.at(-1).why)}</small>` : ""}</td><td>${esc(m.u)}</td><td class="r num" style="color:${m.type === "out" ? "var(--bad)" : "var(--ok)"}">${m.type === "out" ? "−" : "+"}${fmt(m.amt)}</td><td class="r">${adm ? `<button class="btn sm ghost" data-act="kmEdit" data-id="${kasaMid(m)}">Düzenle</button>` : ""}</td></tr>`,
+               )
+               .join("")}</tbody></table></div>`
+           : '<div class="hint">Bu gün için kayıtlı hareket yok.</div>'
+       }</div>
+       <div class="row">${adm ? `<button class="btn" data-act="khAdd" data-d="${date}" data-t="out">− Sonradan çıkış ekle</button><button class="btn" data-act="khAdd" data-d="${date}" data-t="in">+ Sonradan giriş ekle</button>` : ""}<button class="btn ghost" data-act="close">Kapat</button></div>`,
+          true,
+        );
+      }
+      function khAddModal(date, t) {
+        const out = t === "out";
+        modal(`<h2>${out ? "Sonradan kasa çıkışı" : "Sonradan kasa girişi"} · ${dShort(date)}</h2><p class="hint" style="margin:0">O gün yapılıp kaydedilmemiş bir işlem (ör. dün maaş ödendi). O günün “kasada olmalı” tutarı ve farkı yeniden hesaplanır.</p>
+       <div class="tf2">${fld("kh-a", "Tutar (₺)", '<input id="kh-a" class="num" type="number" min="1">')}${fld("kh-w", "Neden", sel("kh-w", (out ? ["Personel maaşı", "Personel avansı", "Malzeme / ekmek alımı", "Kurye benzin", "Kurye ödemesi", "Bahşiş dağıtımı", "Bankaya yatırıldı", "Diğer"] : ["Bozuk para eklendi", "Sermaye / işletme sahibi koydu", "Bankadan çekildi", "Diğer gelir (satış dışı)", "Diğer"]).map(x => [x, x])))}</div>
+       <div class="tf2">${fld("kh-h", "Saat", '<input id="kh-h" type="time" value="12:00">')}${fld("kh-n", "Not", '<input id="kh-n" placeholder="Örn. Ahmet, kasım maaşı">')}</div>
+       ${out ? `<label class="check"><input type="checkbox" id="kh-g" checked> Giderlere de ekle (o günün tarihiyle)</label>${fld("kh-c", "Gider kategorisi", sel("kh-c", GCATS.map(c => [c, c]), GCATS.includes("Maaş") ? "Maaş" : GCATS[0]))}` : ""}
+       ${fld("kh-r", "Neden sonradan giriliyor (zorunlu)", '<input id="kh-r" maxlength="120" placeholder="Örn. o gün kaydetmeyi unuttuk">')}
+       <div class="err" id="kh-err"></div><div class="row"><button class="btn pri" data-act="khAddDo" data-d="${date}" data-t="${t}">Kaydet</button><button class="btn ghost" data-act="khDay" data-d="${date}">Vazgeç</button></div>`);
+        setTimeout(() => $("#kh-a")?.focus(), 30);
       }
     </script>
 
@@ -15188,13 +15234,13 @@
           // ---- Kasa hareketi düzenle / sil (yönetici) ----
           case "kmEdit":
           case "kmDel": {
-            const m = KASA.moves.find(x => x.id === +b.dataset.id);
+            const m = kasaFind(+b.dataset.id);
             if (!m || S.user?.role !== "admin") return;
             (a === "kmEdit" ? kasaMoveEditModal : kasaMoveDelModal)(m);
             return;
           }
           case "kmEditDo": {
-            const m = KASA.moves.find(x => x.id === +b.dataset.id),
+            const m = kasaFind(+b.dataset.id),
               amt = Math.round(+$("#ke-a").value || 0),
               why = $("#ke-r").value.trim(),
               err = t => ($("#ke-err").textContent = t);
@@ -15203,25 +15249,40 @@
             if (why.length < 3) return err("Düzenleme nedenini yazın.");
             const old = `${fmt(m.amt)} · ${m.why}`;
             (m.edits = m.edits || []).push({ by: S.user.n, t: now(), why, old });
+            kasaHistAdj(m, -1);
             Object.assign(m, { amt, why: $("#ke-w").value, note: $("#ke-n").value.trim() });
+            kasaHistAdj(m, 1);
             const g = m.gid && GIDER.find(x => x.id === m.gid);
             if (g) g.amt = amt;
-            act("Kasa hareketi düzenlendi", `${old} → ${fmt(amt)} · ${m.why} · Neden: ${why}`, "", "Kasa ve gider");
+            act("Kasa hareketi düzenlendi", `${KASA.moves.includes(m) ? "" : dShort(iso(new Date(m.t))) + " · "}${old} → ${fmt(amt)} · ${m.why} · Neden: ${why}`, "", "Kasa ve gider");
+            if (!KASA.moves.includes(m)) {
+              khDayModal(iso(new Date(m.t)));
+              toast("Kasa hareketi düzenlendi");
+              break;
+            }
             modal("");
             toast("Kasa hareketi düzenlendi");
             break;
           }
           case "kmDelDo": {
-            const i = KASA.moves.findIndex(x => x.id === +b.dataset.id),
+            const m = kasaFind(+b.dataset.id),
               why = $("#kd-r").value.trim();
-            if (i < 0) return;
+            if (!m) return;
             if (why.length < 3) return ($("#kd-err").textContent = "Silme nedenini yazın.");
-            const [m] = KASA.moves.splice(i, 1);
+            const past = !KASA.moves.includes(m);
+            kasaHistAdj(m, -1);
+            const arr = past ? KASA.past : KASA.moves;
+            arr.splice(arr.indexOf(m), 1);
             if (m.gid && $("#kd-g")?.checked) {
               const gi = GIDER.findIndex(x => x.id === m.gid);
               if (gi >= 0) GIDER.splice(gi, 1);
             }
-            act("Kasa hareketi silindi", `${m.type === "out" ? "Çıkış" : "Giriş"} ${fmt(m.amt)} · ${m.why}${m.note ? " · " + m.note : ""} · Neden: ${why}`, "", "Kasa ve gider");
+            act("Kasa hareketi silindi", `${past ? dShort(iso(new Date(m.t))) + " · " : ""}${m.type === "out" ? "Çıkış" : "Giriş"} ${fmt(m.amt)} · ${m.why}${m.note ? " · " + m.note : ""} · Neden: ${why}`, "", "Kasa ve gider");
+            if (past) {
+              khDayModal(iso(new Date(m.t)));
+              toast("Kasa hareketi silindi");
+              break;
+            }
             modal("");
             toast("Kasa hareketi silindi");
             break;
@@ -15244,8 +15305,12 @@
             if (why.length < 3) return err("Düzenleme nedenini yazın.");
             const old = `${fmt(g.amt)} · ${g.cat} · ${dShort(g.date)}`;
             Object.assign(g, { amt, cat: $("#ge-c").value, date: $("#ge-d").value, note: $("#ge-n").value.trim() });
-            const m = KASA.moves.find(x => x.gid === g.id);
-            if (m) m.amt = amt; // kasadan ödenen gider: kasa hareketi de güncellenir
+            const m = kasaAllMoves().find(x => x.gid === g.id);
+            if (m) {
+              kasaHistAdj(m, -1);
+              m.amt = amt;
+              kasaHistAdj(m, 1);
+            } // kasadan ödenen gider: kasa hareketi de güncellenir
             act("Gider düzenlendi", `${old} → ${fmt(amt)} · ${g.cat} · ${dShort(g.date)} · Neden: ${why}`, "", "Kasa ve gider");
             modal("");
             toast("Gider düzenlendi");
@@ -15260,6 +15325,38 @@
             act("Gider silindi", `${fmt(g.amt)} · ${g.cat} · ${dShort(g.date)}${g.note ? " · " + g.note : ""} · Neden: ${why}`, "", "Kasa ve gider");
             modal("");
             toast("Gider silindi");
+            break;
+          }
+          // ---- Kasa: önceki gün ----
+          case "khDay":
+            khDayModal(b.dataset.d);
+            return;
+          case "khAdd":
+            if (S.user?.role !== "admin") return;
+            khAddModal(b.dataset.d, b.dataset.t);
+            return;
+          case "khAddDo": {
+            const d = b.dataset.d,
+              t = b.dataset.t,
+              amt = Math.round(+$("#kh-a").value || 0),
+              why = $("#kh-r").value.trim(),
+              err = x => ($("#kh-err").textContent = x);
+            if (amt <= 0) return err("Tutarı yazın.");
+            if (why.length < 3) return err("Neden sonradan girildiğini yazın.");
+            const [hh, mm] = ($("#kh-h").value || "12:00").split(":").map(Number),
+              at = parseISO(d);
+            at.setHours(hh || 12, mm || 0, 0, 0);
+            const m = { t: at.getTime(), type: t, amt, why: $("#kh-w").value, note: $("#kh-n").value.trim(), u: S.user.n, late: { by: S.user.n, t: now(), why } };
+            kasaMid(m);
+            if (t === "out" && $("#kh-g")?.checked) {
+              GIDER.push({ id: ++GID, cat: $("#kh-c").value, amt, date: d, note: m.why + (m.note ? " · " + m.note : "") + " (sonradan)" });
+              m.gid = GID;
+            }
+            (KASA.past = KASA.past || []).push(m);
+            kasaHistAdj(m, 1);
+            act("Geçmiş güne kasa hareketi eklendi", `${dShort(d)} · ${t === "out" ? "Çıkış" : "Giriş"} ${fmt(amt)} · ${m.why}${m.note ? " · " + m.note : ""} · Neden: ${why}`, "", "Kasa ve gider");
+            toast("Kaydedildi: o günün kasası yeniden hesaplandı");
+            khDayModal(d);
             break;
           }
           case "callOk":
