@@ -4208,6 +4208,12 @@
       .eqsub { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 8px 12px; margin-top: 8px; border-radius: var(--r); background: var(--surface2); font-size: 13px; }
       @media (max-width: 800px) { .eqrow { grid-template-columns: 1fr; } }
       .eq .eqsub { grid-column: 1 / -1; }
+      /* Rapor denklemi: değişken sayıda kutu (malzeme maliyeti, diğer gelir) için esnek dizilim */
+      .eq { display: flex; flex-wrap: wrap; }
+      .eq > .eqc { flex: 1 1 130px; }
+      .eq > .eqc.netc { flex: 1.4 1 200px; }
+      .eq > .eqside { flex: 0 0 auto; }
+      .eq > .eqsub, .eq > .eqnote { flex-basis: 100%; }
     </style>
   </head>
   <body>
@@ -6110,7 +6116,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612032115";
+      const APP_BUILD = "202612032120";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -6222,7 +6228,15 @@
           // Brüt satış: menü fiyatıyla (indirim ve kampanyadan önce); Malzeme maliyeti: satılan ürünlerin reçete maliyeti
           brut = cl.reduce((s, o) => s + total(o) + (o.fee || 0), 0),
           mal = cl.reduce((s, o) => s + o.items.reduce((t, i) => t + (P(i.pid) ? lineCost(i, o.channel !== "masa") * i.qty : 0), 0), 0);
-        return { cl, ciro, gider, ek, net: ciro + ek - gider, mv, brut, ind: Math.max(0, brut - ciro), mal, bkar: ciro - mal };
+        // Malzeme alımı stoğa girer; kâr hesabında satılanın maliyeti (mal) ve fire düşülür, alım tutarı ikinci kez düşülmez
+        const gl = GIDER.filter(g => inR(parseISO(g.date).getTime(), R)),
+          malG = gl.filter(g => g.cat === "Malzeme").reduce((s, g) => s + g.amt, 0),
+          opG = gider - malG,
+          fire =
+            WASTE.filter(w => inR(w.t, R)).reduce((s, w) => s + (w.cost || 0), 0) +
+            LOG.filter(l => l.why && l.why.startsWith("Fire") && ING[l.k] && inR(l.t, R)).reduce((s, l) => s + Math.abs(l.d) * ING[l.k].cost, 0),
+          bkar = ciro - mal;
+        return { cl, ciro, gider, ek, mv, brut, ind: Math.max(0, brut - ciro), mal, bkar, malG, opG, fire, net: bkar - fire - opG + ek };
       }
       const todayR = () => {
         const a = parseISO(T0).getTime();
@@ -9782,8 +9796,11 @@
         const kR = S.rtab === "gun" ? todayR() : S.rtab === "ay" ? [parseISO(M0 + "01").getTime(), todayR()[1]] : [new Date(parseISO(T0).getFullYear(), 0, 1).getTime(), todayR()[1]],
           kMv = kasaMovesIn(kR),
           ekG = kMv.filter(isIncome).reduce((s, m) => s + m.amt, 0);
-        const dm = dayMoney(kR);
-        const nk = ciro + ekG - gTot2,
+        const dm = dayMoney(kR),
+          malG2 = S.rtab === "yil" ? months.reduce((s, x) => s + (x.byCat?.Malzeme || 0), 0) : dm.malG,
+          opG2 = gTot2 - malG2;
+        // Net kazanç = Ciro − satılan ürünlerin malzeme maliyeti − fire − diğer giderler (malzeme alımı hariç) + diğer gelir
+        const nk = ciro - dm.mal - dm.fire - opG2 + ekG,
           cnt = closed.length,
           margin = ciro ? Math.round((nk / ciro) * 1000) / 10 : 0;
         const period =
@@ -9813,7 +9830,8 @@
         if (S.rtab === "analiz") return head + analizBody();
         const eq = `<section class="eq">
         <div class="eqc"><span class="lbl">Ciro</span><b class="num">${fmt(ciro)}</b></div><span class="eqop">−</span>
-        <div class="eqc"><span class="lbl">Giderler</span><b class="num">${fmt(gTot2)}</b></div>${ekG ? `<span class="eqop">+</span><div class="eqc"><span class="lbl">Diğer gelir</span><b class="num">${fmt(ekG)}</b></div>` : ""}<span class="eqop">=</span>
+        <div class="eqc"><span class="lbl">Malzeme maliyeti</span><b class="num">${fmt(dm.mal + dm.fire)}</b><span class="hint">satılanlar${dm.fire ? " + fire" : ""}</span></div><span class="eqop">−</span>
+        <div class="eqc"><span class="lbl">Giderler</span><b class="num">${fmt(opG2)}</b><span class="hint">malzeme alımı hariç</span></div>${ekG ? `<span class="eqop">+</span><div class="eqc"><span class="lbl">Diğer gelir</span><b class="num">${fmt(ekG)}</b></div>` : ""}<span class="eqop">=</span>
         <div class="eqc netc ${nk >= 0 ? "up" : "down"}"><span class="lbl">Net kazanç</span><b class="num">${fmt(nk)}</b><span class="hint">kâr oranı %${margin.toLocaleString("tr-TR")}</span></div>
         <div class="eqside">${
           S.rtab === "yil"
@@ -9822,8 +9840,8 @@
               ? `<div><span class="lbl">Sipariş</span><b class="num">${cnt}</b></div><div><span class="lbl">Ort. sepet</span><b class="num">${fmt(cnt ? ciro / cnt : 0)}</b></div>`
               : `<div><span class="lbl">Günlük ort.</span><b class="num">${fmt(ciro / days.length)}</b></div><div><span class="lbl">En iyi gün</span><b class="num">${parseISO([...days].sort((a, b) => b.ciro - a.ciro)[0].date).toLocaleDateString("tr-TR", { day: "numeric", month: "long" })}</b></div>`
         }</div>
-        <div class="eqsub"><span>Brüt satış <b class="num">${fmt(dm.brut)}</b></span><span>İndirimler <b class="num">−${fmt(dm.ind)}</b></span><span>Malzeme maliyeti (satılanlar) <b class="num">${fmt(dm.mal)}</b></span><span>Brüt kâr <b class="num">${fmt(dm.bkar)}</b>${dm.ciro ? ` <small>%${Math.round((dm.bkar / dm.ciro) * 100)}</small>` : ""}</span></div>
-        <p class="hint eqnote">Giderlere malzeme alımları dahildir.${
+        <div class="eqsub"><span>Brüt satış <b class="num">${fmt(dm.brut)}</b></span><span>İndirimler <b class="num">−${fmt(dm.ind)}</b></span><span>Brüt kâr (ciro − malzeme) <b class="num">${fmt(dm.bkar)}</b>${dm.ciro ? ` <small>%${Math.round((dm.bkar / dm.ciro) * 100)}</small>` : ""}</span>${malG2 ? `<span>Malzeme alımı (stoğa girdi) <b class="num">${fmt(malG2)}</b></span>` : ""}</div>
+        <p class="hint eqnote">Malzeme alımları stoğa girer; ürün satılınca maliyeti düşülür, alım tutarı ikinci kez düşülmez.${
           S.rtab === "gun"
             ? (() => {
                 const g = GIFTS.filter(x => iso(new Date(x.at)) === T0);
@@ -11281,10 +11299,11 @@
          <div><span class="lbl">Ciro</span><b class="num">${fmt(d.ciro)}</b></div><span class="eqop">−</span>
          <div><span class="lbl">Malzeme maliyeti</span><b class="num">${fmt(d.mal)}</b><small class="hint">satılan ürünlerin reçetesi</small></div><span class="eqop">=</span>
          <div class="${d.bkar >= 0 ? "up" : "down"}"><span class="lbl">Brüt kâr</span><b class="num">${fmt(d.bkar)}</b><small class="hint">${d.ciro ? "%" + Math.round((d.bkar / d.ciro) * 100) : ""}</small></div></div></div>
-        <div class="eqrow"><span class="eqlbl">3 · Kasa sonucu</span><div class="eqmini"><div><span class="lbl">Ciro</span><b class="num">${fmt(d.ciro)}</b></div><span class="eqop">−</span>
-        <div><span class="lbl">Giderler</span><b class="num">${fmt(d.gider)}</b></div>${d.ek ? `<span class="eqop">+</span><div><span class="lbl">Diğer gelir</span><b class="num">${fmt(d.ek)}</b></div>` : ""}<span class="eqop">=</span>
-        <div class="${d.net >= 0 ? "up" : "down"}"><span class="lbl">Net kazanç</span><b class="num">${fmt(d.net)}</b></div></div></div>
-        <p class="hint" style="margin:0"><b>Brüt kâr</b>: sattığımız ürünlerden malzeme parası çıkınca kalan (ör. 600 ₺'lik burgerin malzemesi 400 ₺ ise 200 ₺). <b>Net kazanç</b>: bugün kasaya giren ciro eksi bugün yazılan tüm giderler (malzeme alımı, maaş, kira…). Malzeme alımı giderlerde olduğu için ikisi ayrı gösterilir, birbirinden düşülmez.</p></section>`;
+        <div class="eqrow"><span class="eqlbl">3 · Net kazanç</span><div class="eqmini">
+         <div><span class="lbl">Brüt kâr</span><b class="num">${fmt(d.bkar)}</b></div><span class="eqop">−</span>
+         <div><span class="lbl">Giderler</span><b class="num">${fmt(d.opG)}</b><small class="hint">malzeme alımı hariç</small></div>${d.fire ? `<span class="eqop">−</span><div><span class="lbl">Fire</span><b class="num">${fmt(d.fire)}</b></div>` : ""}${d.ek ? `<span class="eqop">+</span><div><span class="lbl">Diğer gelir</span><b class="num">${fmt(d.ek)}</b></div>` : ""}<span class="eqop">=</span>
+         <div class="${d.net >= 0 ? "up" : "down"}"><span class="lbl">Net kazanç</span><b class="num">${fmt(d.net)}</b></div></div></div>
+        <p class="hint" style="margin:0"><b>Brüt kâr</b>: sattığımız ürünlerden malzeme parası çıkınca kalan (ör. 600 ₺'lik burgerin malzemesi 400 ₺ ise 200 ₺). <b>Net kazanç</b>: brüt kârdan maaş, kira, fatura gibi giderler ve fire düşülünce kalan. Malzeme alımları${d.malG ? ` (bugün ${fmt(d.malG)})` : ""} stoğa girer; ürün satılınca maliyeti zaten 2. satırda düşülür, bu yüzden ikinci kez düşülmez.</p></section>`;
       }
       function kasaMoveEditModal(m) {
         const out = m.type === "out",
@@ -11319,7 +11338,7 @@
       function zMoney() {
         const d = dayMoney(todayR()),
           adm = S.user?.role === "admin";
-        return `${adm ? `<div class="paylist" style="margin-top:10px"><div class="split"><span>Brüt satış</span><span class="num">${fmt(d.brut)}</span></div><div class="split"><span>İndirimler</span><span class="num">−${fmt(d.ind)}</span></div><div class="split"><span>Ciro</span><b class="num">${fmt(d.ciro)}</b></div><div class="split"><span>Malzeme maliyeti</span><span class="num">−${fmt(d.mal)}</span></div><div class="split"><span>Brüt kâr</span><b class="num">${fmt(d.bkar)}</b></div><div class="split" style="border-top:1px solid var(--line);padding-top:6px"><span>Ciro</span><span class="num">${fmt(d.ciro)}</span></div><div class="split"><span>Giderler</span><span class="num">−${fmt(d.gider)}</span></div>${d.ek ? `<div class="split"><span>Diğer gelir</span><span class="num">+${fmt(d.ek)}</span></div>` : ""}<div class="split" style="border-top:1px solid var(--line);padding-top:6px"><b>Net kazanç</b><b class="num">${fmt(d.net)}</b></div></div>` : ""}
+        return `${adm ? `<div class="paylist" style="margin-top:10px"><div class="split"><span>Brüt satış</span><span class="num">${fmt(d.brut)}</span></div><div class="split"><span>İndirimler</span><span class="num">−${fmt(d.ind)}</span></div><div class="split"><span>Ciro</span><b class="num">${fmt(d.ciro)}</b></div><div class="split"><span>Malzeme maliyeti</span><span class="num">−${fmt(d.mal)}</span></div><div class="split"><span>Brüt kâr</span><b class="num">${fmt(d.bkar)}</b></div><div class="split"><span>Giderler (malzeme alımı hariç)</span><span class="num">−${fmt(d.opG)}</span></div>${d.fire ? `<div class="split"><span>Fire</span><span class="num">−${fmt(d.fire)}</span></div>` : ""}${d.ek ? `<div class="split"><span>Diğer gelir</span><span class="num">+${fmt(d.ek)}</span></div>` : ""}${d.malG ? `<div class="split hint"><span>Malzeme alımı (stoğa girdi)</span><span class="num">${fmt(d.malG)}</span></div>` : ""}<div class="split" style="border-top:1px solid var(--line);padding-top:6px"><b>Net kazanç</b><b class="num">${fmt(d.net)}</b></div></div>` : ""}
        <div class="field"><span class="lbl">Kasa hareketleri</span>${kasaMovesTable(d.mv, false)}</div>`;
       }
 
