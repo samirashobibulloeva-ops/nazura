@@ -6101,7 +6101,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612032055";
+      const APP_BUILD = "202612032112";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -11259,7 +11259,7 @@
         if (S.user?.role !== "admin") return "";
         const d = dayMoney(todayR());
         return `<section class="panel kday"><div class="split"><h3>Bugün</h3><span class="hint">Sadece yönetici görür · ${dLong(T0)}</span></div>
-        <div class="eqmini"><div><span class="lbl">Brüt ciro</span><b class="num">${fmt(d.ciro)}</b><small class="hint">${d.cl.length} sipariş</small></div><span class="eqop">−</span>
+        <div class="eqmini"><div><span class="lbl">Ciro</span><b class="num">${fmt(d.ciro)}</b><small class="hint">${d.cl.length} sipariş</small></div><span class="eqop">−</span>
         <div><span class="lbl">Giderler</span><b class="num">${fmt(d.gider)}</b></div>${d.ek ? `<span class="eqop">+</span><div><span class="lbl">Diğer gelir</span><b class="num">${fmt(d.ek)}</b></div>` : ""}<span class="eqop">=</span>
         <div class="${d.net >= 0 ? "up" : "down"}"><span class="lbl">Net kazanç</span><b class="num">${fmt(d.net)}</b></div></div>
         <p class="hint" style="margin:0">Kasaya konan bozuk para / sermaye kazanç değildir, sadece kasadaki nakdi artırır. Satış dışı gerçek gelir için girişte “Diğer gelir” seçin.</p></section>`;
@@ -11297,7 +11297,7 @@
       function zMoney() {
         const d = dayMoney(todayR()),
           adm = S.user?.role === "admin";
-        return `${adm ? `<div class="paylist" style="margin-top:10px"><div class="split"><span>Brüt ciro</span><b class="num">${fmt(d.ciro)}</b></div><div class="split"><span>Giderler</span><span class="num">−${fmt(d.gider)}</span></div>${d.ek ? `<div class="split"><span>Diğer gelir</span><span class="num">+${fmt(d.ek)}</span></div>` : ""}<div class="split" style="border-top:1px solid var(--line);padding-top:6px"><b>Net kazanç</b><b class="num">${fmt(d.net)}</b></div></div>` : ""}
+        return `${adm ? `<div class="paylist" style="margin-top:10px"><div class="split"><span>Ciro</span><b class="num">${fmt(d.ciro)}</b></div><div class="split"><span>Giderler</span><span class="num">−${fmt(d.gider)}</span></div>${d.ek ? `<div class="split"><span>Diğer gelir</span><span class="num">+${fmt(d.ek)}</span></div>` : ""}<div class="split" style="border-top:1px solid var(--line);padding-top:6px"><b>Net kazanç</b><b class="num">${fmt(d.net)}</b></div></div>` : ""}
        <div class="field"><span class="lbl">Kasa hareketleri</span>${kasaMovesTable(d.mv, false)}</div>`;
       }
 
