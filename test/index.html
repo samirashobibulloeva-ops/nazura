@@ -4187,6 +4187,17 @@
       .callc .btn.pri { margin-left: auto; }
       .callc .btn.pri + .btn { margin-left: 0; }
       .testbar { margin: 0 0 12px; padding: 8px 14px; border-radius: var(--r); background: #fde9b6; color: #5a3d00; font-weight: 700; font-size: 13px; text-align: center; border: 1px dashed #c48a00; }
+      .eqmini { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 8px 0; }
+      .eqmini > div { display: grid; gap: 2px; padding: 10px 14px; border-radius: var(--r); background: var(--surface2); min-width: 130px; }
+      .eqmini > div b { font-size: 20px; }
+      .eqmini > div.up { background: var(--accent-soft); }
+      .eqmini > div.down { background: #fbe3e0; }
+      .eqmini .eqop { font-size: 20px; color: var(--fg-mute, #777); }
+      .kday { margin-bottom: 14px; }
+      tr.newrow td { background: var(--accent-soft); }
+      .btnopt { cursor: pointer; border: 1.5px solid var(--line); background: var(--surface); }
+      .btnopt:hover { border-color: var(--accent); }
+      td.nowrap { white-space: nowrap; }
     </style>
   </head>
   <body>
@@ -6087,7 +6098,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612011635";
+      const APP_BUILD = "202612032032";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -6177,6 +6188,40 @@
         if (tag) tag.hidden = !!S.clean;
         if (demo) demo.hidden = !!S.clean;
         document.title = S.rname || "Nazura";
+      }
+
+      // ---------- Kasa hareketleri: geçmiş, düzenleme, satış dışı gelir ----------
+      // "Diğer gelir" ile başlayan giriş gerçek gelirdir (net kazanca girer); diğer girişler (bozuk para, sermaye,
+      // bankadan çekilen) sadece kasadaki nakdi değiştirir, kazanç değildir.
+      const isIncome = m => m.type === "in" && /^Diğer gelir/.test(m.why || "");
+      function kasaMid(m) {
+        if (!m.id) m.id = KASA.mid = (KASA.mid || 0) + 1;
+        return m.id;
+      }
+      const kasaAllMoves = () => [...(KASA.past || []), ...KASA.moves];
+      const kasaMovesIn = R => kasaAllMoves().filter(m => inR(m.t, R));
+      // Bugünün özeti (sadece yönetici görür)
+      function dayMoney(R) {
+        const cl = S.orders.filter(o => o.status === "kapali" && inR(o.closedAt || o.createdAt, R)),
+          ciro = cl.reduce((s, o) => s + net(o), 0),
+          gider = GIDER.filter(g => inR(parseISO(g.date).getTime(), R)).reduce((s, g) => s + g.amt, 0),
+          mv = kasaMovesIn(R),
+          ek = mv.filter(isIncome).reduce((s, m) => s + m.amt, 0);
+        return { cl, ciro, gider, ek, net: ciro + ek - gider, mv };
+      }
+      const todayR = () => {
+        const a = parseISO(T0).getTime();
+        return [a, a + 864e5];
+      };
+
+      // Arşiv düzenlemede eklenecek ürün (henüz kaydedilmedi)
+      function arcPendAdd(o, spec) {
+        const tmp = { items: [], channel: o.channel };
+        addLine(tmp, { ...spec, by: S.user.n });
+        const ni = tmp.items[0];
+        ni.sent = true;
+        ni.added = { t: now(), by: S.user.n };
+        (S.arcPend = S.arcPend || []).push(ni);
       }
     </script>
 
@@ -9271,7 +9316,7 @@
          .map(([k, v]) => `<div class="split"><span>${k}</span><span class="num">${fmt(v)}</span></div>`)
          .join("")}</div>
        <div class="split" style="border-top:1px solid var(--line);padding-top:10px"><b>Toplam</b><b class="num">${fmt(rev)}</b></div>
-       <div class="hint">${closed.length} sipariş · iptal ${S.orders.filter(o => o.status === "iptal").length}${D("okc").on ? " · ÖKC'den Z raporu alınacak" : ""}</div><button class="btn ghost" data-act="close">Kapat</button>`);
+       <div class="hint">${closed.length} sipariş · iptal ${S.orders.filter(o => o.status === "iptal").length}${D("okc").on ? " · ÖKC'den Z raporu alınacak" : ""}</div>${zMoney()}<button class="btn ghost" data-act="close">Kapat</button>`, true);
       }
 
       function kasaHist() {
@@ -9283,26 +9328,15 @@
       function vKasa() {
         if (!KASA.open)
           return `<section class="panel"><h3>Kasa kapalı</h3><p class="hint" style="margin:0">Güne başlarken kasadaki nakit parayı sayın ve yazın.${KASA.hist[0] ? ` Son kapanışta sayılan: <b>${fmt(KASA.hist[0].counted)}</b>.` : ""}</p>
-        <div class="row"><input id="k-open" class="num search" style="width:170px" type="number" min="0" value="${KASA.hist[0]?.counted ?? 1500}" aria-label="Açılış nakdi"><button class="btn pri" data-act="kasaOpen">Kasayı aç</button></div></section>${kasaHist()}`;
+        <div class="row"><input id="k-open" class="num search" style="width:170px" type="number" min="0" value="${KASA.hist[0]?.counted ?? 0}" aria-label="Açılış nakdi"><button class="btn pri" data-act="kasaOpen">Kasayı aç</button></div></section>${kasaHist()}`;
         const k = kasaCalc(),
           pm = ["Nakit", "Kart", "Havale", "Online"];
-        return `<section class="panel"><div class="split"><h3>Kasa açık</h3><span class="hint">${tStr(KASA.openAt)} · ${esc(KASA.by)} açtı</span></div>
+        return kasaToday() + `<section class="panel"><div class="split"><h3>Kasa açık</h3><span class="hint">${tStr(KASA.openAt)} · ${esc(KASA.by)} açtı</span></div>
         <div class="wzsum"><div><span class="lbl">Açılış</span><b class="num">${fmt(KASA.opening)}</b></div><div><span class="lbl">Nakit satış</span><b class="num">+${fmt(k.by.Nakit || 0)}</b></div><div><span class="lbl">Kasaya giriş</span><b class="num">+${fmt(k.ins)}</b></div><div><span class="lbl">Kasadan çıkış</span><b class="num">−${fmt(k.outs)}</b></div><div class="kexp"><span class="lbl">Kasada olmalı</span><b class="num">${fmt(k.exp)}</b></div></div>
         <div class="row"><button class="btn" data-act="kasaMove" data-t="out">− Para çıkışı</button><button class="btn" data-act="kasaMove" data-t="in">+ Para girişi</button><button class="btn" data-act="z">Gün sonu (Z) raporu</button><button class="btn pri" data-act="kasaClose" style="margin-left:auto">Gün sonu: kasayı say ve kapat</button></div></section>
        <div class="panels" style="margin-top:14px"><section class="panel"><h3>Ödemeler (kasa açıldığından beri)</h3>${pm.map(m => `<div class="split"><span>${m}</span><span class="num">${fmt(k.by[m] || 0)}</span></div>`).join("")}
         <div class="split" style="border-top:1px solid var(--line);padding-top:8px"><b>Toplam ciro · ${k.cnt} sipariş</b><b class="num">${fmt(k.tot)}</b></div><p class="hint" style="margin:0">Kasaya sadece nakit girer. Kart ÖKC/POS'tan bankaya, online ödeme platformdan hesaba gelir.</p></section>
-        <section class="panel"><h3>Kasa hareketleri</h3>${
-          k.mv.length
-            ? `<div class="wrapx"><table class="mtable sm"><thead><tr><th>Saat</th><th>Açıklama</th><th>Kim</th><th class="r">Tutar</th></tr></thead><tbody>${k.mv
-                .slice()
-                .sort((a, b) => b.t - a.t)
-                .map(
-                  m =>
-                    `<tr><td class="num">${tStr(m.t)}</td><td>${esc(m.why)}${m.note ? `<br><small class="hint">${esc(m.note)}</small>` : ""}</td><td>${esc(m.u)}</td><td class="r num" style="color:${m.type === "out" ? "var(--bad)" : "var(--ok)"}">${m.type === "out" ? "−" : "+"}${fmt(m.amt)}</td></tr>`,
-                )
-                .join("")}</tbody></table></div>`
-            : '<div class="hint">Henüz hareket yok.</div>'
-        }</section></div>${kuryePanel()}${kasaHist()}`;
+        <section class="panel"><h3>Kasa hareketleri</h3>${kasaMovesTable(k.mv, true)  }</section></div>${kuryePanel()}${kasaHist()}`;
       }
 
       // Kurye ödemeleri: kapıda ödeme şekli değişenler onaya gelir; kuryenin topladığı nakit kasaya teslim alınır.
@@ -9341,7 +9375,7 @@
       function kasaMoveModal(t) {
         const out = t === "out";
         modal(`<h2>${out ? "Kasadan para çıkışı" : "Kasaya para girişi"}</h2>
-       <div class="tf2">${fld("km-a", "Tutar (₺)", `<input id="km-a" class="num" type="number" min="0">`)}${fld("km-w", "Neden", sel("km-w", out ? ["Malzeme / ekmek alımı", "Kurye benzin", "Personel avansı", "Bahşiş dağıtımı", "Bankaya yatırıldı", "Diğer"] : ["Bozuk para eklendi", "Bankadan çekildi", "Diğer"], ""))}</div>
+       <div class="tf2">${fld("km-a", "Tutar (₺)", `<input id="km-a" class="num" type="number" min="0">`)}${fld("km-w", "Neden", sel("km-w", out ? ["Malzeme / ekmek alımı", "Kurye benzin", "Personel avansı", "Bahşiş dağıtımı", "Bankaya yatırıldı", "Diğer"] : ["Bozuk para eklendi", "Sermaye / işletme sahibi koydu", "Bankadan çekildi", "Diğer gelir (satış dışı)", "Diğer"], ""))}</div>
        ${fld("km-n", "Not", `<input id="km-n" placeholder="Örn. Has Fırın, 40 ekmek">`)}
        ${out ? `<label class="check"><input type="checkbox" id="km-g" checked> Giderlere de ekle</label>${fld("km-c", "Gider kategorisi", sel("km-c", GCATS, "Malzeme"))}` : ""}
        <button class="btn pri" data-act="kasaMoveDo" data-t="${t}">Kaydet</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
@@ -9354,6 +9388,7 @@
        ${fld("kc-c", "Sayılan nakit (₺)", `<input id="kc-c" class="num" type="number" min="0" data-act="kcount" data-e="${Math.round(k.exp)}" value="${Math.round(k.exp)}">`)}
        <div class="split"><span class="lbl">Fark</span><b class="num" id="kc-d" style="color:var(--ok)">Tam</b></div>
        <p class="hint" style="margin:0">Kart ${fmt(k.by.Kart || 0)} · Online ${fmt(k.by.Online || 0)} · ${k.cnt} sipariş${D("okc").on ? " · ÖKC'den Z raporu da alınacak" : ""}</p>
+       ${zMoney()}
        <button class="btn pri" data-act="kasaCloseDo">Kasayı kapat</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
         setTimeout(() => $("#kc-c")?.select(), 30);
       }
@@ -9650,7 +9685,7 @@
                `<div class="bar"><span>${k}</span><span class="tr"><i style="width:${(v / mx) * 100}%"></i></span><span class="v num">${fmt(v)}</span></div>`,
            )
            .join("")}</section></div>
-       <div class="wrapx"><table class="mtable"><thead><tr><th>Tarih</th><th>Kategori</th><th>Not</th><th>Fiş</th><th class="r">Tutar</th><th></th></tr></thead><tbody>${list.map(g => `<tr><td class="num">${dShort(g.date)}</td><td><span class="chip">${g.cat}</span></td><td class="hint">${esc(g.note)}</td><td>${g.file ? `<button class="fisbtn" data-act="viewFis" data-id="${g.id}" title="${esc(g.file.name)}">${g.file.img ? `<img src="${g.file.url}" alt="Fiş">` : IC.clip}<span>Fişi gör</span></button>` : `<label class="filebtn sm" for="gf-${g.id}">${IC.clip}<span>Ekle</span></label><input id="gf-${g.id}" type="file" accept="image/*,application/pdf" data-act="gfile" data-id="${g.id}" hidden>`}</td><td class="r num">${fmt(g.amt)}</td><td class="r"><button class="btn ghost" data-act="delGider" data-id="${g.id}">Sil</button></td></tr>`).join("")}</tbody></table></div>`;
+       <div class="wrapx"><table class="mtable"><thead><tr><th>Tarih</th><th>Kategori</th><th>Not</th><th>Fiş</th><th class="r">Tutar</th><th></th></tr></thead><tbody>${list.map(g => `<tr><td class="num">${dShort(g.date)}</td><td><span class="chip">${g.cat}</span></td><td class="hint">${esc(g.note)}</td><td>${g.file ? `<button class="fisbtn" data-act="viewFis" data-id="${g.id}" title="${esc(g.file.name)}">${g.file.img ? `<img src="${g.file.url}" alt="Fiş">` : IC.clip}<span>Fişi gör</span></button>` : `<label class="filebtn sm" for="gf-${g.id}">${IC.clip}<span>Ekle</span></label><input id="gf-${g.id}" type="file" accept="image/*,application/pdf" data-act="gfile" data-id="${g.id}" hidden>`}</td><td class="r num">${fmt(g.amt)}</td><td class="r nowrap"><button class="btn ghost sm" data-act="gEdit" data-id="${g.id}">Düzenle</button><button class="btn ghost sm" data-act="gDel" data-id="${g.id}">Sil</button></td></tr>`).join("")}</tbody></table></div>`;
       }
 
       function remModal() {
@@ -9718,7 +9753,10 @@
         }
         const ciro = S.rtab === "gun" ? todayCiro : S.rtab === "ay" ? monthCiro : months.reduce((s, x) => s + x.ciro, 0);
         const gTot2 = S.rtab === "yil" ? months.reduce((s, x) => s + x.gider, 0) : gTot;
-        const nk = ciro - gTot2,
+        const kR = S.rtab === "gun" ? todayR() : S.rtab === "ay" ? [parseISO(M0 + "01").getTime(), todayR()[1]] : [new Date(parseISO(T0).getFullYear(), 0, 1).getTime(), todayR()[1]],
+          kMv = kasaMovesIn(kR),
+          ekG = kMv.filter(isIncome).reduce((s, m) => s + m.amt, 0);
+        const nk = ciro + ekG - gTot2,
           cnt = closed.length,
           margin = ciro ? Math.round((nk / ciro) * 1000) / 10 : 0;
         const period =
@@ -9748,7 +9786,7 @@
         if (S.rtab === "analiz") return head + analizBody();
         const eq = `<section class="eq">
         <div class="eqc"><span class="lbl">Ciro</span><b class="num">${fmt(ciro)}</b></div><span class="eqop">−</span>
-        <div class="eqc"><span class="lbl">Giderler</span><b class="num">${fmt(gTot2)}</b></div><span class="eqop">=</span>
+        <div class="eqc"><span class="lbl">Giderler</span><b class="num">${fmt(gTot2)}</b></div>${ekG ? `<span class="eqop">+</span><div class="eqc"><span class="lbl">Diğer gelir</span><b class="num">${fmt(ekG)}</b></div>` : ""}<span class="eqop">=</span>
         <div class="eqc netc ${nk >= 0 ? "up" : "down"}"><span class="lbl">Net kazanç</span><b class="num">${fmt(nk)}</b><span class="hint">kâr oranı %${margin.toLocaleString("tr-TR")}</span></div>
         <div class="eqside">${
           S.rtab === "yil"
@@ -9829,7 +9867,7 @@
           () => "var(--accent)",
           k => esc(P(k).name),
           v => v + " adet",
-        )}</section></div>`;
+        )}</section></div>${kMv.length ? `<section class="panel" style="margin-top:14px"><div class="split"><h3>Kasa hareketleri</h3><span class="hint">giriş +${fmt(kMv.filter(m => m.type === "in").reduce((s, m) => s + m.amt, 0))} · çıkış −${fmt(kMv.filter(m => m.type === "out").reduce((s, m) => s + m.amt, 0))}</span></div>${kasaMovesTable(kMv, false)}<p class="hint" style="margin:6px 0 0">Sadece “Diğer gelir” net kazanca eklenir; bozuk para, sermaye ve bankadan çekilen para kazanç değildir.</p></section>` : ""}`;
       }
 
       function passModal(to = "report") {
@@ -11162,24 +11200,31 @@
       const PAYM = () => [...new Set(["Nakit", "Kart", "Online", "Yemek kartı", ...S.orders.flatMap(o => (o.paid || []).map(p => p.m))].filter(Boolean))];
       function arcEditModal(o) {
         const one = (o.paid || []).length <= 1,
-          pm = PAYM();
+          pm = PAYM(),
+          dr = S.arcDraft || {};
         modal(
-          `<h2>Siparişi düzenle · ${esc(oTitle(o))}</h2><p class="hint" style="margin:0">Adet 0 yazılan ürün siparişten çıkar. Değişiklik ve nedeni sipariş detayında ve işlem geçmişinde görünür.</p>
+          `<h2>Siparişi düzenle · ${esc(oTitle(o))}</h2><p class="hint" style="margin:0">Adet 0 yazılan ürün siparişten çıkar; “Menüden ürün ekle” ile seçenekleriyle yeni ürün eklenir. Değişiklik ve nedeni sipariş detayında ve işlem geçmişinde görünür.</p>
        <div class="wrapx"><table class="mtable sm"><thead><tr><th>Ürün</th><th class="r">Adet</th><th class="r">Birim fiyat (₺)</th></tr></thead><tbody>${o.items
          .map(
            (i, n) =>
-             `<tr><td>${esc(iName(i))}${i.mods?.length ? ` <small class="hint">${esc(iMods(i))}</small>` : ""}</td><td class="r"><input class="num" style="width:70px" type="number" min="0" max="99" step="1" value="${i.qty}" id="ae-q${n}" aria-label="${esc(iName(i))} adet"></td><td class="r"><input class="num" style="width:100px" type="number" min="0" step="0.5" value="${i.price ?? P(i.pid)?.price ?? 0}" id="ae-p${n}" aria-label="${esc(iName(i))} fiyat"></td></tr>`,
+             `<tr><td>${esc(iName(i))}${i.mods?.length ? ` <small class="hint">${esc(iMods(i))}</small>` : ""}</td><td class="r"><input class="num" style="width:70px" type="number" min="0" max="99" step="1" value="${dr.q?.[n] ?? i.qty}" id="ae-q${n}" aria-label="${esc(iName(i))} adet"></td><td class="r"><input class="num" style="width:100px" type="number" min="0" step="0.5" value="${dr.p?.[n] ?? i.price ?? P(i.pid)?.price ?? 0}" id="ae-p${n}" aria-label="${esc(iName(i))} fiyat"></td></tr>`,
+         )
+         .join("")}${(S.arcPend || [])
+         .map(
+           (i, n) =>
+             `<tr class="newrow"><td>${esc(iName(i))} <span class="chip ok">yeni</span>${i.mods?.length ? ` <small class="hint">${esc(iMods(i))}</small>` : ""}${i.note ? ` <small class="hint">(${esc(i.note)})</small>` : ""} <button class="linkbtn" data-act="arcPendDel" data-n="${n}" data-id="${o.id}" aria-label="Kaldır">kaldır</button></td><td class="r"><input class="num" style="width:70px" type="number" min="1" max="99" step="1" value="${i.qty}" id="ae-nq${n}"></td><td class="r"><input class="num" style="width:100px" type="number" min="0" step="0.5" value="${i.price}" id="ae-np${n}"></td></tr>`,
          )
          .join("")}</tbody></table></div>
-       <div class="tf2">${fld("ae-d", "İndirim (%)", `<input id="ae-d" class="num" type="number" min="0" max="100" step="1" value="${o.discount || 0}">`)}
+       <button class="btn" data-act="arcPick" data-id="${o.id}">+ Menüden ürün ekle</button>
+       <div class="tf2">${fld("ae-d", "İndirim (%)", `<input id="ae-d" class="num" type="number" min="0" max="100" step="1" value="${dr.d ?? (o.discount || 0)}">`)}
        ${
          one
            ? fld("ae-m0", "Ödeme şekli", sel("ae-m0", pm.map(x => [x, x]), o.paid?.[0]?.m || "Nakit"))
            : '<div class="field"><span class="lbl">Ödeme</span><small class="hint">Parçalı ödeme: tutarların toplamı yeni sipariş tutarına eşit olmalı.</small></div>'
        }</div>
        ${one ? "" : (o.paid || []).map((p, n) => `<div class="tf2">${fld("ae-m" + n, "Ödeme " + (n + 1), sel("ae-m" + n, pm.map(x => [x, x]), p.m))}${fld("ae-a" + n, "Tutar (₺)", `<input id="ae-a${n}" class="num" type="number" min="0" step="0.5" value="${p.a}">`)}</div>`).join("")}
-       ${o.status === "kapali" ? '<label class="check"><input type="checkbox" id="ae-s" checked> Adet değişen ürünlerin malzemesini stokta düzelt</label>' : ""}
-       ${fld("ae-w", "Düzenleme nedeni (zorunlu)", '<input id="ae-w" maxlength="120" placeholder="Örn. kasada yanlış ödeme seçildi">')}
+       ${o.status === "kapali" ? '<label class="check"><input type="checkbox" id="ae-s" checked> Adet değişen ve eklenen ürünlerin malzemesini stokta düzelt</label>' : ""}
+       ${fld("ae-w", "Düzenleme nedeni (zorunlu)", `<input id="ae-w" maxlength="120" placeholder="Örn. kasada yanlış ödeme seçildi" value="${esc(dr.w || "")}">`)}
        <div class="err" id="ae-err"></div><div class="row"><button class="btn pri" data-act="arcEditDo" data-id="${o.id}">Kaydet</button><button class="btn ghost" data-act="arDet" data-id="${o.id}">Vazgeç</button></div>`,
           true,
         );
@@ -11193,6 +11238,97 @@
        <div class="err" id="ad-err"></div><div class="row"><button class="btn danger solid" data-act="arcDelDo" data-id="${o.id}">Siparişi sil</button><button class="btn ghost" data-act="arDet" data-id="${o.id}">Vazgeç</button></div>`,
           true,
         );
+      }
+
+      // ---------- Kasa: bugünün parası (yönetici), hareket düzenleme ----------
+      function kasaToday() {
+        if (S.user?.role !== "admin") return "";
+        const d = dayMoney(todayR());
+        return `<section class="panel kday"><div class="split"><h3>Bugün</h3><span class="hint">Sadece yönetici görür · ${dLong(T0)}</span></div>
+        <div class="eqmini"><div><span class="lbl">Brüt ciro</span><b class="num">${fmt(d.ciro)}</b><small class="hint">${d.cl.length} sipariş</small></div><span class="eqop">−</span>
+        <div><span class="lbl">Giderler</span><b class="num">${fmt(d.gider)}</b></div>${d.ek ? `<span class="eqop">+</span><div><span class="lbl">Diğer gelir</span><b class="num">${fmt(d.ek)}</b></div>` : ""}<span class="eqop">=</span>
+        <div class="${d.net >= 0 ? "up" : "down"}"><span class="lbl">Net kazanç</span><b class="num">${fmt(d.net)}</b></div></div>
+        <p class="hint" style="margin:0">Kasaya konan bozuk para / sermaye kazanç değildir, sadece kasadaki nakdi artırır. Satış dışı gerçek gelir için girişte “Diğer gelir” seçin.</p></section>`;
+      }
+      function kasaMoveEditModal(m) {
+        const out = m.type === "out",
+          whys = out ? ["Malzeme / ekmek alımı", "Kurye benzin", "Personel avansı", "Kurye ödemesi", "Bahşiş dağıtımı", "Bankaya yatırıldı", "Diğer"] : ["Bozuk para eklendi", "Sermaye / işletme sahibi koydu", "Bankadan çekildi", "Diğer gelir (satış dışı)", "Diğer"];
+        if (!whys.includes(m.why)) whys.unshift(m.why);
+        modal(`<h2>${out ? "Kasa çıkışını düzenle" : "Kasa girişini düzenle"}</h2><div class="hint">${tStr(m.t)} · ${esc(m.u)}</div>
+       <div class="tf2">${fld("ke-a", "Tutar (₺)", `<input id="ke-a" class="num" type="number" min="1" value="${m.amt}">`)}${fld("ke-w", "Neden", sel("ke-w", whys.map(x => [x, x]), m.why))}</div>
+       ${fld("ke-n", "Not", `<input id="ke-n" value="${esc(m.note || "")}">`)}
+       ${m.gid && GIDER.some(g => g.id === m.gid) ? '<p class="hint" style="margin:0">Bu çıkış giderlere de yazılmıştı; gider kaydı da birlikte güncellenir.</p>' : ""}
+       ${fld("ke-r", "Düzenleme nedeni (zorunlu)", '<input id="ke-r" maxlength="120" placeholder="Örn. tutar yanlış yazılmış">')}
+       <div class="err" id="ke-err"></div><div class="row"><button class="btn pri" data-act="kmEditDo" data-id="${m.id}">Kaydet</button><button class="btn danger" data-act="kmDel" data-id="${m.id}">Sil</button><button class="btn ghost" data-act="close">Vazgeç</button></div>`);
+      }
+      function kasaMoveDelModal(m) {
+        const g = m.gid && GIDER.some(x => x.id === m.gid);
+        modal(`<h2>Kasa hareketini sil</h2><div class="split"><span>${esc(m.why)}${m.note ? " · " + esc(m.note) : ""}</span><b class="num">${m.type === "out" ? "−" : "+"}${fmt(m.amt)}</b></div>
+       ${g ? '<label class="check"><input type="checkbox" id="kd-g" checked> Giderlerdeki kaydını da sil</label>' : ""}
+       ${fld("kd-r", "Silme nedeni (zorunlu)", '<input id="kd-r" maxlength="120" placeholder="Örn. yanlışlıkla iki kez girildi">')}
+       <div class="err" id="kd-err"></div><div class="row"><button class="btn danger solid" data-act="kmDelDo" data-id="${m.id}">Sil</button><button class="btn ghost" data-act="close">Vazgeç</button></div>`);
+      }
+      // Gün sonu ve raporlarda: kasa hareketleri tablosu
+      function kasaMovesTable(mv, edit) {
+        if (!mv.length) return '<div class="hint">Kasa hareketi yok.</div>';
+        return `<div class="wrapx"><table class="mtable sm"><thead><tr><th>Saat</th><th>Açıklama</th><th>Kim</th><th class="r">Tutar</th>${edit ? "<th></th>" : ""}</tr></thead><tbody>${mv
+          .slice()
+          .sort((a, b) => b.t - a.t)
+          .map(
+            m =>
+              `<tr><td class="num">${isDay(S.rtab) || edit ? tStr(m.t) : dtStr(m.t)}</td><td>${esc(m.why)}${isIncome(m) ? ' <span class="chip ok">gelir</span>' : ""}${m.note ? `<br><small class="hint">${esc(m.note)}</small>` : ""}${m.edits?.length ? `<br><small class="addby">Düzenlendi: ${esc(m.edits.at(-1).by)} · ${esc(m.edits.at(-1).why)}</small>` : ""}</td><td>${esc(m.u)}</td><td class="r num" style="color:${m.type === "out" ? "var(--bad)" : "var(--ok)"}">${m.type === "out" ? "−" : "+"}${fmt(m.amt)}</td>${edit ? `<td class="r">${S.user?.role === "admin" ? `<button class="btn sm ghost" data-act="kmEdit" data-id="${kasaMid(m)}">Düzenle</button>` : ""}</td>` : ""}</tr>`,
+          )
+          .join("")}</tbody></table></div>`;
+      }
+      function zMoney() {
+        const d = dayMoney(todayR()),
+          adm = S.user?.role === "admin";
+        return `${adm ? `<div class="paylist" style="margin-top:10px"><div class="split"><span>Brüt ciro</span><b class="num">${fmt(d.ciro)}</b></div><div class="split"><span>Giderler</span><span class="num">−${fmt(d.gider)}</span></div>${d.ek ? `<div class="split"><span>Diğer gelir</span><span class="num">+${fmt(d.ek)}</span></div>` : ""}<div class="split" style="border-top:1px solid var(--line);padding-top:6px"><b>Net kazanç</b><b class="num">${fmt(d.net)}</b></div></div>` : ""}
+       <div class="field"><span class="lbl">Kasa hareketleri</span>${kasaMovesTable(d.mv, false)}</div>`;
+      }
+
+      // ---------- Giderler: düzenle / sil ----------
+      function giderEditModal(g) {
+        modal(`<h2>Gideri düzenle</h2>
+       <div class="tf2">${fld("ge-a", "Tutar (₺)", `<input id="ge-a" class="num" type="number" min="1" value="${g.amt}">`)}${fld("ge-c", "Kategori", sel("ge-c", GCATS.map(c => [c, c]), g.cat))}</div>
+       <div class="tf2">${fld("ge-d", "Tarih", `<input id="ge-d" type="date" value="${g.date}" max="${T0}">`)}${fld("ge-n", "Not", `<input id="ge-n" value="${esc(g.note || "")}">`)}</div>
+       ${fld("ge-r", "Düzenleme nedeni (zorunlu)", '<input id="ge-r" maxlength="120" placeholder="Örn. fatura tutarı yanlış girildi">')}
+       <div class="err" id="ge-err"></div><div class="row"><button class="btn pri" data-act="gEditDo" data-id="${g.id}">Kaydet</button><button class="btn ghost" data-act="close">Vazgeç</button></div>`);
+      }
+      function giderDelModal(g) {
+        modal(`<h2>Gideri sil</h2><div class="split"><span>${esc(g.cat)} · ${dShort(g.date)}${g.note ? " · " + esc(g.note) : ""}</span><b class="num">${fmt(g.amt)}</b></div>
+       ${fld("gd-r", "Silme nedeni (zorunlu)", '<input id="gd-r" maxlength="120" placeholder="Örn. iki kez girilmiş">')}
+       <p class="hint" style="margin:0">Silinen gider İşlem geçmişinde kimin, ne zaman ve neden sildiğiyle kalır.</p>
+       <div class="err" id="gd-err"></div><div class="row"><button class="btn danger solid" data-act="gDelDo" data-id="${g.id}">Sil</button><button class="btn ghost" data-act="close">Vazgeç</button></div>`);
+      }
+
+      // ---------- Arşiv düzenleme: menüden ürün ekle ----------
+      function arcPickModal(o) {
+        const cats = CATS.filter(([id]) => AP().some(p => p.cat === id && !p.stop));
+        modal(
+          `<h2>Menüden ürün ekle · ${esc(oTitle(o))}</h2>
+       ${cats
+         .map(
+           ([id, name]) =>
+             `<div class="optg"><span class="lbl">${esc(name)}</span><div class="optl">${AP()
+               .filter(p => p.cat === id && !p.stop)
+               .map(p => `<button class="opt btnopt" data-act="arcPickGo" data-p="${p.id}" data-id="${o.id}"><span>${esc(p.name)}</span> <b class="num">${fmt(priceFor(p, o.channel))}</b></button>`)
+               .join("")}</div></div>`,
+         )
+         .join("")}
+       <button class="btn ghost" data-act="arcBackEdit" data-id="${o.id}">Geri</button>`,
+          true,
+        );
+      }
+
+      // Düzenleme penceresindeki yazılanlar "ürün ekle"ye geçerken kaybolmasın
+      function arcSaveDraft(o) {
+        if (!$("#ae-w")) return;
+        S.arcDraft = { q: o.items.map((i, n) => $("#ae-q" + n)?.value), p: o.items.map((i, n) => $("#ae-p" + n)?.value), d: $("#ae-d")?.value, w: $("#ae-w")?.value };
+        (S.arcPend || []).forEach((i, n) => {
+          i.qty = Math.max(1, Math.round(+$("#ae-nq" + n)?.value || i.qty));
+          i.price = Math.max(0, +($("#ae-np" + n)?.value ?? i.price));
+        });
       }
     </script>
 
@@ -13814,6 +13950,8 @@
               KASA.openAt = now();
               KASA.opening = Math.max(0, Math.round(+$("#k-open").value || 0));
               KASA.by = S.user.n;
+              // önceki günün hareketleri raporlar için saklanır (1 yıl)
+              KASA.past = [...(KASA.past || []), ...KASA.moves].filter(m => now() - m.t < 400 * 864e5);
               KASA.moves = [];
               act("Kasa açıldı", "Açılış " + fmt(KASA.opening), ok);
               toast("Kasa açıldı · açılış " + fmt(KASA.opening));
@@ -13835,8 +13973,13 @@
               g = t === "out" && $("#km-g")?.checked,
               gc = $("#km-c")?.value;
             need("kasa", "Kasa işlemi", ok => {
-              KASA.moves.push({ t: now(), type: t, amt, why, note, u: S.user.n });
-              if (g) GIDER.push({ id: ++GID, cat: gc, amt, date: today(), note: why + (note ? " · " + note : "") });
+              const mv = { t: now(), type: t, amt, why, note, u: S.user.n };
+              kasaMid(mv);
+              if (g) {
+                GIDER.push({ id: ++GID, cat: gc, amt, date: today(), note: why + (note ? " · " + note : "") });
+                mv.gid = GID;
+              }
+              KASA.moves.push(mv);
               act(t === "out" ? "Kasadan çıkış" : "Kasaya giriş", `${fmt(amt)} · ${why}${note ? " · " + note : ""}`, ok);
               modal("");
               toast(`${t === "out" ? "Kasadan çıkış" : "Kasaya giriş"}: ${fmt(amt)}${g ? " · gider kaydedildi" : ""}`);
@@ -14911,7 +15054,73 @@
           case "arcDel": {
             const x = S.orders.find(y => y.id === +b.dataset.id);
             if (!arcCanEdit(x)) return;
+            if (a === "arcEdit") {
+              S.arcPend = [];
+              S.arcDraft = null;
+            }
             (a === "arcEdit" ? arcEditModal : arcDelModal)(x);
+            return;
+          }
+          case "arcPick": {
+            const x = S.orders.find(y => y.id === +b.dataset.id);
+            arcSaveDraft(x);
+            arcPickModal(x);
+            return;
+          }
+          case "arcBackEdit":
+            arcEditModal(S.orders.find(y => y.id === +b.dataset.id));
+            return;
+          case "arcPendDel": {
+            const x = S.orders.find(y => y.id === +b.dataset.id);
+            arcSaveDraft(x);
+            S.arcPend.splice(+b.dataset.n, 1);
+            arcEditModal(x);
+            return;
+          }
+          case "arcPickGo": {
+            const x = S.orders.find(y => y.id === +b.dataset.id),
+              p = P(b.dataset.p);
+            const needOpt = p.combo || modsFor(p).some(g => g.id !== "ekb" && g.id !== "ekm") || extrasFor(p).length;
+            if (!needOpt) {
+              arcPendAdd(x, { pid: p.id });
+              arcEditModal(x);
+              return;
+            }
+            // seçenekli ürün: kasadaki seçenek penceresi, ürün bu siparişe "yeni" satır olarak eklenir
+            S.arcAddTo = x.id;
+            S.arcPrevActive = S.activeId;
+            S.activeId = x.id;
+            optModal(p.id);
+            return;
+          }
+          case "optAdd": {
+            if (!S.arcAddTo) return false;
+            const x = S.orders.find(y => y.id === S.arcAddTo),
+              p = P(b.dataset.p),
+              gs = modsFor(p),
+              parts = p.combo ? p.combo.pick.map((g, gi) => document.querySelector(`input[name="pk${gi}"]:checked`)?.value).filter(Boolean) : null,
+              mods = [];
+            gs.forEach(g =>
+              document.querySelectorAll(`input[name="md-${g.id}"]:checked`).forEach(el => {
+                const op = g.opts[+el.value];
+                mods.push({ g: g.id, n: op.n, p: op.p || 0 });
+              }),
+            );
+            document.querySelectorAll('input[name="ex"]:checked').forEach(el => mods.push({ g: "ex", n: "Ekstra " + ING[el.value].n, p: +el.dataset.p, add: [[el.value, +el.dataset.q]] }));
+            arcPendAdd(x, { pid: p.id, parts, mods, note: $("#opt-note")?.value.trim() || "" });
+            S.activeId = S.arcPrevActive;
+            S.arcAddTo = null;
+            arcEditModal(x);
+            return;
+          }
+          case "close":
+          case "closeScrim": {
+            if (!S.arcAddTo) return false;
+            // seçenek penceresinden vazgeçildi: düzenleme penceresine dön
+            const x = S.orders.find(y => y.id === S.arcAddTo);
+            S.activeId = S.arcPrevActive;
+            S.arcAddTo = null;
+            arcEditModal(x);
             return;
           }
           case "arcEditDo": {
@@ -14924,10 +15133,11 @@
               before = x.items.map(i => ({ ...i })),
               nq = x.items.map((i, n) => Math.max(0, Math.round(+$("#ae-q" + n).value || 0))),
               np = x.items.map((i, n) => Math.max(0, +$("#ae-p" + n).value || 0));
-            if (nq.every(q => !q)) return err("Siparişte en az bir ürün kalmalı. Tamamen kaldırmak için “Sil”i kullanın.");
+            const pend = (S.arcPend || []).map((i, n) => ({ ...i, qty: Math.max(1, Math.round(+$("#ae-nq" + n)?.value || 1)), price: Math.max(0, +($("#ae-np" + n)?.value ?? i.price)) }));
+            if (nq.every(q => !q) && !pend.length) return err("Siparişte en az bir ürün kalmalı. Tamamen kaldırmak için “Sil”i kullanın.");
             const disc = Math.min(100, Math.max(0, +$("#ae-d").value || 0));
             // önce yeni tutarı hesapla
-            const trial = { ...x, items: x.items.map((i, n) => ({ ...i, qty: nq[n], price: np[n] })).filter(i => i.qty), discount: disc };
+            const trial = { ...x, items: [...x.items.map((i, n) => ({ ...i, qty: nq[n], price: np[n] })).filter(i => i.qty), ...pend], discount: disc };
             const to = Math.round(net(trial) * 100) / 100;
             let paid;
             if ((x.paid || []).length <= 1) paid = [{ m: $("#ae-m0").value, a: to }];
@@ -14942,9 +15152,11 @@
                 const d = nq[n] - i.qty;
                 if (d) moveStock([{ ...i, qty: Math.abs(d) }], d > 0 ? -1 : 1, "Arşiv düzenleme: " + oTitle(x), x.channel !== "masa");
               });
+              if (pend.length) moveStock(pend, -1, "Arşiv düzenleme (eklenen): " + oTitle(x), x.channel !== "masa");
             }
             const what = x.items
               .map((i, n) => (nq[n] !== i.qty ? `${iName(i)} ${i.qty}→${nq[n]}` : np[n] !== (i.price ?? P(i.pid)?.price) ? `${iName(i)} fiyat ${fmt(i.price ?? 0)}→${fmt(np[n])}` : ""))
+              .concat(pend.map(i => `+${i.qty}× ${iName(i)}${i.mods?.length ? " (" + iMods(i) + ")" : ""}`))
               .concat(disc !== (x.discount || 0) ? [`indirim %${x.discount || 0}→%${disc}`] : [])
               .concat(paid.map(p => p.m).join("+") !== (x.paid || []).map(p => p.m).join("+") ? [`ödeme ${(x.paid || []).map(p => p.m).join("+") || "—"}→${paid.map(p => p.m).join("+")}`] : [])
               .filter(Boolean)
@@ -14955,6 +15167,8 @@
             x.paid = x.status === "kapali" ? paid : x.paid;
             (x.edits = x.edits || []).push({ by: S.user.n, t: now(), why, from, to: net(x), what, before });
             act("Arşivde sipariş düzenlendi", `${oTitle(x)} · ${fmt(from)} → ${fmt(net(x))}${what ? " · " + what : ""} · Neden: ${why}`, "", "Sipariş");
+            S.arcPend = [];
+            S.arcDraft = null;
             toast("Sipariş düzenlendi");
             arsDetail(x.id);
             break;
@@ -14969,6 +15183,83 @@
             act("Arşivde sipariş silindi", `${oTitle(x)} · ${fmt(net(x))} · Neden: ${why}`, "", "Sipariş");
             modal("");
             toast("Sipariş silindi: raporlardan çıktı, arşivde “Silindi” olarak duruyor");
+            break;
+          }
+          // ---- Kasa hareketi düzenle / sil (yönetici) ----
+          case "kmEdit":
+          case "kmDel": {
+            const m = KASA.moves.find(x => x.id === +b.dataset.id);
+            if (!m || S.user?.role !== "admin") return;
+            (a === "kmEdit" ? kasaMoveEditModal : kasaMoveDelModal)(m);
+            return;
+          }
+          case "kmEditDo": {
+            const m = KASA.moves.find(x => x.id === +b.dataset.id),
+              amt = Math.round(+$("#ke-a").value || 0),
+              why = $("#ke-r").value.trim(),
+              err = t => ($("#ke-err").textContent = t);
+            if (!m) return;
+            if (amt <= 0) return err("Tutarı yazın.");
+            if (why.length < 3) return err("Düzenleme nedenini yazın.");
+            const old = `${fmt(m.amt)} · ${m.why}`;
+            (m.edits = m.edits || []).push({ by: S.user.n, t: now(), why, old });
+            Object.assign(m, { amt, why: $("#ke-w").value, note: $("#ke-n").value.trim() });
+            const g = m.gid && GIDER.find(x => x.id === m.gid);
+            if (g) g.amt = amt;
+            act("Kasa hareketi düzenlendi", `${old} → ${fmt(amt)} · ${m.why} · Neden: ${why}`, "", "Kasa ve gider");
+            modal("");
+            toast("Kasa hareketi düzenlendi");
+            break;
+          }
+          case "kmDelDo": {
+            const i = KASA.moves.findIndex(x => x.id === +b.dataset.id),
+              why = $("#kd-r").value.trim();
+            if (i < 0) return;
+            if (why.length < 3) return ($("#kd-err").textContent = "Silme nedenini yazın.");
+            const [m] = KASA.moves.splice(i, 1);
+            if (m.gid && $("#kd-g")?.checked) {
+              const gi = GIDER.findIndex(x => x.id === m.gid);
+              if (gi >= 0) GIDER.splice(gi, 1);
+            }
+            act("Kasa hareketi silindi", `${m.type === "out" ? "Çıkış" : "Giriş"} ${fmt(m.amt)} · ${m.why}${m.note ? " · " + m.note : ""} · Neden: ${why}`, "", "Kasa ve gider");
+            modal("");
+            toast("Kasa hareketi silindi");
+            break;
+          }
+          // ---- Gider düzenle / sil ----
+          case "gEdit":
+          case "gDel": {
+            const g = GIDER.find(x => x.id === +b.dataset.id);
+            if (g) (a === "gEdit" ? giderEditModal : giderDelModal)(g);
+            return;
+          }
+          case "gEditDo": {
+            const g = GIDER.find(x => x.id === +b.dataset.id),
+              amt = Math.round(+$("#ge-a").value || 0),
+              why = $("#ge-r").value.trim(),
+              err = t => ($("#ge-err").textContent = t);
+            if (!g) return;
+            if (amt <= 0) return err("Tutarı yazın.");
+            if (!$("#ge-d").value) return err("Tarihi seçin.");
+            if (why.length < 3) return err("Düzenleme nedenini yazın.");
+            const old = `${fmt(g.amt)} · ${g.cat} · ${dShort(g.date)}`;
+            Object.assign(g, { amt, cat: $("#ge-c").value, date: $("#ge-d").value, note: $("#ge-n").value.trim() });
+            const m = KASA.moves.find(x => x.gid === g.id);
+            if (m) m.amt = amt; // kasadan ödenen gider: kasa hareketi de güncellenir
+            act("Gider düzenlendi", `${old} → ${fmt(amt)} · ${g.cat} · ${dShort(g.date)} · Neden: ${why}`, "", "Kasa ve gider");
+            modal("");
+            toast("Gider düzenlendi");
+            break;
+          }
+          case "gDelDo": {
+            const i = GIDER.findIndex(x => x.id === +b.dataset.id),
+              why = $("#gd-r").value.trim();
+            if (i < 0) return;
+            if (why.length < 3) return ($("#gd-err").textContent = "Silme nedenini yazın.");
+            const [g] = GIDER.splice(i, 1);
+            act("Gider silindi", `${fmt(g.amt)} · ${g.cat} · ${dShort(g.date)}${g.note ? " · " + g.note : ""} · Neden: ${why}`, "", "Kasa ve gider");
+            modal("");
+            toast("Gider silindi");
             break;
           }
           case "callOk":
