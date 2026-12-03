@@ -4199,6 +4199,15 @@
       .btnopt { cursor: pointer; border: 1.5px solid var(--line); background: var(--surface); }
       .btnopt:hover { border-color: var(--accent); }
       td.nowrap { white-space: nowrap; }
+      .eqrow { display: grid; grid-template-columns: 120px 1fr; align-items: center; gap: 10px; border-top: 1px dashed var(--line); padding-top: 6px; }
+      .eqrow:first-of-type { border-top: 0; }
+      .eqlbl { font-size: 12px; font-weight: 700; color: var(--fg-mute, #666); text-transform: uppercase; letter-spacing: .04em; }
+      .eqrow .eqmini { margin: 4px 0; }
+      .eqrow .eqmini > div { min-width: 120px; padding: 8px 12px; }
+      .eqrow .eqmini > div b { font-size: 18px; }
+      .eqsub { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 8px 12px; margin-top: 8px; border-radius: var(--r); background: var(--surface2); font-size: 13px; }
+      @media (max-width: 800px) { .eqrow { grid-template-columns: 1fr; } }
+      .eq .eqsub { grid-column: 1 / -1; }
     </style>
   </head>
   <body>
@@ -6101,7 +6110,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612032112";
+      const APP_BUILD = "202612032115";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -6209,8 +6218,11 @@
           ciro = cl.reduce((s, o) => s + net(o), 0),
           gider = GIDER.filter(g => inR(parseISO(g.date).getTime(), R)).reduce((s, g) => s + g.amt, 0),
           mv = kasaMovesIn(R),
-          ek = mv.filter(isIncome).reduce((s, m) => s + m.amt, 0);
-        return { cl, ciro, gider, ek, net: ciro + ek - gider, mv };
+          ek = mv.filter(isIncome).reduce((s, m) => s + m.amt, 0),
+          // Brüt satış: menü fiyatıyla (indirim ve kampanyadan önce); Malzeme maliyeti: satılan ürünlerin reçete maliyeti
+          brut = cl.reduce((s, o) => s + total(o) + (o.fee || 0), 0),
+          mal = cl.reduce((s, o) => s + o.items.reduce((t, i) => t + (P(i.pid) ? lineCost(i, o.channel !== "masa") * i.qty : 0), 0), 0);
+        return { cl, ciro, gider, ek, net: ciro + ek - gider, mv, brut, ind: Math.max(0, brut - ciro), mal, bkar: ciro - mal };
       }
       const todayR = () => {
         const a = parseISO(T0).getTime();
@@ -9770,6 +9782,7 @@
         const kR = S.rtab === "gun" ? todayR() : S.rtab === "ay" ? [parseISO(M0 + "01").getTime(), todayR()[1]] : [new Date(parseISO(T0).getFullYear(), 0, 1).getTime(), todayR()[1]],
           kMv = kasaMovesIn(kR),
           ekG = kMv.filter(isIncome).reduce((s, m) => s + m.amt, 0);
+        const dm = dayMoney(kR);
         const nk = ciro + ekG - gTot2,
           cnt = closed.length,
           margin = ciro ? Math.round((nk / ciro) * 1000) / 10 : 0;
@@ -9809,6 +9822,7 @@
               ? `<div><span class="lbl">Sipariş</span><b class="num">${cnt}</b></div><div><span class="lbl">Ort. sepet</span><b class="num">${fmt(cnt ? ciro / cnt : 0)}</b></div>`
               : `<div><span class="lbl">Günlük ort.</span><b class="num">${fmt(ciro / days.length)}</b></div><div><span class="lbl">En iyi gün</span><b class="num">${parseISO([...days].sort((a, b) => b.ciro - a.ciro)[0].date).toLocaleDateString("tr-TR", { day: "numeric", month: "long" })}</b></div>`
         }</div>
+        <div class="eqsub"><span>Brüt satış <b class="num">${fmt(dm.brut)}</b></span><span>İndirimler <b class="num">−${fmt(dm.ind)}</b></span><span>Malzeme maliyeti (satılanlar) <b class="num">${fmt(dm.mal)}</b></span><span>Brüt kâr <b class="num">${fmt(dm.bkar)}</b>${dm.ciro ? ` <small>%${Math.round((dm.bkar / dm.ciro) * 100)}</small>` : ""}</span></div>
         <p class="hint eqnote">Giderlere malzeme alımları dahildir.${
           S.rtab === "gun"
             ? (() => {
@@ -11259,10 +11273,18 @@
         if (S.user?.role !== "admin") return "";
         const d = dayMoney(todayR());
         return `<section class="panel kday"><div class="split"><h3>Bugün</h3><span class="hint">Sadece yönetici görür · ${dLong(T0)}</span></div>
-        <div class="eqmini"><div><span class="lbl">Ciro</span><b class="num">${fmt(d.ciro)}</b><small class="hint">${d.cl.length} sipariş</small></div><span class="eqop">−</span>
+        <div class="eqrow"><span class="eqlbl">1 · Satış</span><div class="eqmini">
+         <div><span class="lbl">Brüt satış</span><b class="num">${fmt(d.brut)}</b><small class="hint">menü fiyatıyla</small></div><span class="eqop">−</span>
+         <div><span class="lbl">İndirimler</span><b class="num">${fmt(d.ind)}</b></div><span class="eqop">=</span>
+         <div><span class="lbl">Ciro</span><b class="num">${fmt(d.ciro)}</b><small class="hint">${d.cl.length} sipariş</small></div></div></div>
+        <div class="eqrow"><span class="eqlbl">2 · Ürün kârı</span><div class="eqmini">
+         <div><span class="lbl">Ciro</span><b class="num">${fmt(d.ciro)}</b></div><span class="eqop">−</span>
+         <div><span class="lbl">Malzeme maliyeti</span><b class="num">${fmt(d.mal)}</b><small class="hint">satılan ürünlerin reçetesi</small></div><span class="eqop">=</span>
+         <div class="${d.bkar >= 0 ? "up" : "down"}"><span class="lbl">Brüt kâr</span><b class="num">${fmt(d.bkar)}</b><small class="hint">${d.ciro ? "%" + Math.round((d.bkar / d.ciro) * 100) : ""}</small></div></div></div>
+        <div class="eqrow"><span class="eqlbl">3 · Kasa sonucu</span><div class="eqmini"><div><span class="lbl">Ciro</span><b class="num">${fmt(d.ciro)}</b></div><span class="eqop">−</span>
         <div><span class="lbl">Giderler</span><b class="num">${fmt(d.gider)}</b></div>${d.ek ? `<span class="eqop">+</span><div><span class="lbl">Diğer gelir</span><b class="num">${fmt(d.ek)}</b></div>` : ""}<span class="eqop">=</span>
-        <div class="${d.net >= 0 ? "up" : "down"}"><span class="lbl">Net kazanç</span><b class="num">${fmt(d.net)}</b></div></div>
-        <p class="hint" style="margin:0">Kasaya konan bozuk para / sermaye kazanç değildir, sadece kasadaki nakdi artırır. Satış dışı gerçek gelir için girişte “Diğer gelir” seçin.</p></section>`;
+        <div class="${d.net >= 0 ? "up" : "down"}"><span class="lbl">Net kazanç</span><b class="num">${fmt(d.net)}</b></div></div></div>
+        <p class="hint" style="margin:0"><b>Brüt kâr</b>: sattığımız ürünlerden malzeme parası çıkınca kalan (ör. 600 ₺'lik burgerin malzemesi 400 ₺ ise 200 ₺). <b>Net kazanç</b>: bugün kasaya giren ciro eksi bugün yazılan tüm giderler (malzeme alımı, maaş, kira…). Malzeme alımı giderlerde olduğu için ikisi ayrı gösterilir, birbirinden düşülmez.</p></section>`;
       }
       function kasaMoveEditModal(m) {
         const out = m.type === "out",
@@ -11297,7 +11319,7 @@
       function zMoney() {
         const d = dayMoney(todayR()),
           adm = S.user?.role === "admin";
-        return `${adm ? `<div class="paylist" style="margin-top:10px"><div class="split"><span>Ciro</span><b class="num">${fmt(d.ciro)}</b></div><div class="split"><span>Giderler</span><span class="num">−${fmt(d.gider)}</span></div>${d.ek ? `<div class="split"><span>Diğer gelir</span><span class="num">+${fmt(d.ek)}</span></div>` : ""}<div class="split" style="border-top:1px solid var(--line);padding-top:6px"><b>Net kazanç</b><b class="num">${fmt(d.net)}</b></div></div>` : ""}
+        return `${adm ? `<div class="paylist" style="margin-top:10px"><div class="split"><span>Brüt satış</span><span class="num">${fmt(d.brut)}</span></div><div class="split"><span>İndirimler</span><span class="num">−${fmt(d.ind)}</span></div><div class="split"><span>Ciro</span><b class="num">${fmt(d.ciro)}</b></div><div class="split"><span>Malzeme maliyeti</span><span class="num">−${fmt(d.mal)}</span></div><div class="split"><span>Brüt kâr</span><b class="num">${fmt(d.bkar)}</b></div><div class="split" style="border-top:1px solid var(--line);padding-top:6px"><span>Ciro</span><span class="num">${fmt(d.ciro)}</span></div><div class="split"><span>Giderler</span><span class="num">−${fmt(d.gider)}</span></div>${d.ek ? `<div class="split"><span>Diğer gelir</span><span class="num">+${fmt(d.ek)}</span></div>` : ""}<div class="split" style="border-top:1px solid var(--line);padding-top:6px"><b>Net kazanç</b><b class="num">${fmt(d.net)}</b></div></div>` : ""}
        <div class="field"><span class="lbl">Kasa hareketleri</span>${kasaMovesTable(d.mv, false)}</div>`;
       }
 
