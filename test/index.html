@@ -5631,6 +5631,7 @@
           DEVICES,
           DEV,
           PLATFORMS,
+          GCATS,
           S: {
             rname: S.rname,
             p14: S.p14,
@@ -5674,6 +5675,7 @@
             DEVICES,
             DEV,
             PLATFORMS,
+            GCATS,
           },
           O = { ING, RECIPES, HALLS, LOY, SET, KASA, INTEG, PRINTROUTE, KVKK, EXTRA, QRORD, ROLES, SMEAL, SRV, ONL };
         Object.entries(A).forEach(([k, a]) => {
@@ -6099,7 +6101,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612032050";
+      const APP_BUILD = "202612032055";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -9671,7 +9673,7 @@
         const rems = [...REM].sort((a, b) => a.due.localeCompare(b.due));
         return `<section class="panel" style="margin-bottom:16px"><h3>Gider ekle</h3>
         <div class="gform"><div class="field"><label class="lbl" for="g-amt">Tutar (₺)</label><input id="g-amt" class="num" type="number" min="0" placeholder="0"></div>
-        <div class="field"><label class="lbl" for="g-cat">Kategori</label><select id="g-cat" class="sel">${GCATS.map(c => `<option>${c}</option>`).join("")}</select></div>
+        <div class="field"><div class="split"><label class="lbl" for="g-cat">Kategori</label><button class="linkbtn" data-act="gcatNew">+ Yeni kategori</button></div><select id="g-cat" class="sel">${GCATS.map(c => `<option ${c === S.gcatSel ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div>
         <div class="field"><label class="lbl" for="g-date">Tarih</label><input id="g-date" type="date" value="${T0}"></div>
         <div class="field wide2"><label class="lbl" for="g-note">Not</label><input id="g-note" placeholder="Örn. Ekim faturası"></div>
         <div class="field"><span class="lbl">Fiş / fatura</span><label class="filebtn" for="g-file">${IC.clip}<span id="g-fname">Fotoğraf veya dosya ekle</span></label><input id="g-file" type="file" accept="image/*,application/pdf" data-act="gfileNew" hidden></div>
@@ -11375,6 +11377,17 @@
        ${fld("kh-r", "Neden sonradan giriliyor (zorunlu)", '<input id="kh-r" maxlength="120" placeholder="Örn. o gün kaydetmeyi unuttuk">')}
        <div class="err" id="kh-err"></div><div class="row"><button class="btn pri" data-act="khAddDo" data-d="${date}" data-t="${t}">Kaydet</button><button class="btn ghost" data-act="khDay" data-d="${date}">Vazgeç</button></div>`);
         setTimeout(() => $("#kh-a")?.focus(), 30);
+      }
+
+      // Giderler: yeni kategori
+      function gcatModal() {
+        const used = c => GIDER.some(g => g.cat === c) || REM.some(r => r.cat === c);
+        modal(`<h2>Gider kategorileri</h2>
+       <div class="row" style="flex-wrap:wrap;gap:6px">${GCATS.map(c => `<span class="chip">${esc(c)}${!used(c) && GCATS.length > 1 ? ` <button class="linkbtn" data-act="gcatDel" data-c="${esc(c)}" aria-label="${esc(c)} kategorisini sil">×</button>` : ""}</span>`).join("")}</div>
+       ${fld("gc-n", "Yeni kategori adı", '<input id="gc-n" maxlength="24" placeholder="Örn. Reklam, Temizlik, Bakım-onarım">')}
+       <p class="hint" style="margin:0">Kullanılmayan kategoriler × ile silinebilir; gider girilmiş kategori silinmez.</p>
+       <div class="err" id="gc-err"></div><div class="row"><button class="btn pri" data-act="gcatAdd">Ekle</button><button class="btn ghost" data-act="close">Kapat</button></div>`);
+        setTimeout(() => $("#gc-n")?.focus(), 30);
       }
     </script>
 
@@ -15358,6 +15371,30 @@
             toast("Kaydedildi: o günün kasası yeniden hesaplandı");
             khDayModal(d);
             break;
+          }
+          // ---- Gider kategorileri ----
+          case "gcatNew":
+            gcatModal();
+            return;
+          case "gcatAdd": {
+            const n = $("#gc-n").value.trim().replace(/\s+/g, " ");
+            if (n.length < 2) return ($("#gc-err").textContent = "Kategori adını yazın.");
+            if (GCATS.some(c => c.toLocaleLowerCase("tr-TR") === n.toLocaleLowerCase("tr-TR"))) return ($("#gc-err").textContent = "Bu kategori zaten var.");
+            GCATS.splice(GCATS.length - (GCATS.at(-1) === "Diğer" ? 1 : 0), 0, n); // "Diğer" hep sonda kalır
+            S.gcatSel = n;
+            act("Gider kategorisi eklendi", n, "", "Kasa ve gider");
+            modal("");
+            toast(`“${n}” kategorisi eklendi`);
+            break;
+          }
+          case "gcatDel": {
+            const c = b.dataset.c,
+              i = GCATS.indexOf(c);
+            if (i < 0 || GIDER.some(g => g.cat === c) || REM.some(r => r.cat === c)) return;
+            GCATS.splice(i, 1);
+            act("Gider kategorisi silindi", c, "", "Kasa ve gider");
+            gcatModal();
+            return;
           }
           case "callOk":
             S.calls = S.calls.filter(c => c.id !== +b.dataset.id);
