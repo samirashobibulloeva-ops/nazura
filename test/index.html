@@ -4242,6 +4242,16 @@
       .rm-items{font-size:14px;line-height:1.5}.rm-note{font-size:14px;color:var(--warn,#b07a10)}.rm-pay{font-size:15px}
       .rm-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.btn.alt{filter:brightness(.92)}
       .btn.wait{opacity:.6}.rm-foot{display:flex;justify-content:space-between;margin-top:16px}
+      .rm-code{font-size:32px;font-weight:800;letter-spacing:4px;text-align:center;padding:10px;border:2px dashed var(--accent);border-radius:14px;user-select:all}
+      .rm-codein{font-size:26px;letter-spacing:4px;text-align:center;text-transform:uppercase;padding:12px}
+      .qrph-pv{max-width:100%;max-height:50vh;object-fit:contain;border-radius:12px;justify-self:center}
+      .qrph-cur img{max-width:220px;max-height:220px;border-radius:10px;display:block}
+      .cfbar{display:grid;gap:8px;margin:0 0 12px}.cfseg{display:flex;flex-wrap:wrap;gap:6px}
+      .cfchip{border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:999px;padding:7px 12px;font:inherit;font-size:14px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+      .cfchip span{font-size:12px;opacity:.65;font-variant-numeric:tabular-nums}.cfchip.on{background:var(--accent);border-color:var(--accent);color:#fff}.cfchip.on span{opacity:.9}
+      .cfrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.cfrow .sel{width:auto}
+      .btn.cfclear{background:var(--bad,#c0392b);border-color:var(--bad,#c0392b);color:#fff}
+      .cfrow .sel{flex:0 0 auto;width:210px;max-width:100%}
     </style>
   </head>
   <body>
@@ -6197,7 +6207,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612042040";
+      const APP_BUILD = "202612042109";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -8814,42 +8824,50 @@
        <div class="wrapx" id="custtable">${custTable(custFilter(custRows(S.cq)))}</div>`;
       }
 
-      // Müşteri filtreleri: izin, sipariş sayısı, son sipariş, sadakat, sıralama
-      const CF = {
-        izin: [["", "Tüm izinler"], ["kvkk", "KVKK onaylı"], ["iys", "Kampanya izni var"], ["yok", "Onay yok"], ["plat", "Platform müşterisi"]],
-        sip: [["", "Tüm sipariş sayıları"], ["1", "1 sipariş (yeni)"], ["2", "2–5 sipariş"], ["6", "6+ sipariş (sadık)"]],
-        son: [["", "Son sipariş: hepsi"], ["30", "Son 30 günde geldi"], ["30+", "30–90 gündür gelmiyor"], ["90+", "90+ gündür gelmiyor"]],
-        loy: [["", "Sadakat: hepsi"], ["gift", "Sıradaki siparişi hediyeli"]],
-        sort: [["last", "Sırala: son sipariş"], ["spent", "En çok harcayan"], ["visits", "En çok sipariş"], ["name", "İsme göre"]],
-      };
+      // Müşteri filtreleri: hızlı gruplar (tek dokunuş) + izin + sıralama
+      const CSEG = [
+        ["", "Tümü"],
+        ["yeni", "Yeni (1 sipariş)"],
+        ["sadik", "Sadık (6+)"],
+        ["aktif", "Son 30 günde geldi"],
+        ["kayip", "30+ gündür gelmiyor"],
+        ["hediye", "Hediyesi hazır"],
+        ["plat", "Platform müşterisi"],
+      ];
+      const CIZIN = [["", "Tüm izinler"], ["kvkk", "KVKK onaylı"], ["iys", "Kampanya izni var"], ["yok", "Onay yok"]];
+      const CSORT = [["last", "Son siparişe göre"], ["spent", "En çok harcayan"], ["visits", "En çok sipariş"], ["name", "İsme göre (A–Z)"]];
       function custFilter(rows) {
         const f = S.cf || {},
-          d = c => (now() - c.last) / (DAY * 60000);
-        rows = rows.filter(c => {
-          const n = c.visits - (c.small || 0);
-          if (f.izin === "kvkk" && !c.kvkk) return false;
-          if (f.izin === "iys" && !c.iys) return false;
-          if (f.izin === "yok" && (c.kvkk || c.plat)) return false;
-          if (f.izin === "plat" && !c.plat) return false;
-          if (f.sip === "1" && n !== 1) return false;
-          if (f.sip === "2" && (n < 2 || n > 5)) return false;
-          if (f.sip === "6" && n < 6) return false;
-          if (f.son === "30" && d(c) > 30) return false;
-          if (f.son === "30+" && (d(c) <= 30 || d(c) > 90)) return false;
-          if (f.son === "90+" && d(c) <= 90) return false;
-          if (f.loy === "gift" && !loyGiftDue(c)) return false;
-          return true;
-        });
+          d = c => (now() - c.last) / (DAY * 60000),
+          n = c => c.visits - (c.small || 0);
+        const seg = {
+          yeni: c => n(c) === 1,
+          sadik: c => n(c) >= 6,
+          aktif: c => d(c) <= 30,
+          kayip: c => d(c) > 30,
+          hediye: c => loyGiftDue(c),
+          plat: c => !!c.plat,
+        }[f.seg];
+        const iz = { kvkk: c => c.kvkk, iys: c => c.iys, yok: c => !c.kvkk && !c.plat }[f.izin];
+        rows = rows.filter(c => (!seg || seg(c)) && (!iz || iz(c)));
         const by = { spent: (a, b) => b.spent - a.spent, visits: (a, b) => b.visits - a.visits, name: (a, b) => a.name.localeCompare(b.name, "tr") }[f.sort];
         return by ? rows.sort(by) : rows;
       }
       function custFilterBar() {
         const f = S.cf || {},
-          any = Object.entries(f).some(([k, v]) => v && k !== "sort"),
-          n = custFilter(custRows(S.cq)).length;
-        return `<div class="cfbar">${Object.entries(CF)
-          .map(([k, o]) => `<select class="sel ${f[k] && k !== "sort" ? "on" : ""}" data-act="cf" data-k="${k}" aria-label="${o[0][1]}">${o.map(([v, t]) => `<option value="${v}" ${(f[k] || "") === v || (!f[k] && k === "sort" && v === "last") ? "selected" : ""}>${t}</option>`).join("")}</select>`)
-          .join("")}<span class="hint" id="cfcount">${n} müşteri</span>${any ? '<button class="btn sm" data-act="cfClear">✕ Filtreleri temizle</button>' : ""}</div>`;
+          any = !!(f.seg || f.izin),
+          all = custRows(S.cq);
+        const segN = k => {
+          const keep = S.cf;
+          S.cf = { izin: f.izin, seg: k };
+          const n = custFilter(all.slice()).length;
+          S.cf = keep;
+          return n;
+        };
+        return `<div class="cfbar"><div class="cfseg" role="group" aria-label="Müşteri grubu">${CSEG.map(([k, t]) => `<button class="cfchip ${(f.seg || "") === k ? "on" : ""}" data-act="cfSeg" data-k="${k}">${t} <span>${segN(k)}</span></button>`).join("")}</div>
+        <div class="cfrow"><select class="sel ${f.izin ? "on" : ""}" data-act="cf" data-k="izin" aria-label="İzin">${CIZIN.map(([v, t]) => `<option value="${v}" ${(f.izin || "") === v ? "selected" : ""}>${t}</option>`).join("")}</select>
+        <select class="sel" data-act="cf" data-k="sort" aria-label="Sıralama">${CSORT.map(([v, t]) => `<option value="${v}" ${(f.sort || "last") === v ? "selected" : ""}>${t}</option>`).join("")}</select>
+        <span class="hint" id="cfcount"><b>${custFilter(all.slice()).length}</b> müşteri</span>${any ? '<button class="btn sm pri cfclear" data-act="cfClear">✕ Filtreleri temizle</button>' : ""}</div></div>`;
       }
 
       function loyDots(c) {
@@ -12377,6 +12395,7 @@
           return;
         }
         if (a === "qrPhoto") {
+          // Fotoğraf seçildi: önce önizleme + başlık penceresi, "QR oluştur"a basınca yüklenir
           const f = b.files && b.files[0];
           b.value = "";
           if (!f) return;
@@ -12384,22 +12403,18 @@
             toast("Fotoğraftan QR için önce Ayarlar → Sunucu bağlantısını açın");
             return;
           }
-          const t = ($("#qrt")?.value || "").trim() || "Fotoğraf";
-          const up = (max, tries) =>
+          const prep = (max, tries) =>
             imgData(f, max, u => {
-              if (u.length > 1400000 && tries) return up(Math.round(max * 0.7), tries - 1);
-              toast("Fotoğraf yükleniyor…");
-              srvRpc("nazura_photo_put", { p_key: SRV.sync, p_title: t, p_data: u })
-                .then(r => {
-                  S.qrList.unshift({ id: "q" + Date.now(), t, x: (S.qrBase || "").replace(/\/?$/, "/") + "?foto=" + r.id, ph: r.id });
-                  act("Fotoğraftan QR oluşturuldu", t, "", "Ayarlar");
-                  persist();
-                  render();
-                  toast("QR oluşturuldu: okutunca fotoğraf açılır");
-                })
-                .catch(e => toast("Yüklenemedi: " + (/too_many/.test(e.message) ? "en fazla 50 fotoğraf" : /function|schema/.test(e.message) ? "sunucu kurulumu eski (kurulum.sql v4'ü çalıştırın)" : e.message)));
+              if (u.length > 1400000 && tries) return prep(Math.round(max * 0.7), tries - 1);
+              S.qrPhotoNew = u;
+              imgData(f, 240, th => (S.qrPhotoTh = th));
+              modal(`<h2>Fotoğraftan QR</h2><img class="qrph-pv" src="${u}" alt="Seçilen fotoğraf">
+       ${fld("qp-t", "QR adı", `<input id="qp-t" placeholder="Örn. Kahvaltı menüsü" value="${esc(($("#qrt")?.value || "").trim())}">`)}
+       <p class="hint" style="margin:0">QR okutulunca bu fotoğraf açılır. Fotoğrafı sonra “Düzenle” ile değiştirebilirsiniz; QR aynı kalır.</p>
+       <div class="err" id="qp-err"></div><button class="btn pri" data-act="qrPhotoDo">QR oluştur</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
+              setTimeout(() => $("#qp-t")?.focus(), 30);
             });
-          up(1400, 3);
+          prep(1400, 3);
           return;
         }
         if (a === "pfImg") {
@@ -14917,14 +14932,44 @@
             toast("QR oluşturuldu");
             break;
           }
+          case "qrPhotoDo": {
+            const t = $("#qp-t").value.trim();
+            if (!t) return ($("#qp-err").textContent = "QR'a bir ad verin.");
+            if (!S.qrPhotoNew) return;
+            b.disabled = true;
+            b.textContent = "Yükleniyor…";
+            srvRpc("nazura_photo_put", { p_key: SRV.sync, p_title: t, p_data: S.qrPhotoNew })
+              .then(r => {
+                S.qrList.unshift({ id: "q" + Date.now(), t, x: (S.qrBase || "").replace(/\/?$/, "/") + "?foto=" + r.id, ph: r.id, th: S.qrPhotoTh || "" });
+                S.qrPhotoNew = S.qrPhotoTh = null;
+                act("Fotoğraftan QR oluşturuldu", t, "", "Ayarlar");
+                modal("");
+                render();
+                toast("QR oluşturuldu: okutunca fotoğraf açılır");
+              })
+              .catch(e => {
+                b.disabled = false;
+                b.textContent = "QR oluştur";
+                $("#qp-err").textContent = "Yüklenemedi: " + (/too_many/.test(e.message) ? "en fazla 50 fotoğraf" : /function|schema/.test(e.message) ? "sunucu kurulumu eski" : e.message);
+              });
+            return;
+          }
           case "qrEdit": {
             const q = S.qrList.find(z => z.id === b.dataset.id);
             if (!q) return;
+            if (q.ph && !q.th && srvReady())
+              srvRpc("get_qr_photo", { p_id: q.ph })
+                .then(r => {
+                  const pv = $("#qe-pv");
+                  if (pv && r?.data && !$("#qe-f")?.files?.length) pv.innerHTML = `<img src="${r.data}" alt="">`;
+                })
+                .catch(() => {});
             modal(`<h2>QR'ı düzenle</h2><p class="hint" style="margin:0">QR kodu aynı kalır: basılmış QR'ları yeniden basmanız gerekmez.</p>
        ${fld("qe-t", "Başlık", `<input id="qe-t" value="${esc(q.t)}">`)}
        ${
          q.ph
-           ? `<div class="field"><span class="lbl">Fotoğraf</span><label class="filebtn" for="qe-f">${IC.clip}<span id="qe-fn">Yeni fotoğraf seç (isteğe bağlı)</span></label><input id="qe-f" type="file" accept="image/*" hidden onchange="document.getElementById('qe-fn').textContent=this.files[0]?.name||''"></div>`
+           ? `<div class="field"><span class="lbl">Şu anki fotoğraf</span><div id="qe-pv" class="qrph-cur">${q.th ? `<img src="${q.th}" alt="">` : '<span class="hint">Yükleniyor…</span>'}</div>
+         <label class="filebtn" for="qe-f">${IC.clip}<span id="qe-fn">Fotoğrafı değiştir (isteğe bağlı)</span></label><input id="qe-f" type="file" accept="image/*" hidden onchange="document.getElementById('qe-fn').textContent='Yeni: '+(this.files[0]?.name||'');const r=new FileReader();r.onload=()=>document.getElementById('qe-pv').innerHTML='<img src=&quot;'+r.result+'&quot; alt=&quot;&quot;>';this.files[0]&&r.readAsDataURL(this.files[0])"><small class="hint">Yeni fotoğraf seçmezseniz şu anki fotoğraf kalır.</small></div>`
            : fld("qe-x", "Bağlantı veya metin", `<input id="qe-x" value="${esc(q.x)}">`) + '<p class="hint" style="margin:0">Bağlantı değişirse QR kodu da değişir; eskisini yeniden basmanız gerekir.</p>'
        }
        <div class="err" id="qe-err"></div><button class="btn pri" data-act="qrEditDo" data-id="${q.id}">Kaydet</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
@@ -14949,6 +14994,7 @@
               srvRpc("nazura_photo_set", { p_key: SRV.sync, p_id: q.ph, p_title: t, p_data: data })
                 .then(() => {
                   q.t = t;
+                  if (data) imgData(f, 240, th => ((q.th = th), render()));
                   act("Fotoğraflı QR düzenlendi", t + (data ? " · yeni fotoğraf" : ""), "", "Ayarlar");
                   modal("");
                   render();
@@ -15822,6 +15868,9 @@
             setStage(x, "kuryede");
             break;
           }
+          case "cfSeg":
+            S.cf = { ...(S.cf || {}), seg: b.dataset.k };
+            break;
           case "cfClear":
             S.cf = { sort: S.cf?.sort };
             break;
@@ -16167,6 +16216,16 @@
         setTimeout(() => $("#au-e")?.focus(), 30);
       }
 
+      // Şifre sıfırlama: e-postadaki 6 haneli kod + yeni şifre (link açılmazsa da çalışır)
+      function authCodeModal(email) {
+        modal(`<h2>Şifreyi yenile</h2><p class="notice info" style="margin:0"><b>${esc(email)}</b> adresine e-posta gönderildi. E-postadaki <b>6 haneli kodu</b> yazın ve yeni şifreyi belirleyin. (E-postadaki linke tıklamak da olur.)</p>
+       ${fld("au-c", "E-postadaki kod", `<input id="au-c" class="num" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456">`)}
+       ${fld("au-n1", "Yeni şifre", `<input id="au-n1" type="password" autocomplete="new-password" placeholder="En az 8 karakter">`)}
+       ${fld("au-n2", "Yeni şifre (tekrar)", `<input id="au-n2" type="password" autocomplete="new-password">`)}
+       <div class="err" id="au-err"></div><button class="btn pri" data-act="authCodeDo" data-e="${esc(email)}">Şifreyi değiştir</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
+        setTimeout(() => $("#au-c")?.focus(), 30);
+      }
+
       function authNewPassModal() {
         modal(`<h2>Yeni şifre</h2><p class="hint" style="margin:0">${esc(authEmail())} için yeni şifreyi yazın.</p>
        ${fld("au-n1", "Yeni şifre", `<input id="au-n1" type="password" autocomplete="new-password" placeholder="En az 8 karakter">`)}
@@ -16245,7 +16304,7 @@
             const back = encodeURIComponent(authBack());
             if (m === "fp")
               authCall("recover?redirect_to=" + back, { email: e })
-                .then(() => ok("Link gönderildi. E-postanızdaki linke tıklayın, açılan sayfada yeni şifreyi yazın."))
+                .then(() => authCodeModal(e))
                 .catch(x => err(x.message))
                 .finally(done);
             else if (m === "up")
@@ -16270,6 +16329,31 @@
                 })
                 .catch(x => err(x.message))
                 .finally(done);
+            return;
+          }
+          case "authCodeDo": {
+            const c = $("#au-c").value.replace(/\s/g, ""),
+              p1 = $("#au-n1").value,
+              p2 = $("#au-n2").value,
+              err = t => ($("#au-err").textContent = t);
+            if (c.length < 6) return err("E-postadaki kodu yazın.");
+            if (p1.length < 8) return err("Şifre en az 8 karakter olmalı.");
+            if (p1 !== p2) return err("Şifreler aynı değil.");
+            b.disabled = true;
+            authCall("verify", { type: "recovery", email: b.dataset.e, token: c })
+              .then(r => {
+                authSave(sessOf(r));
+                return authCall("user", { password: p1 }, "PUT", r.access_token);
+              })
+              .then(() => {
+                act("Yönetici şifresi değişti", authEmail(), "", "Ayarlar");
+                modal("");
+                return authAfter().then(authFinish);
+              })
+              .catch(x => {
+                b.disabled = false;
+                err(/expired|invalid|otp/i.test(x.message) ? "Kod yanlış veya süresi dolmuş. Yeniden “Şifremi unuttum” deyin." : x.message);
+              });
             return;
           }
           case "authNewPass": {
@@ -16559,7 +16643,7 @@
         const rows = (TEAM.devs || [])
           .map(
             d => `<tr><td><b>${esc(d.staff)}</b><br><small class="hint">${esc(d.name)}</small></td><td>${role(d.role)}</td>
-        <td>${d.paired ? '<span class="chip ok">Bağlı</span>' : d.code ? `<button class="btn sm" data-act="teamShow" data-code="${esc(d.code)}" data-s="${esc(d.staff)}">Kodu göster</button>` : '<span class="chip warn">Kod süresi doldu</span>'}</td>
+        <td>${d.paired ? `<span class="chip ok">Bağlı</span> <button class="btn sm ghost" data-act="teamRecode" data-id="${d.id}" data-s="${esc(d.staff)}" title="Telefon değişti veya uygulama silindi">Yeni kod</button>` : d.code ? `<button class="btn sm" data-act="teamShow" data-code="${esc(d.code)}" data-s="${esc(d.staff)}">Kodu göster</button>` : '<span class="chip warn">Kod süresi doldu</span>'}</td>
         <td>${d.push ? '<span class="chip ok">Açık</span>' : '<span class="chip">Kapalı</span>'}</td>
         <td class="hint">${d.last_seen ? ago(Date.parse(d.last_seen)) : "—"}</td>
         <td class="r nowrap">${d.paired && d.push ? `<button class="btn sm ghost" data-act="teamTest" data-s="${esc(d.staff)}" data-r="${d.role}">Deneme bildirimi</button>` : ""}<button class="btn sm ghost" data-act="teamDel" data-id="${d.id}" data-s="${esc(d.staff)}">Kaldır</button></td></tr>`,
@@ -16623,6 +16707,11 @@
               });
             return;
           }
+          case "teamRecode":
+            srvRpc("nazura_device_recode", { p_key: SRV.sync, p_id: b.dataset.id })
+              .then(c => teamPairModal(c, b.dataset.s))
+              .catch(e => toast(/function|schema/.test(e.message) ? "Sunucu kurulumu eski: kurulum.sql v6'yı yeniden çalıştırın" : "Sunucuya ulaşılamadı"));
+            return;
           case "teamShow":
             teamPairModal(b.dataset.code, b.dataset.s);
             return;
@@ -16720,7 +16809,7 @@
             localStorage.removeItem(DKEY);
             RM.tk = null;
             clearInterval(RM.timer);
-            rmEl().innerHTML = `<div class="rm-wrap"><div class="rm-card"><h2>Bu telefonun bağlantısı kaldırıldı</h2><p class="hint">Yönetici bu telefonu listeden çıkarmış. Yeniden bağlamak için yöneticiden yeni QR isteyin.</p></div></div>`;
+            rmEl().innerHTML = `<div class="rm-wrap"><div class="rm-card"><h2>Bu sayfanın bağlantısı bitti</h2><p class="hint">Bu telefon ana ekrandaki Nazura'dan yeniden bağlandı ya da yönetici telefonu listeden çıkardı. Ana ekrandaki <b>Nazura</b> simgesinden açın; o da çalışmıyorsa yöneticiden yeni kod isteyin.</p></div></div>`;
             return;
           }
           RM.err = "İnternet yok veya sunucuya ulaşılamıyor. Tekrar deneniyor…";
@@ -16813,6 +16902,7 @@
         <p class="hint" style="margin:0">Kasadan son güncelleme: ${st?.at ? `<b>${ago(st.at)}</b>` : "<b>henüz gelmedi</b> — kasadaki Nazura açık ve sunucuya bağlı olmalı"}${st?.src ? ` · Kasa: ${esc(st.src)}` : ""}</p>
         ${old ? `<p class="notice warn">Kasadaki Nazura ${ago(st.at)} güncellemedi: kasa kapalı veya internetsiz olabilir.</p>` : ""}
         ${IS_TEST ? '<div class="testbar">TEST SÜRÜMÜ</div>' : ""}
+        ${isIOS() && !isStandalone() ? `<div class="rm-card"><b>📲 iPhone: bildirim almak için</b><div class="hint">1) Alttaki <b>Paylaş</b> → <b>Ana Ekrana Ekle</b><br>2) Ana ekrandaki <b>Nazura</b>'yı açın<br>3) Orada bu kodu yazın (30 dk geçerli):</div>${RM.relink ? `<div class="rm-code num">${esc(RM.relink)}</div>` : `<button class="btn" data-act="rmRelink">Ana ekran kodunu göster</button>`}</div>` : ""}
         ${body}
         <footer class="rm-foot"><button class="linkbtn" data-act="rmHelp">Yardım</button><button class="linkbtn" data-act="rmOut">Bu telefonun bağlantısını kaldır</button></footer></div>`;
       }
@@ -16824,11 +16914,14 @@
         return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
       };
       async function rmPush() {
-        if (isIOS() && !isStandalone())
+        if (isIOS() && !isStandalone()) {
+          if (!RM.relink) RM.relink = await rmRpc("device_relink_code", { p_token: RM.tk }).catch(() => "");
+          rmDraw();
           return alertBox(
             "iPhone'da bildirim için",
-            "1) Safari'de alttaki <b>Paylaş</b> düğmesine basın<br>2) <b>Ana Ekrana Ekle</b>'yi seçin<br>3) Ana ekrandaki <b>Nazura</b> simgesinden açın<br>4) Tekrar <b>“🔔 Bildirimleri aç”</b>a basın",
+            `1) Safari'de alttaki <b>Paylaş</b> düğmesine basın<br>2) <b>Ana Ekrana Ekle</b>'yi seçin<br>3) Ana ekrandaki <b>Nazura</b> simgesinden açın<br>4) Açılan ekrana bu kodu yazın: <b class="num">${esc(RM.relink || "—")}</b><br>5) Orada <b>“🔔 Bildirimleri aç”</b>a basın`,
           );
+        }
         if (!("serviceWorker" in navigator) || !("PushManager" in window)) return alertBox("Bu tarayıcı bildirim desteklemiyor", "Telefonda <b>Chrome</b> (Android) veya ana ekrana eklenmiş <b>Safari</b> (iPhone) kullanın.");
         const key = await rmRpc("get_push_key", {}).catch(() => null);
         if (!key) return alertBox("Bildirimler henüz hazır değil", "Yönetici kasadaki Nazura'da <b>Ayarlar → Personel → Bildirimleri hazırla</b>'ya bassın, sonra tekrar deneyin.");
@@ -16877,6 +16970,23 @@
               });
             return;
           }
+          case "rmRelink":
+            rmRpc("device_relink_code", { p_token: RM.tk })
+              .then(c => {
+                RM.relink = c;
+                rmDraw();
+              })
+              .catch(() => alertBox("Kod alınamadı", "İnterneti kontrol edin. Sunucu kurulumu eskiyse yönetici kurulum.sql v6'yı yeniden çalıştırmalı."));
+            return;
+          case "rmCode": {
+            const c = ($("#rm-code").value || "").trim().toUpperCase().replace(/\s/g, "");
+            if (c.length < 6) return ($("#rm-err").textContent = "Kodu yazın.");
+            b.dataset.code = c;
+            return rmActions("rmPair", b);
+          }
+          case "rmCodeScreen":
+            rmCodeScreen();
+            return;
           case "rmPush":
             rmPush().catch(e => alertBox("Bildirim açılamadı", esc(e.message || "")));
             return;
@@ -16900,6 +17010,19 @@
       }
       ACTIONS.unshift(rmActions);
 
+      // Kodla bağlanma ekranı (ana ekrana eklenen Nazura ilk açılışta / yöneticinin verdiği kod)
+      function rmCodeScreen() {
+        $("#login").hidden = true;
+        $("#app").hidden = true;
+        document.body.classList.add("remote-on");
+        rmEl().innerHTML = `<div class="rm-wrap"><div class="rm-card"><h2>Personel telefonunu bağla</h2>
+         <p class="hint" style="margin:0">Safari'deki Nazura sayfasında görünen <b>ana ekran kodunu</b> veya yöneticinin verdiği kodu yazın.</p>
+         <input id="rm-code" class="num rm-codein" maxlength="12" autocomplete="one-time-code" autocapitalize="characters" placeholder="ör. 5DC321F0">
+         <div class="err" id="rm-err"></div><button class="btn pri" data-act="rmCode">Bağla</button>
+         <button class="linkbtn" onclick="location.replace(location.pathname)">Personel telefonu değil, kasa girişine dön</button></div></div>`;
+        setTimeout(() => $("#rm-code")?.focus(), 50);
+      }
+
       // Açılışta: eşleşme linki mi, bağlı personel telefonu mu?
       (() => {
         const code = new URLSearchParams(location.search).get("eslestir");
@@ -16912,7 +17035,13 @@
          <div class="err" id="rm-err"></div><button class="btn pri" data-act="rmPair" data-code="${esc(code.toUpperCase())}">Bu telefonu bağla</button></div></div>`;
           return;
         }
-        if (RM.tk) rmStart();
+        if (RM.tk) return rmStart();
+        // ana ekrandan açılan telefon (kasa verisi yok): doğrudan kodla bağlanma ekranı
+        if (isStandalone() && /iPhone|Android/.test(navigator.userAgent) && !S.restored) return rmCodeScreen();
+        const l = document.createElement("div");
+        l.className = "authlogin";
+        l.innerHTML = '<button class="linkbtn" data-act="rmCodeScreen">Personel telefonu mu? Kodla bağla</button>';
+        $("#pinerr").after(l);
       })();
     </script>
 
