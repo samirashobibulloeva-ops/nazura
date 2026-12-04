@@ -81,6 +81,7 @@
     js/actions/settings.js     Кнопки: настройки, мастер, QR, интеграции, резервная копия.
     js/actions/courier.js      Кнопки курьера.
     js/actions/extras.js       Paket 15 düğmeleri: masa bildirimleri, renk, WhatsApp şablonları, numara engelleme, masa QR yazdırma,
+    js/actions/auth.js         Yönetici e-posta hesabı (Supabase Auth) — Adım 1.
 
   ЗАПУСК
     js/main.js                 Запуск: загрузка сохранённых данных, часы, статус интернета.
@@ -4224,6 +4225,8 @@
       .cfbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}.cfbar .sel{width:auto;min-width:0;padding-right:32px}.cfbar .sel.on{border-color:var(--accent);background-color:var(--accent-soft);font-weight:600}
       .savebtns{gap:6px;margin-top:6px}
       .alertbox{display:grid;gap:12px;justify-items:stretch;text-align:left}.alertbox h2{margin:0}.alertic{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:22px;background:color-mix(in srgb,var(--warn,#e9b44c) 25%,var(--bg));color:var(--warn,#b07a10)}
+      .authlogin{margin-top:10px;text-align:center}.ok:empty{display:none}.ok{color:var(--ok);font-size:14px}
+      .notice.warn{background:color-mix(in srgb,var(--warn,#e9b44c) 18%,var(--bg));border:1px solid color-mix(in srgb,var(--warn,#e9b44c) 60%,transparent);border-radius:12px;padding:10px 12px}
     </style>
   </head>
   <body>
@@ -5840,7 +5843,7 @@
         pend: [], // gönderilemeyen onay/red bildirimleri (internet gelince tekrar)
       };
 
-      const srvReady = () => (!IS_TEST || SRV.url === SRV_TEST.url) && SRV.on && !!SRV.sync && !!SRV.url && !!SRV.key; // test sürümü sadece test sunucusuna bağlanır
+      const srvReady = () => (!IS_TEST || SRV.url === SRV_TEST.url) && !SRV.hold && SRV.on && !!SRV.sync && !!SRV.url && !!SRV.key; // test sürümü sadece test sunucusuna bağlanır
 
       async function srvRpc(fn, args) {
         const r = await fetch(SRV.url.replace(/\/$/, "") + "/rest/v1/rpc/" + fn, {
@@ -6177,7 +6180,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612041845";
+      const APP_BUILD = "202612041950";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -10381,7 +10384,7 @@
           kasa: kasaBody,
           dev: vDev,
           ent: entBody,
-          veri: () => srvBackupPanel() + veriBody() + kvkkBody() + resetZone(),
+          veri: () => authPanel() + srvBackupPanel() + veriBody() + kvkkBody() + resetZone(),
         }[S.setTab]();
         return `<div class="tabs settabs">${tabs}</div>${body}`;
       }
@@ -11407,7 +11410,7 @@
         ${
           ok
             ? `<div class="row"><button class="btn pri" data-act="bkNow">Şimdi yedekle</button><button class="btn" data-act="bkList">Sunucudaki yedekler / geri yükle</button></div>`
-            : '<p class="hint" style="margin:0">Yeni bilgisayarda: Ayarlar → Menü ve QR → Sunucu bağlantısı\'na senkron anahtarını yazıp <b>Bağlan</b>\'a basın, sonra buradan geri yükleyin.</p>'
+            : '<p class="hint" style="margin:0">Yeni cihazda: yukarıdaki <b>Yönetici hesabı</b> ile giriş yapın; sunucu ve son yedek kendiliğinden gelir.</p>'
         }</section>`;
       }
       function bkListModal(list) {
@@ -15917,15 +15920,20 @@
             srvRpc("nazura_backup_get", { p_key: SRV.sync, p_id: +b.dataset.id })
               .then(txt => bkUnpack(txt, SRV.sync))
               .then(d => {
-                saveFile(`${S.rname}-geri-yuklemeden-once-${T0}.json`.replace(/\s+/g, "-"), new Blob([JSON.stringify(snapshot(), null, 1)], { type: "application/json" }), "application/json");
+                if (S.user) saveFile(`${S.rname}-geri-yuklemeden-once-${T0}.json`.replace(/\s+/g, "-"), new Blob([JSON.stringify(snapshot(), null, 1)], { type: "application/json" }), "application/json");
                 const keep = { ...SRV };
                 if (!restore(d)) throw new Error("version");
-                Object.assign(SRV, keep, { hash: "", thash: "" }); // bağlantı bu cihazdaki gibi kalır
+                Object.assign(SRV, keep, { hash: "", thash: "", hold: false }); // bağlantı bu cihazdaki gibi kalır; yedek geldi → gönderim açılır
                 applyColor();
                 modal("");
                 act("Sunucu yedeğinden geri yüklendi", dtStr(d.at || now()), "", "Ayarlar");
-                toast("Yedek geri yüklendi");
-                render();
+                persist();
+                lgBrand();
+                refreshT0();
+                if (S.user) {
+                  toast("Yedek geri yüklendi");
+                  render();
+                } else alertBox("Yedek yüklendi ✓", "Restoranın verileri bu cihaza geldi. Şimdi kendi <b>PIN</b>'inizle giriş yapın.");
               })
               .catch(e => {
                 b.disabled = false;
@@ -15999,6 +16007,312 @@
         render();
       }
       ACTIONS.unshift(extrasActions); // "back" önce burada yakalanır (Siparişe ekle modu)
+    </script>
+
+    <!-- ============================== js/actions/auth.js ============================== -->
+    <script>
+      // Yönetici e-posta hesabı (Supabase Auth) — Adım 1.
+      // Ne işe yarar: yönetici yeni bir cihazda e-posta + şifreyle girer → restoranın senkron anahtarı
+      // sunucudan kendiliğinden gelir → son yedek geri yüklenir. Anahtarı elle yazmaya gerek kalmaz.
+      // Güvenlik: hesap restorana SADECE anahtarı zaten bilen cihazdan bağlanır (nazura_bind_owner).
+      // Oturum bilgisi bu cihazda ayrı tutulur; yedek dosyasına ve sunucu yedeğine yazılmaz. Şifre hiç saklanmaz.
+
+      const AKEY = SKEY + "-auth";
+      const AUTH = { s: null, busy: false };
+      try {
+        AUTH.s = JSON.parse(localStorage.getItem(AKEY) || "null");
+      } catch (e) {
+        AUTH.s = null;
+      }
+      const authSave = s => {
+        AUTH.s = s;
+        try {
+          s ? localStorage.setItem(AKEY, JSON.stringify(s)) : localStorage.removeItem(AKEY);
+        } catch (e) {}
+      };
+      const authEmail = () => AUTH.s?.user?.email || "";
+      const authBack = () => location.origin + location.pathname; // e-postadaki linkler buraya döner
+
+      // Supabase Auth hata kodları → anlaşılır Türkçe
+      function authErr(b, st) {
+        const c = b?.error_code || b?.code || b?.error || "",
+          m = b?.msg || b?.message || b?.error_description || "";
+        if (/invalid_credentials|invalid_grant/.test(c) || /Invalid login/i.test(m)) return "E-posta veya şifre yanlış.";
+        if (/email_not_confirmed/.test(c) || /not confirmed/i.test(m)) return "E-posta henüz onaylanmadı. Gelen kutunuzdaki onay linkine tıklayın.";
+        if (/user_already_exists|email_exists/.test(c) || /already registered/i.test(m)) return "Bu e-posta ile hesap zaten var. “Giriş yap”ı kullanın.";
+        if (/weak_password/.test(c) || /password should/i.test(m)) return "Şifre çok zayıf: en az 8 karakter, harf ve rakam kullanın.";
+        if (/over_email_send_rate_limit|rate_limit/.test(c) || st === 429) return "Çok sık e-posta istendi. Birkaç dakika sonra tekrar deneyin.";
+        if (/email_address_not_authorized/.test(c) || /not authorized/i.test(m)) return "Sunucu bu adrese e-posta gönderemiyor (e-posta ayarı gerekli).";
+        if (/validation_failed|email_address_invalid/.test(c)) return "E-posta adresini kontrol edin.";
+        return m || "Sunucuya ulaşılamadı. İnterneti kontrol edin.";
+      }
+
+      async function authCall(path, body, method = "POST", token) {
+        let r;
+        try {
+          r = await fetch(SRV.url.replace(/\/$/, "") + "/auth/v1/" + path, {
+            method,
+            headers: { apikey: SRV.key, "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
+            body: body ? JSON.stringify(body) : undefined,
+          });
+        } catch (e) {
+          throw new Error("Sunucuya ulaşılamadı. İnterneti kontrol edin.");
+        }
+        const b = r.status === 204 ? null : await r.json().catch(() => null);
+        if (!r.ok) throw new Error(authErr(b, r.status));
+        return b;
+      }
+      const sessOf = b => ({
+        access_token: b.access_token,
+        refresh_token: b.refresh_token,
+        expires_at: b.expires_at || Math.floor(now() / 1000) + (+b.expires_in || 3600),
+        user: { id: b.user?.id || "", email: b.user?.email || "" },
+      });
+
+      // Geçerli erişim anahtarı (süresi dolmak üzereyse yenilenir)
+      async function authToken() {
+        const s = AUTH.s;
+        if (!s) throw new Error("not_signed_in");
+        if (s.expires_at * 1000 - now() > 60000) return s.access_token;
+        try {
+          const b = await authCall("token?grant_type=refresh_token", { refresh_token: s.refresh_token });
+          authSave(sessOf(b));
+          return AUTH.s.access_token;
+        } catch (e) {
+          authSave(null);
+          throw new Error("Oturum süresi doldu, tekrar giriş yapın.");
+        }
+      }
+      async function authRpc(fn, args = {}) {
+        const tk = await authToken();
+        const r = await fetch(SRV.url.replace(/\/$/, "") + "/rest/v1/rpc/" + fn, {
+          method: "POST",
+          headers: { apikey: SRV.key, Authorization: "Bearer " + tk, "Content-Type": "application/json" },
+          body: JSON.stringify(args),
+        });
+        const b = r.status === 204 ? null : await r.json().catch(() => null);
+        if (!r.ok) throw new Error(b?.message || "HTTP " + r.status);
+        return b;
+      }
+
+      // Girişten sonra: bu cihazda anahtar varsa hesabı restorana bağla; yoksa anahtarı hesaptan al
+      async function authAfter() {
+        const hasKey = !!SRV.sync && SRV.sync.length >= 32;
+        if (hasKey) {
+          try {
+            await authRpc("nazura_bind_owner", { p_key: SRV.sync });
+            act("Yönetici hesabı bağlandı", authEmail(), "", "Ayarlar");
+            return { msg: "Hesap bu restorana bağlandı. Artık yeni bir cihazda bu e-posta ile girebilirsiniz." };
+          } catch (e) {
+            if (/function|schema/.test(e.message)) return { err: "Sunucu kurulumu eski: kurulum.sql v5'i çalıştırın." };
+            if (e.message !== "bad_key") return { err: e.message };
+          }
+        }
+        let r;
+        try {
+          r = await authRpc("nazura_owner_key");
+        } catch (e) {
+          return { err: /function|schema/.test(e.message) ? "Sunucu kurulumu eski: kurulum.sql v5'i çalıştırın." : e.message };
+        }
+        if (!r?.owner) return { err: "Bu hesap henüz bir restorana bağlı değil. Önce restoranın kasasındaki Nazura'da (sunucusu bağlı olan) aynı e-posta ile giriş yapın." };
+        // Yeni cihaz: yedek yüklenene kadar bu cihazdan sunucuya HİÇBİR ŞEY gönderilmez
+        // (yoksa bu cihazdaki boş/örnek menü restoranın gerçek menüsünün üstüne yazılırdı)
+        Object.assign(SRV, { sync: r.key, on: true, hash: "", err: "", hold: true });
+        act("Yönetici hesabıyla sunucuya bağlanıldı", authEmail(), "", "Ayarlar");
+        persist();
+        return { msg: "Restoranın sunucusuna bağlanıldı.", fresh: true };
+      }
+
+      // ---------- Ekranlar ----------
+      function authPanel() {
+        const em = authEmail();
+        return `<section class="panel"><div class="split"><h3>Yönetici hesabı (e-posta)</h3>${em ? `<span class="chip ok">Giriş yapıldı</span>` : '<span class="chip">Giriş yapılmadı</span>'}</div>
+        <p class="hint" style="margin:0">Yönetici e-posta ve şifreyle girer. <b>Yeni bir cihazda</b> (yeni tablet, telefon) bu hesapla girince restoranın sunucusu ve son yedeği kendiliğinden gelir; anahtarı elle yazmanız gerekmez. Personel yine PIN ile girer.</p>
+        ${
+          em
+            ? `<div class="row"><span>👤 <b>${esc(em)}</b></span><button class="btn sm" data-act="authBind">Bu restorana bağla / kontrol et</button><button class="btn sm ghost" data-act="authOut">Çıkış</button></div>`
+            : `<div class="row"><button class="btn pri" data-act="authOpen" data-m="in">Giriş yap</button><button class="btn" data-act="authOpen" data-m="up">Hesap oluştur</button></div>`
+        }${SRV.hold ? `<p class="notice warn" style="margin:0">Sunucu bağlı ama bu cihaz <b>henüz bir şey göndermiyor</b>: önce sunucudaki yedeği yükleyin.</p><div class="row"><button class="btn pri" data-act="bkList">Yedekleri göster</button><button class="btn ghost" data-act="srvRelease">Bu cihazın verilerini kullan</button></div>` : ""}</section>`;
+      }
+
+      function authModal(m = "in", note = "") {
+        const t = { in: "Yönetici girişi", up: "Yönetici hesabı oluştur", fp: "Şifremi unuttum" }[m];
+        modal(`<h2>${t}</h2>${note ? `<p class="notice info" style="margin:0">${note}</p>` : ""}
+       ${fld("au-e", "E-posta", `<input id="au-e" type="email" autocomplete="username" placeholder="ornek@mail.com" value="${esc(authEmail())}">`)}
+       ${m !== "fp" ? fld("au-p", "Şifre", `<input id="au-p" type="password" autocomplete="${m === "up" ? "new-password" : "current-password"}" placeholder="${m === "up" ? "En az 8 karakter" : ""}">`) : ""}
+       ${m === "up" ? fld("au-p2", "Şifre (tekrar)", `<input id="au-p2" type="password" autocomplete="new-password">`) : ""}
+       <div class="err" id="au-err"></div><div class="ok" id="au-ok"></div>
+       <button class="btn pri" data-act="authDo" data-m="${m}">${m === "in" ? "Giriş yap" : m === "up" ? "Hesap oluştur" : "Sıfırlama linki gönder"}</button>
+       <div class="row" style="justify-content:space-between">${m === "in" ? '<button class="linkbtn" data-act="authOpen" data-m="fp">Şifremi unuttum</button><button class="linkbtn" data-act="authOpen" data-m="up">Hesap oluştur</button>' : '<button class="linkbtn" data-act="authOpen" data-m="in">← Giriş yap</button>'}</div>
+       <button class="btn ghost" data-act="close">Vazgeç</button>`);
+        setTimeout(() => $("#au-e")?.focus(), 30);
+      }
+
+      function authNewPassModal() {
+        modal(`<h2>Yeni şifre</h2><p class="hint" style="margin:0">${esc(authEmail())} için yeni şifreyi yazın.</p>
+       ${fld("au-n1", "Yeni şifre", `<input id="au-n1" type="password" autocomplete="new-password" placeholder="En az 8 karakter">`)}
+       ${fld("au-n2", "Yeni şifre (tekrar)", `<input id="au-n2" type="password" autocomplete="new-password">`)}
+       <div class="err" id="au-err"></div><button class="btn pri" data-act="authNewPass">Şifreyi kaydet</button>`);
+      }
+
+      // Girişten sonra sonuç: yeni cihazsa son yedeği yüklemeyi öner
+      async function authFinish(res) {
+        if (res.err) return alertBox("Giriş yapıldı, ama…", esc(res.err));
+        if (res.fresh) {
+          try {
+            const list = await srvRpc("nazura_backup_list", { p_key: SRV.sync });
+            if (list?.length) {
+              alertBox(
+                "Sunucuya bağlanıldı ✓",
+                "Bu cihazda restoranın verilerini görmek için sunucudaki <b>son yedeği</b> yükleyin. Yükleyene kadar bu cihaz sunucuya bir şey göndermez.",
+                `<button class="btn pri" data-act="bkList">Yedekleri göster</button>`,
+              );
+              return;
+            }
+          } catch (e) {}
+          alertBox(
+            "Sunucuda yedek yok",
+            "Önce restoranın kasasındaki Nazura'da <b>Ayarlar → Veri → Şimdi yedekle</b>'ye basın, sonra burada tekrar giriş yapın. Bu cihazın verileri sunucuya gönderilmiyor (restoranın menüsü bozulmasın).",
+            `<button class="btn" data-act="srvRelease">Bu cihazın verilerini kullan (dikkat)</button>`,
+          );
+          return;
+        }
+        alertBox("Tamam ✓", esc(res.msg));
+        if (S.user) render();
+      }
+
+      // ---------- Düğmeler ----------
+      function authActions(a, b) {
+        switch (a) {
+          case "authOpen":
+            authModal(b.dataset.m);
+            return;
+          case "authOut":
+            authCall("logout", null, "POST", AUTH.s?.access_token).catch(() => {});
+            act("Yönetici hesabından çıkıldı", authEmail(), "", "Ayarlar");
+            authSave(null);
+            toast("Hesaptan çıkıldı (bu cihazdaki veriler duruyor)");
+            if (S.user) render();
+            return;
+          case "srvRelease":
+            SRV.hold = false;
+            SRV.hash = "";
+            act("Sunucuya gönderim açıldı", "bu cihazın verileri kullanılacak", "", "Ayarlar");
+            modal("");
+            toast("Bu cihazın menüsü ve ayarları sunucuya gönderilecek");
+            if (S.user) render();
+            return;
+          case "authBind":
+            authAfter().then(authFinish);
+            return;
+          case "authDo": {
+            if (AUTH.busy) return;
+            const m = b.dataset.m,
+              e = $("#au-e").value.trim().toLowerCase(),
+              p = $("#au-p")?.value || "",
+              err = t => ($("#au-err").textContent = t),
+              ok = t => ($("#au-ok").textContent = t);
+            err("");
+            ok("");
+            if (!/^\S+@\S+\.\S+$/.test(e)) return err("E-posta adresini yazın.");
+            if (m !== "fp" && p.length < 8) return err("Şifre en az 8 karakter olmalı.");
+            if (m === "up" && p !== $("#au-p2").value) return err("Şifreler aynı değil.");
+            AUTH.busy = true;
+            b.disabled = true;
+            const done = () => {
+              AUTH.busy = false;
+              b.disabled = false;
+            };
+            const back = encodeURIComponent(authBack());
+            if (m === "fp")
+              authCall("recover?redirect_to=" + back, { email: e })
+                .then(() => ok("Link gönderildi. E-postanızdaki linke tıklayın, açılan sayfada yeni şifreyi yazın."))
+                .catch(x => err(x.message))
+                .finally(done);
+            else if (m === "up")
+              authCall("signup?redirect_to=" + back, { email: e, password: p })
+                .then(r => {
+                  if (r?.access_token) {
+                    authSave(sessOf(r));
+                    modal("");
+                    return authAfter().then(authFinish);
+                  }
+                  ok("Hesap oluşturuldu. E-postanıza gelen onay linkine tıklayın; link bu sayfayı açar ve giriş kendiliğinden yapılır.");
+                })
+                .catch(x => err(x.message))
+                .finally(done);
+            else
+              authCall("token?grant_type=password", { email: e, password: p })
+                .then(r => {
+                  authSave(sessOf(r));
+                  act("Yönetici hesabıyla giriş", e, "", "Ayarlar");
+                  modal("");
+                  return authAfter().then(authFinish);
+                })
+                .catch(x => err(x.message))
+                .finally(done);
+            return;
+          }
+          case "authNewPass": {
+            const p1 = $("#au-n1").value,
+              p2 = $("#au-n2").value,
+              err = t => ($("#au-err").textContent = t);
+            if (p1.length < 8) return err("Şifre en az 8 karakter olmalı.");
+            if (p1 !== p2) return err("Şifreler aynı değil.");
+            authToken()
+              .then(tk => authCall("user", { password: p1 }, "PUT", tk))
+              .then(() => {
+                act("Yönetici şifresi değişti", authEmail(), "", "Ayarlar");
+                modal("");
+                return authAfter().then(authFinish);
+              })
+              .catch(x => err(x.message));
+            return;
+          }
+          default:
+            return false;
+        }
+      }
+      ACTIONS.unshift(authActions);
+
+      // ---------- E-postadaki linkten dönüş (onay / şifre sıfırlama) ----------
+      (() => {
+        const h = new URLSearchParams(location.hash.replace(/^#/, ""));
+        if (!h.get("access_token") && !h.get("error")) return;
+        history.replaceState(null, "", location.pathname + location.search);
+        if (h.get("error")) {
+          setTimeout(
+            () =>
+              alertBox(
+                "Link geçersiz",
+                /expired/i.test(h.get("error_code") + h.get("error_description")) ? "Linkin süresi dolmuş. Yeniden isteyin." : esc(h.get("error_description") || "Link açılamadı."),
+              ),
+            300,
+          );
+          return;
+        }
+        authSave(sessOf({ access_token: h.get("access_token"), refresh_token: h.get("refresh_token"), expires_at: +h.get("expires_at"), expires_in: h.get("expires_in"), user: {} }));
+        // kullanıcı bilgisini al (e-posta)
+        authCall("user", null, "GET", AUTH.s.access_token)
+          .then(u => authSave({ ...AUTH.s, user: { id: u.id, email: u.email } }))
+          .catch(() => {})
+          .finally(() => {
+            if (h.get("type") === "recovery") setTimeout(authNewPassModal, 300);
+            else
+              setTimeout(() => {
+                act("Yönetici e-postası onaylandı", authEmail(), "", "Ayarlar");
+                authAfter().then(authFinish);
+              }, 300);
+          });
+      })();
+
+      // ---------- Giriş ekranında: "Yeni cihaz mı?" ----------
+      (() => {
+        const box = document.createElement("div");
+        box.className = "authlogin";
+        box.innerHTML = `<button class="linkbtn" data-act="authOpen" data-m="in">Yeni cihaz mı? Yönetici e-postasıyla giriş</button>`;
+        $("#pinerr").after(box);
+      })();
     </script>
 
     <!-- ============================== js/main.js ============================== -->
