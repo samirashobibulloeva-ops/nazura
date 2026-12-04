@@ -92,6 +92,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Nazura TEST</title>
     <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#0d4f40" />
     <meta name="color-scheme" content="light" />
     <link rel="icon" href="icon-192.png" />
@@ -6207,7 +6209,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612042136";
+      const APP_BUILD = "202612042147";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -16781,12 +16783,51 @@
       const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
       const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
+      // iPhone'da ana ekrana eklenen Nazura, Safari'nin hafızasını göremez. Bu yüzden telefon bağlıyken
+      // sayfanın "uygulama bilgisi" (manifest) her açılışta bu telefona özel, tek kullanımlık bir kodla değiştirilir:
+      // ana ekrandaki Nazura ilk açılışta bu kodla kendiliğinden bağlanır (kod yazmaya gerek yok).
+      async function rmManifest() {
+        if (isStandalone() || !RM.tk) return;
+        try {
+          const code = await rmRpc("device_relink_code", { p_token: RM.tk });
+          if (!code || !/^[A-Z0-9]{6,12}$/.test(code)) return;
+          RM.relink = code;
+          const base = location.origin + location.pathname;
+          const m = {
+            name: (IS_TEST ? "Nazura TEST · " : "Nazura · ") + (RM.me?.staff || ""),
+            short_name: IS_TEST ? "Nazura TEST" : "Nazura",
+            start_url: base + "?bagla=" + code,
+            scope: base,
+            display: "standalone",
+            background_color: "#eef0ec",
+            theme_color: "#0d4f40",
+            lang: "tr",
+            icons: [
+              { src: base + "icon-192.png", sizes: "192x192", type: "image/png" },
+              { src: base + "icon-512.png", sizes: "512x512", type: "image/png" },
+            ],
+          };
+          let l = document.querySelector('link[rel="manifest"]');
+          if (!l) {
+            l = document.createElement("link");
+            l.rel = "manifest";
+            document.head.appendChild(l);
+          }
+          l.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(m));
+          // iOS bazen manifest yerine sayfa adresini kullanır: adresi de aynı kodla güncelle
+          history.replaceState(null, "", location.pathname + "?bagla=" + code);
+        } catch (e) {}
+      }
+
       function rmStart() {
         $("#login").hidden = true;
         $("#app").hidden = true;
         document.body.classList.add("remote-on");
         rmDraw();
         rmPoll();
+        rmManifest();
+        clearInterval(RM.mtimer);
+        RM.mtimer = setInterval(rmManifest, 20 * 60000); // kod 30 dk geçerli: 20 dk'da bir yenile
         clearInterval(RM.timer);
         RM.timer = setInterval(rmPoll, 4000);
         document.addEventListener("visibilitychange", () => !document.hidden && rmPoll());
@@ -16907,7 +16948,7 @@
         <p class="hint" style="margin:0">Kasadan son güncelleme: ${st?.at ? `<b>${ago(st.at)}</b>` : "<b>henüz gelmedi</b> — kasadaki Nazura açık ve sunucuya bağlı olmalı"}${st?.src ? ` · Kasa: ${esc(st.src)}` : ""}</p>
         ${old ? `<p class="notice warn">Kasadaki Nazura ${ago(st.at)} güncellemedi: kasa kapalı veya internetsiz olabilir.</p>` : ""}
         ${IS_TEST ? '<div class="testbar">TEST SÜRÜMÜ</div>' : ""}
-        ${isIOS() && !isStandalone() ? `<div class="rm-card"><b>📲 iPhone: bildirim almak için</b><div class="hint">1) Alttaki <b>Paylaş</b> → <b>Ana Ekrana Ekle</b><br>2) Ana ekrandaki <b>Nazura</b>'yı açın<br>3) Orada bu kodu yazın (30 dk geçerli):</div>${RM.relink ? `<div class="rm-code num">${esc(RM.relink)}</div>` : `<button class="btn" data-act="rmRelink">Ana ekran kodunu göster</button>`}</div>` : ""}
+        ${isIOS() && !isStandalone() ? `<div class="rm-card"><b>📲 iPhone: bildirim almak için</b><div class="hint">1) Alttaki <b>Paylaş</b> → <b>Ana Ekrana Ekle</b><br>2) Ana ekrandaki <b>Nazura</b>'yı açın — kendiliğinden bağlanır<br>3) Orada <b>“🔔 Bildirimleri aç”</b>a basın</div>${RM.relink ? `<details class="paymore"><summary>Ana ekranda kod sorarsa</summary><div class="rm-code num">${esc(RM.relink)}</div></details>` : ""}</div>` : ""}
         ${body}
         <footer class="rm-foot"><button class="linkbtn" data-act="rmHelp">Yardım</button><button class="linkbtn" data-act="rmOut">Bu telefonun bağlantısını kaldır</button></footer></div>`;
       }
@@ -17030,6 +17071,27 @@
 
       // Açılışta: eşleşme linki mi, bağlı personel telefonu mu?
       (() => {
+        const auto = new URLSearchParams(location.search).get("bagla");
+        if (auto && /^[A-Z0-9]{6,12}$/i.test(auto)) {
+          if (RM.tk && !isStandalone()) return rmStart(); // Safari'de zaten bağlı: adres sadece ana ekran içindi
+          if (!RM.tk) {
+            $("#login").hidden = true;
+            $("#app").hidden = true;
+            document.body.classList.add("remote-on");
+            rmEl().innerHTML = `<div class="rm-wrap"><div class="rm-card"><h2>Bağlanıyor…</h2><div class="err" id="rm-err"></div></div></div>`;
+            rmRpc("device_pair", { p_code: auto.toUpperCase() })
+              .then(r => {
+                localStorage.setItem(DKEY, JSON.stringify(r));
+                Object.assign(RM, { tk: r.token, me: r });
+                history.replaceState(null, "", location.pathname);
+                rmStart();
+                setTimeout(() => alertBox("Hazır ✓", `Merhaba ${esc(r.staff)}! Şimdi <b>“🔔 Bildirimleri aç”</b>a basın.`), 300);
+              })
+              .catch(() => rmCodeScreen());
+            return;
+          }
+          return rmStart();
+        }
         const code = new URLSearchParams(location.search).get("eslestir");
         if (code && /^[A-Z0-9]{6,12}$/i.test(code)) {
           $("#login").hidden = true;
