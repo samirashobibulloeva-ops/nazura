@@ -6197,7 +6197,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612042031";
+      const APP_BUILD = "202612042035";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -16397,7 +16397,7 @@
         try {
           const d = teamLive(),
             h = JSON.stringify(d);
-          if (h !== TEAM.lastHash || now() - (TEAM.lastPut || 0) > 60000) {
+          if (h !== TEAM.lastHash || now() - (TEAM.lastPut || 0) > 15000) {
             await srvRpc("nazura_live_put", { p_key: SRV.sync, p_data: { ...d, at: now() } });
             TEAM.lastHash = h;
             TEAM.lastPut = now();
