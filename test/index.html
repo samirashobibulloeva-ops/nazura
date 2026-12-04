@@ -4427,7 +4427,7 @@
         icat: "",
         sel: new Set(),
         setTab: "ozet",
-        qrBase: "https://samirashobibulloeva-ops.github.io/nazura-qr/", // QR menü adresi (restoranın kendi alan adı alınınca Ayarlar → Menü ve QR’da değiştirilir)
+        qrBase: IS_TEST ? "https://samirashobibulloeva-ops.github.io/nazura-qr/test/" : "https://samirashobibulloeva-ops.github.io/nazura-qr/", // QR menü adresi (restoranın kendi alan adı alınınca Ayarlar → Menü ve QR’da değiştirilir)
         qrList: [],
         repPass: "2580",
         autoPrint: true,
@@ -5713,9 +5713,11 @@
           ["rname", "qrBase", "repPass", "autoAccept", "lastBackup", "p14", "color", "clean"].forEach(k => {
             if (d.S[k] != null && !(k === "qrBase" && !d.S[k]) && !(k === "qrBase" && /menu\.nazura\.com\.tr|claude\.ai\/artifact/.test(d.S[k]))) S[k] = d.S[k];
           });
+          if (IS_TEST && !/\/nazura-qr\/test\/?$/.test(S.qrBase || "")) S.qrBase = "https://samirashobibulloeva-ops.github.io/nazura-qr/test/";
           if (Array.isArray(d.S.qrList)) S.qrList = d.S.qrList;
           if (Array.isArray(d.S.orders)) S.orders.splice(0, S.orders.length, ...d.S.orders);
         }
+        if (IS_TEST && SRV.url !== SRV_TEST.url) Object.assign(SRV, SRV_TEST, { on: false, sync: "" }); // test asla gerçek sunucuya bağlanmaz
         const c = d.cnt || {};
         NEXT = c.NEXT || NEXT;
         CID = c.CID || CID;
@@ -5771,9 +5773,12 @@
       // Sunucu (Supabase) bağlantısı: menü ve fiyatlar QR menüye gider, ödenmiş QR siparişler buraya gelir.
       // Tarayıcıda sadece GENEL (publishable) anahtar ve restoranın “senkron anahtarı” kullanılır.
       // Senkron anahtarı sadece bu cihazda saklanır (kodda ve GitHub'da yoktur). Gizli (secret) anahtar hiç kullanılmaz.
+      // Test sürümü AYRI bir test sunucusuna bağlanır (restoranın gerçek menüsü bozulmasın).
+      const SRV_MAIN = { url: "https://dpzagxvqodrejaekbsqi.supabase.co", key: "sb_publishable_pxK4QbPYc431nAzSBGLwcQ_f3YQC0QV" },
+        SRV_TEST = { url: "https://dmthyyxxtlkktadsdcue.supabase.co", key: "sb_publishable_3cGx0BmkurGRwoGeObqS5w_KNb1KRPr" };
       const SRV = {
-        url: "https://dpzagxvqodrejaekbsqi.supabase.co",
-        key: "sb_publishable_pxK4QbPYc431nAzSBGLwcQ_f3YQC0QV",
+        url: (IS_TEST ? SRV_TEST : SRV_MAIN).url,
+        key: (IS_TEST ? SRV_TEST : SRV_MAIN).key,
         sync: "", // Ayarlar → Sunucu'da yapıştırılır
         on: false,
         lastPush: 0,
@@ -5783,7 +5788,7 @@
         pend: [], // gönderilemeyen onay/red bildirimleri (internet gelince tekrar)
       };
 
-      const srvReady = () => !IS_TEST && SRV.on && !!SRV.sync && !!SRV.url && !!SRV.key; // test sürümü gerçek sunucuya dokunmaz
+      const srvReady = () => (!IS_TEST || SRV.url === SRV_TEST.url) && SRV.on && !!SRV.sync && !!SRV.url && !!SRV.key; // test sürümü sadece test sunucusuna bağlanır
 
       async function srvRpc(fn, args) {
         const r = await fetch(SRV.url.replace(/\/$/, "") + "/rest/v1/rpc/" + fn, {
@@ -6116,7 +6121,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612032120";
+      const APP_BUILD = "202612041655";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -11102,7 +11107,7 @@
 
       // Tüm ekranların üstünde: "Masa 5 garson çağırıyor" / "Masa 3'te menü açıldı"
       function callsBar() {
-        const tb = IS_TEST ? '<div class="testbar">TEST SÜRÜMÜ · ayrı kayıt, sunucuya bağlanmaz · yeni özellikler önce burada denenir</div>' : "";
+        const tb = IS_TEST ? '<div class="testbar">TEST SÜRÜMÜ · ayrı kayıt, TEST sunucusuna bağlanır · yeni özellikler önce burada denenir</div>' : "";
         return tb + callsBar0();
       }
       function callsBar0() {
@@ -14425,10 +14430,7 @@
             return;
           }
           case "srvOn": {
-            if (IS_TEST) {
-              toast("Test sürümü gerçek sunucuya bağlanmaz (restoranın menüsü bozulmasın)");
-              return;
-            }
+            if (IS_TEST) Object.assign(SRV, SRV_TEST); // test → sadece test sunucusu
             const k = $("#srv-k").value.trim();
             if (k.length < 32) {
               $("#srv-err").textContent = "Anahtar eksik görünüyor. Supabase'te çıkan uzun anahtarın tamamını yapıştırın.";
