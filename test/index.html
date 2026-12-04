@@ -6197,7 +6197,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612042010";
+      const APP_BUILD = "202612042031";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -16413,8 +16413,10 @@
             persist();
           }
           TEAM.err = "";
+          TEAM.ok = now();
         } catch (e) {
-          TEAM.err = /function|schema/.test(e.message) ? "Sunucu kurulumu eski (kurulum.sql v6)" : "";
+          TEAM.err = /function|schema/.test(e.message) ? "Sunucu kurulumu eski (kurulum.sql v6)" : "Telefonlara gönderilemedi: " + e.message;
+          TEAM.errAt = now();
         } finally {
           TEAM.busy = false;
         }
@@ -16536,6 +16538,7 @@
           .join("");
         return `<section class="panel"><div class="split"><h3>📱 Personel telefonları</h3><div class="row"><button class="btn sm ghost" data-act="teamReload">Yenile</button><button class="btn sm pri" data-act="teamAdd">+ Telefon bağla</button></div></div>
         <p class="hint" style="margin:0">Garson, kurye ve mutfak <b>kendi telefonunda</b> işini görür: kurye hazır paketleri, adresi ve “Yola çıktım / Teslim ettim” düğmelerini; garson hazır masaları ve “Garson çağır”ı; mutfak bekleyen siparişleri. Sipariş hazır olunca telefona <b>bildirim</b> gelir. Telefonlar kasaya, raporlara ve menüye giremez. Bu cihaz (kasa) açık ve internete bağlı olmalı.</p>
+        <p class="hint" style="margin:0">Telefonlara son gönderim: ${TEAM.ok ? `<b>${ago(TEAM.ok)}</b> ✓` : "<b>henüz yok</b>"}${document.hidden ? " · bu sekme arka planda: tarayıcı yavaşlatabilir" : ""}</p>
         ${TEAM.err ? `<p class="notice warn" style="margin:0">${esc(TEAM.err)}</p>` : ""}
         ${TEAM.devs === null ? '<p class="hint">Yükleniyor…</p>' : rows ? `<div class="wrapx"><table class="mtable"><thead><tr><th>Kişi</th><th>Rol</th><th>Durum</th><th>Bildirim</th><th>Son görülme</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty">Henüz bağlı telefon yok. “+ Telefon bağla” ile başlayın.</div>'}
         <details class="paymore"><summary>Bildirimler çalışmıyorsa</summary><p class="hint" style="margin:0">Sunucuda bir kez <b>nazura-push</b> fonksiyonu kurulmalı (kurulum rehberindeki adımlar). Sonra: <button class="btn sm" data-act="teamPushInit">Bildirimleri hazırla / kontrol et</button>${TEAM.pushOk === true ? ' <span class="chip ok">Hazır</span>' : TEAM.pushOk ? ` <span class="chip bad">${esc(TEAM.pushOk)}</span>` : ""}</p>
@@ -16768,6 +16771,7 @@
         rmEl().innerHTML = `<div class="rm-wrap">
         <header class="rm-head"><div><b>${esc(st?.rname || "Nazura")}</b><div class="hint">${esc(me.staff || "")} · ${TEAM_ROLES[me.role] || ""}</div></div>${pushBtn}</header>
         ${RM.err ? `<p class="notice warn">${esc(RM.err)}</p>` : ""}
+        <p class="hint" style="margin:0">Kasadan son güncelleme: ${st?.at ? `<b>${ago(st.at)}</b>` : "<b>henüz gelmedi</b> — kasadaki Nazura açık ve sunucuya bağlı olmalı"}</p>
         ${old ? `<p class="notice warn">Kasadaki Nazura ${ago(st.at)} güncellemedi: kasa kapalı veya internetsiz olabilir.</p>` : ""}
         ${IS_TEST ? '<div class="testbar">TEST SÜRÜMÜ</div>' : ""}
         ${body}
