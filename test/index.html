@@ -4273,6 +4273,14 @@
       .rm-scan{position:fixed;inset:0;z-index:50;background:#000;display:grid}.rm-scan video{width:100%;height:100%;object-fit:cover}
       .rm-scanframe{position:absolute;left:50%;top:45%;width:min(70vw,300px);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid #fff;border-radius:18px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
       .rm-scanbar{position:absolute;left:0;right:0;bottom:0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;color:#fff;background:rgba(0,0,0,.5)}
+      .rm-sum{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--muted,#666);padding:4px 2px}.rm-sum b{color:var(--fg);font-size:16px}
+      .rm-card.road{border-color:var(--accent);background:var(--accent-soft)}
+      .rm-card.rm-mini{gap:4px;padding:10px 12px}.rm-card.rm-mini .rm-top b{font-size:15px}
+      .rm-addr small{display:block;font-size:12px;opacity:.7}.rm-who{display:flex;justify-content:space-between;align-items:center;gap:8px}
+      .rm-who .rm-tel{flex:0 0 auto}.rm-pay.cash{font-weight:600}.rm-more summary{cursor:pointer;font-size:14px;color:var(--muted,#666)}
+      .rm-opens{font-size:13px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+      .rm-kds{grid-template-columns:1fr}.rm-k .kf .btn{min-height:52px;font-size:16px}
+      .rm-ios summary{cursor:pointer;list-style:none}.rm-ios summary::-webkit-details-marker{display:none}.rm-ios[open] summary{margin-bottom:6px}
     </style>
   </head>
   <body>
@@ -5022,8 +5030,10 @@
           i.sentAt = now();
         });
         moveStock(ns, -1, reason, o.channel !== "masa");
-        if (ns.length)
+        if (ns.length) {
           act("Mutfağa gönderildi", `${oTitle(o)} · ${ns.map(i => i.qty + "× " + iName(i)).join(", ")}`, "", "Sipariş");
+          if (typeof teamKitchen === "function") teamKitchen(o, ns); // mutfak telefonlarına bildirim
+        }
         const rt = {};
         ns.forEach(i => {
           const d = PRINTROUTE[P(i.pid)?.cat] || "kp";
@@ -6000,6 +6010,7 @@
             // Online ödenmişse (ayar açıksa) garson onayı beklemeden mutfağa; garsona ödenecekse onay gerekir
             if ((q.paid && QRORD.autoPaid) || !QRORD.approve) qrApprove(q, "otomatik");
             else beep();
+            if (typeof teamQrOrder === "function") teamQrOrder(q); // garson telefonlarına bildirim
           });
           // bekleyen onay/red bildirimlerini tekrar dene
           for (const x of SRV.pend.splice(0)) await srvSetStatus(x.id, x.st, x.by, x.why);
@@ -6156,6 +6167,7 @@
             S.calls.unshift({ id: e.id, table: e.table, kind: e.kind, t });
             act(e.kind === "call" ? "Garson çağrıldı" : "QR menü açıldı", "Masa " + e.table, "", "Sipariş", "Misafir (QR)");
             if (e.kind === "call" && typeof teamCall === "function") teamCall(e.table);
+            if (e.kind === "open" && typeof teamOpen === "function") teamOpen(e.table);
           });
           const c = list.find(e => e.kind === "call");
           toast(c ? `🔔 Masa ${c.table} garson çağırıyor` : `Masa ${list.at(-1).table}'te menü açıldı`);
@@ -6228,7 +6240,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612042226";
+      const APP_BUILD = "202612042248";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -16491,6 +16503,8 @@
           });
         const garson = [
           ...S.calls.filter(c => c.kind === "call").map(c => ({ type: "call", table: String(c.table), t: c.t })),
+          ...S.calls.filter(c => c.kind === "open").map(c => ({ type: "open", table: String(c.table), t: c.t })),
+          ...QRQ.filter(q => q.status === "bekliyor").map(q => ({ type: "qr", table: String(q.table), code: q.code, t: q.t, total: q.total, paid: !!q.paid, items: q.items.map(i => i.qty + "× " + i.name) })),
           ...open
             .filter(o => o.channel === "masa" && o.items.some(i => i.sent))
             .map(o => ({
@@ -16504,11 +16518,16 @@
               total: net(o),
             })),
         ];
+        // mutfak: dizüstündeki Mutfak ekranıyla aynı bilgiler (kanal rengi, süre, ürünler, seçenekler, notlar, Başla / Hazır)
         const mutfak = kitchenQueue().map(q => ({
           oid: q.o.id,
-          title: q.o.channel === "masa" ? "Masa " + q.o.table : (q.o.code || "#" + q.o.id) + " · " + (CH[q.o.channel]?.n || ""),
+          title: q.o.channel === "masa" ? "Masa " + q.o.table : CH[q.o.channel]?.n || "Paket",
+          code: q.o.channel === "masa" ? "" : q.o.code || "#" + q.o.id,
+          color: q.o.channel === "masa" ? "" : CH[q.o.channel]?.c || "",
+          stage: q.o.stage,
           since: q.since,
-          items: q.items.map(i => ({ n: i.qty + "× " + iName(i), mods: i.mods?.length ? iMods(i) : "", note: i.note || "" })),
+          note: q.o.note || "",
+          items: q.items.map(i => ({ q: i.qty, n: iName(i), mods: i.mods?.length ? iMods(i) : "", note: i.note || "", late: !!i.late })),
         }));
         return { rname: S.rname || "Nazura", kurye, garson, mutfak };
       }
@@ -16596,14 +16615,17 @@
             return asUser(() => (setStage(o, "teslim") ? "ok" : "Olmadı"));
           }
         }
-        if (c.role === "mutfak" && c.kind === "ready") return asUser(() => (setStage(o, "hazir") ? "ok" : "Olmadı"));
+        if (c.role === "mutfak" && c.kind === "ready") {
+          const st = c.data?.st === "hazirlaniyor" ? "hazirlaniyor" : "hazir";
+          return asUser(() => (setStage(o, st) ? "ok" : "Olmadı"));
+        }
         if (c.role === "garson" && c.kind === "served" && o.channel === "masa") return asUser(() => (setStage(o, "servis") ? "ok" : "Olmadı"));
         return "Bu işlem için yetki yok";
       }
 
       // ---------- Bildirimler ----------
       async function teamNotify(role, staff, title, body, tag) {
-        if (!srvReady()) return;
+        if (!srvReady() || TEAM.other) return; // sadece ana kasa bildirim gönderir (iki kasa = iki bildirim olmasın)
         try {
           let n = await srvRpc("nazura_notify", { p_key: SRV.sync, p_role: role, p_staff: staff || "", p_title: title, p_body: body || "", p_tag: tag || "" });
           // o kişinin telefonu bağlı değilse aynı roldeki herkese
@@ -16632,6 +16654,22 @@
         } else if (o.channel === "masa") {
           teamNotify("garson", o.by || "", `🍽️ Masa ${o.table} hazır`, "Servise alın: " + o.items.filter(i => i.sent && i.ready).map(i => i.qty + "× " + iName(i)).slice(0, 6).join(", "), "m" + o.id);
         }
+      }
+      // Mutfağa yeni ürün gitti → mutfak telefonları
+      function teamKitchen(o, ns) {
+        TEAM.lastHash = "";
+        teamNotify("mutfak", "", `🔥 Yeni sipariş · ${o.channel === "masa" ? "Masa " + o.table : (CH[o.channel]?.n || "Paket") + " " + (o.code || "")}`, ns.map(i => i.qty + "× " + iName(i)).slice(0, 8).join(", "), "k" + o.id + "-" + ns.length + "-" + (ns[0]?.sentAt || ""));
+      }
+      // Masadan QR sipariş geldi → o masanın garsonu (yoksa tüm garsonlar)
+      function teamQrOrder(q) {
+        TEAM.lastHash = "";
+        const o = tableOrder(q.table) || tableOrder(+q.table);
+        teamNotify("garson", o?.by || "", `📱 Masa ${q.table} · QR sipariş`, `${fmt(q.total)} · ${q.paid ? "online ödendi" : "garsona ödenecek"}${q.status === "bekliyor" ? " · kasada onay bekliyor" : ""}`, "q" + q.srv);
+      }
+      // Masada QR menü açıldı → tüm garsonlar
+      function teamOpen(table) {
+        TEAM.lastHash = "";
+        teamNotify("garson", "", `📱 Masa ${table}: QR menü açıldı`, "Misafir menüye bakıyor", "o" + table);
       }
       // QR'dan "Garson çağır"
       function teamCall(table) {
@@ -16884,8 +16922,8 @@
           const st = await rmRpc("device_state", { p_token: RM.tk });
           RM.err = "";
           // yeni "hazır" iş geldiyse ses + titreşim (uygulama açıkken)
-          const key = x => x.type === "call" ? "c" + x.table : (x.oid || "") + ":" + (x.stage || "") + ":" + (x.ready || []).length;
-          const hot = (st.items || []).filter(x => (st.me.role === "kurye" && x.stage === "hazir") || (st.me.role === "garson" && (x.type === "call" || x.ready?.length)) || st.me.role === "mutfak");
+          const key = x => (x.type === "call" ? "c" + x.table + x.t : x.type === "qr" ? "q" + x.code : (x.oid || "") + ":" + (x.stage || "") + ":" + (x.ready || []).length + ":" + (x.items || []).length);
+          const hot = (st.items || []).filter(x => (st.me.role === "kurye" && x.stage === "hazir") || (st.me.role === "garson" && (x.type === "call" || x.type === "qr" || x.ready?.length)) || st.me.role === "mutfak");
           const fresh = hot.filter(x => !RM.seen.has(key(x)));
           hot.forEach(x => RM.seen.add(key(x)));
           if (fresh.length && !RM.first) {
@@ -16916,52 +16954,76 @@
         return `<button class="btn ${cls} ${wait ? "wait" : ""}" data-act="rmCmd" data-k="${kind}" data-d='${esc(JSON.stringify(data))}' ${wait ? "disabled" : ""}>${wait ? "Gönderildi…" : label}</button>`;
       }
 
+      // ---------- Kurye: önce yoldaki (teslim edilecek) paketler, sonra alınacaklar, en altta hazırlananlar ----------
       function rmKurye(items) {
         const me = RM.me.staff;
-        const card = x => {
-          const mine = x.courier === me;
+        const card = (x, mode) => {
           const map = x.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.address)}` : "";
-          const cash = x.pay !== "Online" || x.late > 0;
+          const cash = x.pay !== "Online" || x.late > 0,
+            money = x.pay === "Online" ? (x.late > 0 ? `Kapıda <b>${fmt(x.late)}</b> alınacak (gerisi online ödendi)` : "Online ödendi · para alınmayacak") : `Kapıda <b>${fmt(x.total)}</b> · ${esc(x.pay.replace(/^Kapıda /, ""))}`;
           let acts = "";
-          if (!x.courier) acts = rmBtn("take", { oid: x.oid }, "Ben alıyorum");
-          if (mine && x.stage === "hazir") acts = rmBtn("onway", { oid: x.oid }, "🛵 Yola çıktım");
-          if (mine && x.stage === "kuryede")
+          if (mode === "road")
             acts = cash
               ? `<div class="rm-two">${rmBtn("deliver", { oid: x.oid, pay: "Nakit" }, "✓ Teslim · Nakit")}${rmBtn("deliver", { oid: x.oid, pay: "Kart" }, "✓ Teslim · Kart", "pri alt")}</div>`
               : rmBtn("deliver", { oid: x.oid, pay: "Online" }, "✓ Teslim ettim");
-          return `<div class="rm-card ${x.stage === "hazir" ? "hot" : ""}">
-         <div class="rm-top"><b>${esc(x.code)}</b><span class="chip">${esc(x.ch)}</span><span class="chip ${x.stage === "hazir" ? "ok" : ""}">${esc(STL[x.stage] || x.stage)}</span>${x.courier ? `<span class="chip">${x.courier === me ? "Bende" : esc(x.courier)}</span>` : ""}</div>
-         ${x.name ? `<div class="rm-name">${esc(x.name)}</div>` : ""}
-         ${x.address ? `<a class="rm-addr" href="${map}" target="_blank" rel="noopener">📍 ${esc(x.address)}</a>` : ""}
-         ${x.phone ? `<a class="rm-tel" href="tel:${esc(x.phone.replace(/\s/g, ""))}">📞 ${esc(x.phone)}</a>` : ""}
+          else if (mode === "ready") acts = x.courier === me ? rmBtn("onway", { oid: x.oid }, "🛵 Aldım, yola çıktım") : rmBtn("take", { oid: x.oid }, "Bu paketi ben alıyorum");
+          if (mode === "soon")
+            return `<div class="rm-card rm-mini"><div class="rm-top"><b>${esc(x.code)}</b><span class="chip">${esc(x.ch)}</span><span class="chip">${esc(STL[x.stage] || x.stage)}</span>${x.courier === me ? '<span class="chip ok">Bende</span>' : ""}</div><div class="hint">${esc(x.address || "")}</div></div>`;
+          return `<div class="rm-card ${mode === "road" ? "road" : "hot"}">
+         <div class="rm-top"><b>${esc(x.code)}</b><span class="chip">${esc(x.ch)}</span>${x.courier === me ? '<span class="chip ok">Bende</span>' : ""}</div>
+         ${x.address ? `<a class="rm-addr" href="${map}" target="_blank" rel="noopener">📍 ${esc(x.address)}<small>Haritada aç</small></a>` : ""}
+         <div class="rm-who">${x.name ? `<b>${esc(x.name)}</b>` : ""}${x.phone ? `<a class="rm-tel" href="tel:${esc(x.phone.replace(/\s/g, ""))}">📞 Ara</a>` : ""}</div>
          ${x.note ? `<div class="rm-note">Not: ${esc(x.note)}</div>` : ""}
-         <div class="rm-items">${x.items.map(esc).join("<br>")}</div>
-         <div class="rm-pay"><b>${rmMoney(x.total)}</b> · ${esc(x.pay)}${x.pay === "Online" && x.late > 0 ? ` · kapıda <b>${rmMoney(x.late)}</b> alınacak` : x.pay === "Online" ? " · ödendi" : " · kapıda alınacak"}</div>
+         <div class="rm-pay ${cash ? "cash" : ""}">💰 ${money}</div>
+         <details class="rm-more"><summary>${x.items.length} ürün</summary><div class="rm-items">${x.items.map(esc).join("<br>")}</div></details>
          ${acts}</div>`;
         };
-        const ready = items.filter(x => x.stage === "hazir" && (!x.courier || x.courier === me)),
-          road = items.filter(x => x.stage === "kuryede" && x.courier === me),
+        const road = items.filter(x => x.stage === "kuryede" && x.courier === me),
+          ready = items.filter(x => x.stage === "hazir" && (!x.courier || x.courier === me)).sort((a, b) => (b.courier === me) - (a.courier === me)),
           soon = items.filter(x => ["alindi", "hazirlaniyor"].includes(x.stage));
         return (
-          sec("Hazır · alınacak", ready, card, "Şu an hazır paket yok.") +
-          sec("Yoldayım", road, card, "") +
-          sec("Hazırlanıyor", soon, card, "")
+          `<div class="rm-sum"><span><b>${road.length}</b> yolda</span><span><b>${ready.length}</b> hazır</span><span><b>${soon.length}</b> hazırlanıyor</span></div>` +
+          sec("🛵 Yoldayım · teslim edilecek", road, x => card(x, "road"), "") +
+          sec("✅ Hazır · mutfaktan al", ready, x => card(x, "ready"), road.length ? "" : "Şu an hazır paket yok. Hazır olunca telefon çalar.") +
+          sec("⏳ Hazırlanıyor", soon, x => card(x, "soon"), "")
         );
       }
+      // ---------- Garson: önce çağıranlar ve QR siparişler, sonra servise hazır olanlar, sonra diğer masalar ----------
       function rmGarson(items) {
+        const me = RM.me.staff;
         const calls = items.filter(x => x.type === "call"),
+          qrs = items.filter(x => x.type === "qr"),
+          opens = items.filter(x => x.type === "open"),
           ready = items.filter(x => x.type === "masa" && x.ready?.length),
-          rest = items.filter(x => x.type === "masa" && !x.ready?.length);
+          rest = items.filter(x => x.type === "masa" && !x.ready?.length).sort((a, b) => (b.waiter === me) - (a.waiter === me));
         const call = x => `<div class="rm-card hot"><div class="rm-top"><b>🔔 Masa ${esc(x.table)}</b><span class="hint">${ago(x.t)}</span></div><div>Garson çağırıyor</div>${rmBtn("callok", { table: x.table }, "Gidiyorum")}</div>`;
-        const masa = x => `<div class="rm-card ${x.ready?.length ? "hot" : ""}"><div class="rm-top"><b>Masa ${esc(x.table)}</b>${x.waiter ? `<span class="chip">${x.waiter === RM.me.staff ? "Benim masam" : esc(x.waiter)}</span>` : ""}<span class="chip">${esc(STL[x.stage] || x.stage)}</span></div>
-         ${x.ready?.length ? `<div class="rm-items"><b>Hazır:</b><br>${x.ready.map(esc).join("<br>")}</div>${rmBtn("served", { oid: x.oid }, "🍽️ Servis ettim")}` : ""}
+        const qr = x => `<div class="rm-card hot"><div class="rm-top"><b>📱 Masa ${esc(x.table)}</b><span class="chip">${esc(x.code)}</span><span class="hint">${ago(x.t)}</span></div>
+         <div class="rm-items">${x.items.map(esc).join("<br>")}</div><div class="rm-pay">${fmt(x.total)} · ${x.paid ? "online ödendi" : "garsona ödenecek"}</div><div class="hint">Kasada onay bekliyor</div></div>`;
+        const masa = x => `<div class="rm-card ${x.ready?.length ? "hot" : "rm-mini"}"><div class="rm-top"><b>Masa ${esc(x.table)}</b>${x.waiter ? `<span class="chip ${x.waiter === me ? "ok" : ""}">${x.waiter === me ? "Benim masam" : esc(x.waiter)}</span>` : ""}<span class="chip">${esc(STL[x.stage] || x.stage)}</span></div>
+         ${x.ready?.length ? `<div class="rm-items"><b>Servise hazır:</b><br>${x.ready.map(esc).join("<br>")}</div>${rmBtn("served", { oid: x.oid }, "🍽️ Servis ettim")}` : ""}
          ${x.cooking?.length ? `<div class="rm-items hint">Mutfakta: ${x.cooking.map(esc).join(", ")}</div>` : ""}</div>`;
-        return sec("Garson çağıran masalar", calls, call, "") + sec("Hazır · servise", ready, masa, "Şu an hazır masa yok.") + sec("Diğer açık masalar", rest, masa, "");
+        return (
+          `<div class="rm-sum"><span><b>${calls.length}</b> çağrı</span><span><b>${qrs.length}</b> QR sipariş</span><span><b>${ready.length}</b> servise hazır</span></div>` +
+          sec("🔔 Garson çağıran masalar", calls, call, "") +
+          sec("📱 QR siparişler", qrs, qr, "") +
+          sec("🍽️ Servise hazır", ready, masa, calls.length || qrs.length ? "" : "Şu an servise hazır masa yok.") +
+          (opens.length ? `<div class="rm-opens">📱 QR menüye bakanlar: ${opens.map(x => `<span class="chip">Masa ${esc(x.table)} · ${ago(x.t)}</span>`).join(" ")}</div>` : "") +
+          sec("Açık masalar", rest, masa, "")
+        );
       }
+      // ---------- Mutfak: dizüstündeki Mutfak ekranının aynısı ----------
       function rmMutfak(items) {
-        const card = x => `<div class="rm-card"><div class="rm-top"><b>${esc(x.title)}</b><span class="hint">${ago(x.since)}</span></div>
-         <div class="rm-items">${x.items.map(i => `${esc(i.n)}${i.mods ? `<small class="hint"> · ${esc(i.mods)}</small>` : ""}${i.note ? `<br><small>Not: ${esc(i.note)}</small>` : ""}`).join("<br>")}</div>${rmBtn("ready", { oid: x.oid }, "✓ Hazır")}</div>`;
-        return sec("Bekleyen siparişler", items, card, "Mutfakta bekleyen sipariş yok.");
+        const card = x => {
+          const m = (now() - x.since) / 60000,
+            c = m > 25 ? "var(--bad)" : m > 15 ? "var(--warn)" : x.color || "var(--ch-masa)";
+          return `<div class="kcard rm-k" style="--c:${c}"><div class="kh"><h3>${esc(x.title)}${x.code ? ` <small class="hint">${esc(x.code)}</small>` : ""}</h3><span class="num">${ago(x.since)}</span></div>
+        <ul>${x.items.map(i => `<li><b>${i.q}×</b><span>${esc(i.n)}${i.late ? ' <small class="chip">sonradan</small>' : ""}</span>${i.mods ? `<small class="kmod">${esc(i.mods)}</small>` : ""}${i.note ? `<small class="kmod">Not: ${esc(i.note)}</small>` : ""}</li>`).join("")}</ul>${x.note ? `<div class="onote" style="margin:0 14px 10px">Not: ${esc(x.note)}</div>` : ""}
+        <div class="kf row">${x.stage === "alindi" ? rmBtn("ready", { oid: x.oid, st: "hazirlaniyor" }, "Başla", "") : ""}${rmBtn("ready", { oid: x.oid, st: "hazir" }, "✓ Hazır")}</div></div>`;
+        };
+        return (
+          `<div class="rm-sum"><span><b>${items.length}</b> sipariş mutfakta</span><span>15 dk sonra sarı, 25 dk sonra kırmızı</span></div>` +
+          (items.length ? `<div class="kds rm-kds">${items.sort((a, b) => a.since - b.since).map(card).join("")}</div>` : `<div class="empty">Mutfakta bekleyen sipariş yok. Yeni sipariş gelince telefon çalar.</div>`)
+        );
       }
       function sec(t, list, fn, empty) {
         if (!list.length && !empty) return "";
@@ -16991,10 +17053,10 @@
         rmEl().innerHTML = `<div class="rm-wrap">
         <header class="rm-head"><div><b>${esc(st?.rname || "Nazura")}</b><div class="hint">${esc(me.staff || "")} · ${TEAM_ROLES[me.role] || ""}</div></div>${pushBtn}</header>
         ${RM.err ? `<p class="notice warn">${esc(RM.err)}</p>` : ""}
-        <p class="hint" style="margin:0">Kasadan son güncelleme: ${st?.at ? `<b>${ago(st.at)}</b>` : "<b>henüz gelmedi</b> — kasadaki Nazura açık ve sunucuya bağlı olmalı"}${st?.src ? ` · Kasa: ${esc(st.src)}` : ""}</p>
+        ${st && !st.at ? '<p class="notice warn" style="margin:0">Kasadan henüz bilgi gelmedi: kasadaki Nazura açık ve internete bağlı olmalı.</p>' : ""}
         ${old ? `<p class="notice warn">Kasadaki Nazura ${ago(st.at)} güncellemedi: kasa kapalı veya internetsiz olabilir.</p>` : ""}
         ${IS_TEST ? '<div class="testbar">TEST SÜRÜMÜ</div>' : ""}
-        ${isIOS() && !isStandalone() ? `<div class="rm-card"><b>📲 iPhone: bildirim almak için</b><div class="hint">1) Alttaki <b>Paylaş</b> → <b>Ana Ekrana Ekle</b><br>2) Ana ekrandaki <b>Nazura</b>'yı açın — bağlı açılır<br>3) Orada <b>“🔔 Bildirimleri aç”</b>a basın</div>${RM.relink ? `<details class="paymore"><summary>Ana ekranda bağlanmazsa</summary><div class="hint">Ana ekrandaki Nazura'da <b>“📷 QR okut”</b> ile kasadaki QR'ı okutun ya da bu kodu yazın:</div><div class="rm-code num">${esc(RM.relink)}</div></details>` : ""}</div>` : ""}
+        ${isIOS() && !isStandalone() ? `<details class="rm-card rm-ios"><summary><b>📲 Bildirim için ana ekrana ekleyin ›</b></summary><div class="hint">1) Alttaki <b>Paylaş</b> → <b>Ana Ekrana Ekle</b><br>2) Ana ekrandaki <b>Nazura</b>'yı açın — bağlı açılır<br>3) Orada <b>“🔔 Bildirimleri aç”</b>a basın</div>${RM.relink ? `<div class="hint">Ana ekranda bağlanmazsa: orada <b>“📷 QR okut”</b> ya da bu kod:</div><div class="rm-code num">${esc(RM.relink)}</div>` : ""}</details>` : ""}
         ${body}
         <footer class="rm-foot"><button class="linkbtn" data-act="rmHelp">Yardım</button><button class="linkbtn" data-act="rmOut">Bu telefonun bağlantısını kaldır</button></footer></div>`;
       }
