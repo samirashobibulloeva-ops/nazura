@@ -6197,7 +6197,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612042035";
+      const APP_BUILD = "202612042040";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -11306,6 +11306,8 @@
       }
       function callsBar0() {
         let up = S.newVer ? `<div class="callc upd"><span>⬆</span><b>Yeni sürüm hazır.</b><span>Yenileyince tüm veriler aynen kalır.</span><button class="btn sm pri" data-act="appReload">Yenile</button></div>` : "";
+        if (typeof TEAM !== "undefined" && TEAM.other && S.user?.role === "admin")
+          up += `<div class="callc kasaold"><span>⚠</span><b>Başka bir cihaz ana kasa olarak çalışıyor.</b><span>Personel telefonları o cihazı görüyor.</span><button class="btn sm pri" data-act="nav" data-v="set">Ayarlar</button></div>`;
         // Kasa dün açılmış ve kapatılmamış: yeni günün satışları ayrı sayılsın diye kapatmayı hatırlat
         if (KASA.open && KASA.openAt > 0 && now() >= bizLimit(KASA.openAt) && S.user && can("kasa"))
           up += `<div class="callc kasaold"><span>⚠</span><b>Dünkü kasa açık kaldı (${dShort(iso(new Date(KASA.openAt)))}).</b><span>Önce kasayı kapatın, sonra yeni günü açın. Kapatılana kadar bugünün satışları takvim gününe yazılır.</span><button class="btn sm pri" data-act="nav" data-v="kasa">Kasaya git</button></div>`;
@@ -16342,7 +16344,20 @@
       // Telefonlar menüye, kasaya, raporlara erişemez; sadece kendi işlerini görür.
 
       const TEAM_ROLES = { garson: "Garson", kurye: "Kurye", mutfak: "Mutfak" };
-      const TEAM = { devs: null, err: "", busy: false, lastHash: "", pushOk: null };
+      const TEAM = { devs: null, err: "", busy: false, lastHash: "", pushOk: null, other: false, force: false };
+      // Bu cihazın kimliği (tek ana kasa kuralı için) ve telefonlarda görünen adı
+      const TEAM_SRC = (() => {
+        const k = SKEY + "-src";
+        let v = localStorage.getItem(k);
+        if (!v) localStorage.setItem(k, (v = Math.random().toString(36).slice(2, 10)));
+        return v;
+      })();
+      const teamSrcName = () => {
+        const u = navigator.userAgent,
+          os = /iPhone|iPad/.test(u) ? "iPhone/iPad" : /Android/.test(u) ? "Android" : /Mac/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows" : "Bilgisayar",
+          br = /Edg\//.test(u) ? "Edge" : /Chrome\//.test(u) ? "Chrome" : /Firefox\//.test(u) ? "Firefox" : /Safari\//.test(u) ? "Safari" : "";
+        return [os, br].filter(Boolean).join(" · ");
+      };
 
       // ---------- Canlı ekran (telefonlara giden özet) ----------
       function teamLive() {
@@ -16397,11 +16412,25 @@
         try {
           const d = teamLive(),
             h = JSON.stringify(d);
-          if (h !== TEAM.lastHash || now() - (TEAM.lastPut || 0) > 15000) {
-            await srvRpc("nazura_live_put", { p_key: SRV.sync, p_data: { ...d, at: now() } });
+          if (h !== TEAM.lastHash || now() - (TEAM.lastPut || 0) > 5000) {
+            try {
+              await srvRpc("nazura_live_put", { p_key: SRV.sync, p_data: { ...d, at: now(), src: TEAM_SRC, srcName: teamSrcName(), ...(TEAM.force ? { force: "1" } : {}) } });
+            } catch (e) {
+              if (e.message !== "other_master") throw e;
+              // Başka bir cihaz ana kasa: bu cihaz telefonlara yayın yapmaz ve telefon komutlarını UYGULAMAZ (çift işlem olmasın)
+              if (!TEAM.other && S.user) setTimeout(render, 0);
+              TEAM.other = true;
+              TEAM.err = "";
+              return;
+            }
+            if (TEAM.other && S.user) setTimeout(render, 0);
+            TEAM.other = false;
+            TEAM.force = false;
             TEAM.lastHash = h;
             TEAM.lastPut = now();
           }
+          // komutları sadece az önce yayını kabul edilen (ana kasa olan) cihaz uygular
+          if (now() - (TEAM.lastPut || 0) > 6000) return;
           const cmds = await srvRpc("nazura_cmds", { p_key: SRV.sync });
           for (const c of cmds || []) {
             const res = teamApply(c);
@@ -16538,8 +16567,9 @@
           .join("");
         return `<section class="panel"><div class="split"><h3>📱 Personel telefonları</h3><div class="row"><button class="btn sm ghost" data-act="teamReload">Yenile</button><button class="btn sm pri" data-act="teamAdd">+ Telefon bağla</button></div></div>
         <p class="hint" style="margin:0">Garson, kurye ve mutfak <b>kendi telefonunda</b> işini görür: kurye hazır paketleri, adresi ve “Yola çıktım / Teslim ettim” düğmelerini; garson hazır masaları ve “Garson çağır”ı; mutfak bekleyen siparişleri. Sipariş hazır olunca telefona <b>bildirim</b> gelir. Telefonlar kasaya, raporlara ve menüye giremez. Bu cihaz (kasa) açık ve internete bağlı olmalı.</p>
-        <p class="hint" style="margin:0">Telefonlara son gönderim: ${TEAM.ok ? `<b>${ago(TEAM.ok)}</b> ✓` : "<b>henüz yok</b>"}${document.hidden ? " · bu sekme arka planda: tarayıcı yavaşlatabilir" : ""}</p>
+        <p class="hint" style="margin:0">Ana kasa: <b>${TEAM.other ? "başka bir cihaz" : "bu cihaz (" + esc(teamSrcName()) + ")"}</b> · Telefonlara son gönderim: ${TEAM.ok && !TEAM.other ? `<b>${ago(TEAM.ok)}</b> ✓` : "<b>—</b>"}${document.hidden ? " · bu sekme arka planda: tarayıcı yavaşlatabilir" : ""}</p>
         ${TEAM.err ? `<p class="notice warn" style="margin:0">${esc(TEAM.err)}</p>` : ""}
+        ${TEAM.other ? `<p class="notice warn" style="margin:0"><b>Başka bir cihaz ana kasa olarak çalışıyor.</b> Telefonlar o cihazın siparişlerini görüyor. Aynı anda iki kasa olursa telefondaki siparişler kaybolup geri gelir.</p><div class="row"><button class="btn pri" data-act="teamForce">Bu cihaz ana kasa olsun</button></div>` : ""}
         ${TEAM.devs === null ? '<p class="hint">Yükleniyor…</p>' : rows ? `<div class="wrapx"><table class="mtable"><thead><tr><th>Kişi</th><th>Rol</th><th>Durum</th><th>Bildirim</th><th>Son görülme</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty">Henüz bağlı telefon yok. “+ Telefon bağla” ile başlayın.</div>'}
         <details class="paymore"><summary>Bildirimler çalışmıyorsa</summary><p class="hint" style="margin:0">Sunucuda bir kez <b>nazura-push</b> fonksiyonu kurulmalı (kurulum rehberindeki adımlar). Sonra: <button class="btn sm" data-act="teamPushInit">Bildirimleri hazırla / kontrol et</button>${TEAM.pushOk === true ? ' <span class="chip ok">Hazır</span>' : TEAM.pushOk ? ` <span class="chip bad">${esc(TEAM.pushOk)}</span>` : ""}</p>
         <p class="hint" style="margin:6px 0 0"><b>iPhone</b>: bildirim için telefonda Nazura'yı Safari'de açıp <b>Paylaş → Ana Ekrana Ekle</b> yapın ve oradan açın. Android'de doğrudan çalışır.</p></details></section>`;
@@ -16555,6 +16585,15 @@
 
       function teamActions(a, b) {
         switch (a) {
+          case "teamForce":
+            TEAM.force = true;
+            TEAM.lastHash = "";
+            act("Ana kasa bu cihaz oldu", teamSrcName(), "", "Ayarlar");
+            teamTick().then(() => {
+              toast(TEAM.other ? "Olmadı, tekrar deneyin" : "Bu cihaz artık ana kasa ✓");
+              if (S.user) render();
+            });
+            return;
           case "teamReload":
             TEAM.devs = null;
             teamLoad();
@@ -16771,7 +16810,7 @@
         rmEl().innerHTML = `<div class="rm-wrap">
         <header class="rm-head"><div><b>${esc(st?.rname || "Nazura")}</b><div class="hint">${esc(me.staff || "")} · ${TEAM_ROLES[me.role] || ""}</div></div>${pushBtn}</header>
         ${RM.err ? `<p class="notice warn">${esc(RM.err)}</p>` : ""}
-        <p class="hint" style="margin:0">Kasadan son güncelleme: ${st?.at ? `<b>${ago(st.at)}</b>` : "<b>henüz gelmedi</b> — kasadaki Nazura açık ve sunucuya bağlı olmalı"}</p>
+        <p class="hint" style="margin:0">Kasadan son güncelleme: ${st?.at ? `<b>${ago(st.at)}</b>` : "<b>henüz gelmedi</b> — kasadaki Nazura açık ve sunucuya bağlı olmalı"}${st?.src ? ` · Kasa: ${esc(st.src)}` : ""}</p>
         ${old ? `<p class="notice warn">Kasadaki Nazura ${ago(st.at)} güncellemedi: kasa kapalı veya internetsiz olabilir.</p>` : ""}
         ${IS_TEST ? '<div class="testbar">TEST SÜRÜMÜ</div>' : ""}
         ${body}
