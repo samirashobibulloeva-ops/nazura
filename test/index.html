@@ -4269,6 +4269,10 @@
       .cfrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.cfrow .sel{width:auto}
       .btn.cfclear{background:var(--bad,#c0392b);border-color:var(--bad,#c0392b);color:#fff}
       .cfrow .sel{flex:0 0 auto;width:210px;max-width:100%}
+      .rm-scanbtn{min-height:60px;font-size:18px}
+      .rm-scan{position:fixed;inset:0;z-index:50;background:#000;display:grid}.rm-scan video{width:100%;height:100%;object-fit:cover}
+      .rm-scanframe{position:absolute;left:50%;top:45%;width:min(70vw,300px);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid #fff;border-radius:18px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
+      .rm-scanbar{position:absolute;left:0;right:0;bottom:0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;color:#fff;background:rgba(0,0,0,.5)}
     </style>
   </head>
   <body>
@@ -5931,7 +5935,7 @@
             approve: QRORD.approve,
             one_pending: QRORD.onePending,
             max_items: QRORD.maxItems,
-            delivery: { on: !!ONL.on, min: kurus(ONL.min), fee: kurus(ONL.fee), free: kurus(ONL.free), open: ONL.open || "", close: ONL.close || "", eta: ONL.eta || "", pay: { ...ONL.pay }, new_online: !!ONL.newOnline, trust_after: ONL.trustAfter || 1 },
+            delivery: { on: !!ONL.on, min: kurus(ONL.min), fee: kurus(ONL.fee), free: kurus(ONL.free), open: ONL.open || "", close: ONL.close || "", eta: ONL.eta || "", pay: { ...ONL.pay }, new_online: !!ONL.newOnline, trust_after: ONL.trustAfter || 1, sms: !!ONL.sms },
             only_open: !!QRORD.onlyOpen,
             max_total: kurus(QRORD.maxTotal),
             table_pay: { online: !!QRORD.payOnline, garson: !!QRORD.payGarson },
@@ -6224,7 +6228,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612042150";
+      const APP_BUILD = "202612042223";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -11402,7 +11406,9 @@
       function onlSafePanel() {
         return `<div class="field"><span class="lbl">Sahte siparişe karşı</span>
         <label class="check"><input type="checkbox" data-act="onlSet" data-k="newOnline" ${ONL.newOnline ? "checked" : ""}> Yeni (tanınmayan) numara ilk siparişte sadece online ödeyebilsin</label>
-        <small class="hint">Kayıtlı müşteriler ve daha önce siparişi teslim edilmiş numaralar kapıda ödeyebilir. Sınır: bir numaradan 30 dakikada en fazla 2 sipariş.</small></div>
+        <small class="hint">Kayıtlı müşteriler ve daha önce siparişi teslim edilmiş numaralar kapıda ödeyebilir. Sınır: bir numaradan 30 dakikada en fazla 2 sipariş.</small>
+        <label class="check"><input type="checkbox" data-act="onlSet" data-k="sms" ${ONL.sms ? "checked" : ""}> Telefon numarası <b>SMS koduyla doğrulansın</b> (müşteri bir kez doğrular, 60 gün hatırlanır)</label>
+        <small class="hint">Şu an <b>TEST modu</b>: SMS gönderilmez, kod müşterinin ekranında görünür (ücretsiz deneme). Gerçek SMS için restoranın bir SMS firmasıyla (Netgsm, İletimerkezi…) anlaşması gerekir; anlaşma yapılınca bağlanır.</small></div>
         <div class="field"><div class="split"><span class="lbl">Engelli numaralar (${ONL.blocked.length})</span><button class="linkbtn" data-act="blockAsk">+ Numara engelle</button></div>
         ${
           ONL.blocked.length
@@ -16678,7 +16684,7 @@
       function teamPairModal(code, staff) {
         const u = pairUrl(code);
         modal(`<h2>${esc(staff)} · telefonu bağla</h2>
-       <ol class="hint" style="margin:0;padding-left:18px"><li><b>${esc(staff)}</b> kendi telefonunun kamerasıyla bu QR'ı okutsun.</li><li>Açılan sayfada <b>“Bu telefonu bağla”</b>ya bassın.</li><li>Sonra <b>“🔔 Bildirimleri aç”</b>a bassın.</li></ol>
+       <div class="hint" style="margin:0"><b>Android:</b> telefonun kamerasıyla bu QR'ı okutun → <b>“Bu telefonu bağla”</b> → <b>“🔔 Bildirimleri aç”</b>.<br><b>iPhone:</b> önce Nazura'yı Safari'de açıp <b>Paylaş → Ana Ekrana Ekle</b>; ana ekrandaki Nazura'yı açıp <b>“📷 QR okut”</b> ile bu QR'ı okutun → <b>“🔔 Bildirimleri aç”</b>.<br>Nazura adresi: <span class="num">${esc(location.origin + location.pathname)}</span></div>
        <div class="qrbox" style="justify-self:center">${qrSvg(u, 220)}</div>
        <p class="hint" style="margin:0;text-align:center">QR okunmazsa telefonda bu adresi açın:<br><span class="num" style="word-break:break-all">${esc(u)}</span><br>Kod: <b class="num">${esc(code)}</b> · 15 dakika geçerli</p>
        <button class="btn pri" data-act="close">Tamam</button>`);
@@ -17032,6 +17038,12 @@
               });
             return;
           }
+          case "rmScan":
+            rmScan();
+            return;
+          case "rmScanStop":
+            rmScanStop();
+            return;
           case "rmCopy":
             navigator.clipboard
               ?.writeText(RM.relink)
@@ -17090,16 +17102,93 @@
       }
       ACTIONS.unshift(rmActions);
 
+      // ---------- Uygulama içinde QR okutma (iPhone ana ekranında kod yazmadan bağlanmak için) ----------
+      // Önce telefonun kendi QR okuyucusu (BarcodeDetector), yoksa jsQR kütüphanesi kullanılır.
+      const SCAN = { st: null, raf: 0, det: null };
+      function rmLoadJsQR() {
+        if (window.jsQR) return Promise.resolve();
+        return new Promise((ok, no) => {
+          const s = document.createElement("script");
+          s.src = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js";
+          s.onload = ok;
+          s.onerror = () => no(new Error("QR okuyucu yüklenemedi"));
+          document.head.appendChild(s);
+        });
+      }
+      const rmCodeFrom = t => {
+        t = String(t || "").trim();
+        const m = t.match(/[?&](?:eslestir|bagla)=([A-Z0-9]{6,12})/i) || t.match(/^([A-Z0-9]{6,12})$/i);
+        return m ? m[1].toUpperCase() : "";
+      };
+      async function rmScan() {
+        const err = t => ($("#rm-err") ? ($("#rm-err").textContent = t) : alertBox("QR", esc(t)));
+        if (!navigator.mediaDevices?.getUserMedia) return err("Bu telefonda kamera açılamıyor. Kodu elle yazın.");
+        try {
+          if ("BarcodeDetector" in window) SCAN.det = new BarcodeDetector({ formats: ["qr_code"] });
+          else await rmLoadJsQR();
+          SCAN.st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+        } catch (e) {
+          return err(/Permission|NotAllowed/i.test(e.name + e.message) ? "Kamera izni verilmedi. Ayarlar → Safari/Nazura → Kamera: İzin ver." : "Kamera açılamadı: " + e.message);
+        }
+        const box = document.createElement("div");
+        box.className = "rm-scan";
+        box.innerHTML = `<video playsinline muted autoplay></video><div class="rm-scanframe"></div><div class="rm-scanbar"><span>QR'ı çerçeveye getirin</span><button class="btn" data-act="rmScanStop">Kapat</button></div>`;
+        document.body.appendChild(box);
+        const v = box.querySelector("video");
+        v.srcObject = SCAN.st;
+        await v.play().catch(() => {});
+        const c = document.createElement("canvas"),
+          g = c.getContext("2d", { willReadFrequently: true });
+        const tick = async () => {
+          if (!SCAN.st) return;
+          if (v.readyState >= 2 && v.videoWidth) {
+            let txt = "";
+            try {
+              if (SCAN.det) txt = (await SCAN.det.detect(v))[0]?.rawValue || "";
+              else {
+                const w = Math.min(640, v.videoWidth),
+                  h = Math.round((v.videoHeight * w) / v.videoWidth);
+                c.width = w;
+                c.height = h;
+                g.drawImage(v, 0, 0, w, h);
+                txt = window.jsQR(g.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: "dontInvert" })?.data || "";
+              }
+            } catch (e) {}
+            const code = rmCodeFrom(txt);
+            if (code) {
+              navigator.vibrate?.(80);
+              rmScanStop();
+              const b = document.createElement("button");
+              b.dataset.code = code;
+              if ($("#rm-code")) $("#rm-code").value = code;
+              return rmActions("rmPair", b);
+            }
+          }
+          SCAN.raf = requestAnimationFrame(tick);
+        };
+        tick();
+      }
+      function rmScanStop() {
+        cancelAnimationFrame(SCAN.raf);
+        SCAN.st?.getTracks().forEach(t => t.stop());
+        SCAN.st = null;
+        document.querySelector(".rm-scan")?.remove();
+      }
+
       // Kodla bağlanma ekranı (ana ekrana eklenen Nazura ilk açılışta / yöneticinin verdiği kod)
       function rmCodeScreen() {
         $("#login").hidden = true;
         $("#app").hidden = true;
         document.body.classList.add("remote-on");
         rmEl().innerHTML = `<div class="rm-wrap"><div class="rm-card"><h2>Personel telefonunu bağla</h2>
-         <p class="hint" style="margin:0">Safari'deki Nazura sayfasında görünen <b>ana ekran kodunu</b> veya yöneticinin verdiği kodu yazın.</p>
-         ${navigator.clipboard?.readText ? '<button class="btn pri" data-act="rmPaste">📋 Yapıştır ve bağla</button><div class="hint" style="text-align:center">veya kodu yazın:</div>' : ""}
+         <p class="hint" style="margin:0">Kasadaki QR'ı bu telefonla okutun — bağlanır.</p>
+         <button class="btn pri rm-scanbtn" data-act="rmScan">📷 QR okut</button>
+         <p class="hint" style="margin:0;text-align:center">Kasadaki Nazura'da yönetici <b>Personel telefonları → Telefon bağla</b> (veya “Yeni kod”) ile QR açar; siz bu düğmeyle okutursunuz.</p>
+         <details class="paymore"><summary>QR okutamıyorsanız</summary>
+         ${navigator.clipboard?.readText ? '<button class="btn" data-act="rmPaste">📋 Yapıştır ve bağla</button><div class="hint" style="text-align:center">veya kodu yazın:</div>' : ""}
          <input id="rm-code" class="num rm-codein" maxlength="12" autocomplete="one-time-code" autocapitalize="characters" placeholder="ör. 5DC321F0">
-         <div class="err" id="rm-err"></div><button class="btn" data-act="rmCode">Bağla</button>
+         <button class="btn" data-act="rmCode">Bağla</button></details>
+         <div class="err" id="rm-err"></div>
          <button class="linkbtn" onclick="location.replace(location.pathname)">Personel telefonu değil, kasa girişine dön</button></div></div>`;
         setTimeout(() => $("#rm-code")?.focus(), 50);
       }
@@ -17134,7 +17223,12 @@
           document.body.classList.add("remote-on");
           rmEl().innerHTML = `<div class="rm-wrap"><div class="rm-card"><h2>Bu telefonu Nazura'ya bağla</h2>
          <p class="hint" style="margin:0">Bu telefonda sipariş işleriniz görünecek ve sipariş hazır olunca bildirim gelecek. Kasa, rapor ve menü bu telefona gelmez.</p>
-         <div class="err" id="rm-err"></div><button class="btn pri" data-act="rmPair" data-code="${esc(code.toUpperCase())}">Bu telefonu bağla</button></div></div>`;
+         ${
+           isIOS() && !isStandalone()
+             ? `<div class="notice info" style="margin:0"><b>iPhone için (bildirim almak istiyorsanız):</b><br>1) Alttaki <b>Paylaş</b> → <b>Ana Ekrana Ekle</b><br>2) Ana ekrandaki <b>Nazura</b>'yı açın<br>3) <b>“📷 QR okut”</b> ile bu QR'ı tekrar okutun — kod yazmadan bağlanır</div>
+         <div class="err" id="rm-err"></div><button class="btn" data-act="rmPair" data-code="${esc(code.toUpperCase())}">Bildirimsiz, sadece bu sayfada bağla</button>`
+             : `<div class="err" id="rm-err"></div><button class="btn pri" data-act="rmPair" data-code="${esc(code.toUpperCase())}">Bu telefonu bağla</button>`
+         }</div></div>`;
           return;
         }
         if (RM.tk) return rmStart();
