@@ -91,7 +91,22 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Nazura TEST</title>
-    <link rel="manifest" href="manifest.webmanifest" />
+    <script>
+      // Uygulama bilgisi (manifest) sayfa açılırken seçilir: bağlı personel telefonunda ana ekran simgesi
+      // bu telefonun bağlanma koduyla açılsın (iPhone'da ana ekran Safari'nin hafızasını göremez).
+      (function () {
+        var k = Object.keys(localStorage).find(function (x) { return /-device$/.test(x) && x.indexOf(location.pathname.indexOf("/test/") >= 0 ? "test" : "nazura-data") >= 0; });
+        var d = null, c = "";
+        try { d = k && JSON.parse(localStorage.getItem(k)); c = localStorage.getItem((k || "") + "-relink") || ""; } catch (e) {}
+        var l = document.createElement("link");
+        l.rel = "manifest";
+        if (d && d.token && c && !navigator.standalone) {
+          var base = location.origin + location.pathname;
+          l.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify({ name: "Nazura · " + (d.staff || ""), short_name: "Nazura", start_url: base + "?bagla=" + c, scope: base, display: "standalone", background_color: "#eef0ec", theme_color: "#0d4f40", icons: [{ src: base + "icon-192.png", sizes: "192x192", type: "image/png" }, { src: base + "icon-512.png", sizes: "512x512", type: "image/png" }] }));
+        } else l.href = "manifest.webmanifest";
+        document.head.appendChild(l);
+      })();
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#0d4f40" />
@@ -6209,7 +6224,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612042147";
+      const APP_BUILD = "202612042150";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -16792,6 +16807,7 @@
           const code = await rmRpc("device_relink_code", { p_token: RM.tk });
           if (!code || !/^[A-Z0-9]{6,12}$/.test(code)) return;
           RM.relink = code;
+          localStorage.setItem(DKEY + "-relink", code); // sayfa bir sonraki açılışta manifest'i bununla kurar
           const base = location.origin + location.pathname;
           const m = {
             name: (IS_TEST ? "Nazura TEST · " : "Nazura · ") + (RM.me?.staff || ""),
@@ -16948,7 +16964,7 @@
         <p class="hint" style="margin:0">Kasadan son güncelleme: ${st?.at ? `<b>${ago(st.at)}</b>` : "<b>henüz gelmedi</b> — kasadaki Nazura açık ve sunucuya bağlı olmalı"}${st?.src ? ` · Kasa: ${esc(st.src)}` : ""}</p>
         ${old ? `<p class="notice warn">Kasadaki Nazura ${ago(st.at)} güncellemedi: kasa kapalı veya internetsiz olabilir.</p>` : ""}
         ${IS_TEST ? '<div class="testbar">TEST SÜRÜMÜ</div>' : ""}
-        ${isIOS() && !isStandalone() ? `<div class="rm-card"><b>📲 iPhone: bildirim almak için</b><div class="hint">1) Alttaki <b>Paylaş</b> → <b>Ana Ekrana Ekle</b><br>2) Ana ekrandaki <b>Nazura</b>'yı açın — kendiliğinden bağlanır<br>3) Orada <b>“🔔 Bildirimleri aç”</b>a basın</div>${RM.relink ? `<details class="paymore"><summary>Ana ekranda kod sorarsa</summary><div class="rm-code num">${esc(RM.relink)}</div></details>` : ""}</div>` : ""}
+        ${isIOS() && !isStandalone() ? `<div class="rm-card"><b>📲 iPhone: bildirim almak için</b><div class="hint">1) Alttaki <b>Paylaş</b> → <b>Ana Ekrana Ekle</b><br>2) Ana ekrandaki <b>Nazura</b>'yı açın — kendiliğinden bağlanır<br>3) Orada <b>“🔔 Bildirimleri aç”</b>a basın</div>${RM.relink ? `<button class="btn" data-act="rmCopy">📋 Ana ekran için hazırla (kodu kopyala)</button><small class="hint">Ana ekrandaki Nazura kod sorarsa <b>“📋 Yapıştır ve bağla”</b>ya basmanız yeterli. Kod: <b class="num">${esc(RM.relink)}</b> (30 dk)</small>` : ""}</div>` : ""}
         ${body}
         <footer class="rm-foot"><button class="linkbtn" data-act="rmHelp">Yardım</button><button class="linkbtn" data-act="rmOut">Bu telefonun bağlantısını kaldır</button></footer></div>`;
       }
@@ -17016,6 +17032,24 @@
               });
             return;
           }
+          case "rmCopy":
+            navigator.clipboard
+              ?.writeText(RM.relink)
+              .then(() => alertBox("Kod kopyalandı ✓", "Şimdi alttaki <b>Paylaş</b> → <b>Ana Ekrana Ekle</b>. Ana ekrandaki Nazura'yı açın; kod sorarsa <b>“📋 Yapıştır ve bağla”</b>ya basın."))
+              .catch(() => alertBox("Kopyalanamadı", "Kodu not alın: <b class='num'>" + esc(RM.relink) + "</b>"));
+            return;
+          case "rmPaste":
+            navigator.clipboard
+              ?.readText()
+              .then(t => {
+                const c = (t || "").trim().toUpperCase().replace(/\s/g, "");
+                if (!/^[A-Z0-9]{6,12}$/.test(c)) return ($("#rm-err").textContent = "Panoda kod yok. Safari'deki Nazura'da “Ana ekran için hazırla”ya basın.");
+                $("#rm-code").value = c;
+                b.dataset.code = c;
+                rmActions("rmPair", b);
+              })
+              .catch(() => ($("#rm-err").textContent = "Panoya erişilemedi: kodu elle yazın."));
+            return;
           case "rmRelink":
             rmRpc("device_relink_code", { p_token: RM.tk })
               .then(c => {
@@ -17063,8 +17097,9 @@
         document.body.classList.add("remote-on");
         rmEl().innerHTML = `<div class="rm-wrap"><div class="rm-card"><h2>Personel telefonunu bağla</h2>
          <p class="hint" style="margin:0">Safari'deki Nazura sayfasında görünen <b>ana ekran kodunu</b> veya yöneticinin verdiği kodu yazın.</p>
+         ${navigator.clipboard?.readText ? '<button class="btn pri" data-act="rmPaste">📋 Yapıştır ve bağla</button><div class="hint" style="text-align:center">veya kodu yazın:</div>' : ""}
          <input id="rm-code" class="num rm-codein" maxlength="12" autocomplete="one-time-code" autocapitalize="characters" placeholder="ör. 5DC321F0">
-         <div class="err" id="rm-err"></div><button class="btn pri" data-act="rmCode">Bağla</button>
+         <div class="err" id="rm-err"></div><button class="btn" data-act="rmCode">Bağla</button>
          <button class="linkbtn" onclick="location.replace(location.pathname)">Personel telefonu değil, kasa girişine dön</button></div></div>`;
         setTimeout(() => $("#rm-code")?.focus(), 50);
       }
