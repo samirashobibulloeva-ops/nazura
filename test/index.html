@@ -4217,7 +4217,7 @@
       .testlogin{margin-top:12px;display:grid;gap:6px;justify-items:center}.testlogin .row{gap:6px;justify-content:center}
       .addblk{border:1px solid var(--line);border-radius:12px;padding:6px 8px;margin-bottom:8px}.addblk.new{border-color:var(--accent);background:var(--accent-soft)}
       .addh{font-weight:700;font-size:13px;margin:2px 0 4px;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}.addsum{font-size:13px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0}
-      .chanbox{display:grid;gap:6px;border:1px solid var(--line);border-radius:12px;padding:8px 10px}.chanrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.chanrow input.num{max-width:170px}
+      .chip{white-space:nowrap}.chanbox{display:grid;gap:6px;border:1px solid var(--line);border-radius:12px;padding:8px 10px}.chanrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.chanrow input.num{max-width:170px}
       .callc.kasaold{background:color-mix(in srgb,var(--bad) 12%,var(--bg));border-color:var(--bad)}
     </style>
   </head>
@@ -5017,6 +5017,7 @@
             const to = o.paid.map(p => p.m).join(" + ");
             o.payCheck = { plan: o.pay, to, changed: false, by: o.courier || S.user?.n || "", t: now(), ok: "" };
           }
+          if (!o.custId && APPCH.includes(o.channel)) platCust(o);
           const c = o.custId && C(o.custId);
           if (c && !o.parent) visit(c, CH[o.channel].n, net(o), o);
           toast(c ? `Teslim edildi · ${c.name}: ${c.visits}. sipariş` : "Teslim edildi");
@@ -6155,7 +6156,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612041704";
+      const APP_BUILD = "202612041744";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -6315,6 +6316,24 @@
         setTimeout(() => toast("Numara otomatik engellendi · Ayarlar → Platformlar'dan kaldırabilirsiniz"), 600);
         srvPushMenu(true);
         return true;
+      }
+
+      // Platform (Yemeksepeti, Trendyol, Getir, Migros) müşterisi teslim edilince müşteri listesine eklenir.
+      // Platformlar çoğu zaman gerçek numarayı gizler: numara kaydedilmez, KVKK/kampanya izni yoktur → WhatsApp mesajı gönderilmez.
+      function platCust(o) {
+        const cu = o.customer || {},
+          nm = String(cu.name || "").trim(),
+          ad = String(cu.address || "").trim();
+        if (!nm || /isimsiz/i.test(nm)) return null;
+        const pl = CH[o.channel].n;
+        let c = CUSTOMERS.find(x => x.plat === o.channel && x.name === nm && (!ad || x.addresses.some(a => normA(a) === normA(ad))));
+        if (!c) {
+          c = { id: ++CID, name: nm, phone: "", addresses: ad ? [ad] : [], note: "", visits: 0, spent: 0, last: now(), hist: [], plat: o.channel, platN: pl };
+          CUSTOMERS.push(c);
+          act("Platform müşterisi eklendi", `${nm} · ${pl}`, "", "Müşteri", "Sistem");
+        }
+        o.custId = c.id;
+        return c;
       }
     </script>
 
@@ -8906,6 +8925,7 @@
       }
 
       function consentChip(c) {
+        if (c.plat) return `<span class="chip" title="Platform numarayı gizler; bu müşteriye WhatsApp mesajı gönderilmez">${esc(c.platN || "Platform")} müşterisi</span>`;
         return c.kvkk
           ? `<span class="chip ok" title="${c.consent ? "Kanıtlı onay" : "Eski kayıt"}">KVKK${c.consent ? " ✓" : ""}</span>${c.iys ? ' <span class="chip">Kampanya</span>' : ""}`
           : '<span class="chip warn">Onay yok</span>';
