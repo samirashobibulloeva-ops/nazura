@@ -6207,7 +6207,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612042126";
+      const APP_BUILD = "202612042136";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -16595,7 +16595,7 @@
           body: JSON.stringify({ key: SRV.sync, action }),
         });
         const b = await r.json().catch(() => null);
-        if (!r.ok) throw new Error(b?.error || (r.status === 404 ? "no_function" : "HTTP " + r.status));
+        if (!r.ok) throw new Error(b?.error === "bad_key" ? "bad_key" : b?.detail ? "sunucu: " + b.detail : b?.error || (r.status === 404 ? "no_function" : "HTTP " + r.status));
         return b;
       }
       const teamPushSend = () => teamPush("send").catch(() => {});
@@ -16739,7 +16739,7 @@
                   e.message === "no_function" || /Failed to fetch|Load failed|NetworkError/i.test(e.message)
                     ? "Fonksiyona ulaşılamadı: nazura-push kurulu değil ya da “Verify JWT” açık"
                     : e.message === "bad_key"
-                      ? "Anahtar uyuşmuyor"
+                      ? "Anahtar uyuşmuyor (fonksiyonu yeni kodla yeniden yükleyin, kurulum.sql v6'yı çalıştırın)"
                       : "Hata: " + e.message;
               })
               .finally(() => S.user && render());
