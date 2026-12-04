@@ -6228,7 +6228,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612042223";
+      const APP_BUILD = "202612042226";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -16684,7 +16684,7 @@
       function teamPairModal(code, staff) {
         const u = pairUrl(code);
         modal(`<h2>${esc(staff)} · telefonu bağla</h2>
-       <div class="hint" style="margin:0"><b>Android:</b> telefonun kamerasıyla bu QR'ı okutun → <b>“Bu telefonu bağla”</b> → <b>“🔔 Bildirimleri aç”</b>.<br><b>iPhone:</b> önce Nazura'yı Safari'de açıp <b>Paylaş → Ana Ekrana Ekle</b>; ana ekrandaki Nazura'yı açıp <b>“📷 QR okut”</b> ile bu QR'ı okutun → <b>“🔔 Bildirimleri aç”</b>.<br>Nazura adresi: <span class="num">${esc(location.origin + location.pathname)}</span></div>
+       <ol class="hint" style="margin:0;padding-left:18px"><li><b>${esc(staff)}</b> telefonun kamerasıyla bu QR'ı okutsun → <b>“Bu telefonu bağla”</b>.</li><li><b>iPhone</b> ise: <b>Paylaş → Ana Ekrana Ekle</b>, sonra ana ekrandaki Nazura'yı açsın (bağlı açılır).</li><li><b>“🔔 Bildirimleri aç”</b>.</li></ol>
        <div class="qrbox" style="justify-self:center">${qrSvg(u, 220)}</div>
        <p class="hint" style="margin:0;text-align:center">QR okunmazsa telefonda bu adresi açın:<br><span class="num" style="word-break:break-all">${esc(u)}</span><br>Kod: <b class="num">${esc(code)}</b> · 15 dakika geçerli</p>
        <button class="btn pri" data-act="close">Tamam</button>`);
@@ -16786,8 +16786,31 @@
 
       const DKEY = SKEY + "-device";
       const RM = { tk: null, me: null, st: null, err: "", sent: {}, seen: new Set(), first: true, timer: 0 };
+      // Cihaz bilgisi ayrıca çerezde de tutulur: iPhone (iOS 17.2+) "Ana Ekrana Ekle" yapılınca Safari'nin
+      // çerezlerini ana ekran uygulamasına kopyalar → ana ekrandaki Nazura kod sormadan bağlı açılır.
+      const DCOOK = DKEY.replace(/[^a-z0-9_-]/gi, "_");
+      const rmCookieSet = d => {
+        const dir = location.pathname.replace(/[^/]*$/, "");
+        document.cookie = `${DCOOK}=${d ? encodeURIComponent(JSON.stringify({ token: d.token, staff: d.staff, role: d.role, name: d.name })) : ""}; path=${dir}; max-age=${d ? 400 * 86400 : 0}; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
+      };
+      const rmCookieGet = () => {
+        const m = document.cookie.split("; ").find(x => x.startsWith(DCOOK + "="));
+        try {
+          return m ? JSON.parse(decodeURIComponent(m.slice(DCOOK.length + 1))) : null;
+        } catch (e) {
+          return null;
+        }
+      };
+      const rmSave = d => {
+        localStorage.setItem(DKEY, JSON.stringify(d));
+        rmCookieSet(d);
+      };
       try {
-        const d = JSON.parse(localStorage.getItem(DKEY) || "null");
+        let d = JSON.parse(localStorage.getItem(DKEY) || "null");
+        if (!d?.token) {
+          d = rmCookieGet(); // ana ekran uygulaması ilk açılış: Safari'den kopyalanan çerez
+          if (d?.token) localStorage.setItem(DKEY, JSON.stringify(d));
+        } else if (!rmCookieGet()) rmCookieSet(d); // eski bağlantılar için çerezi de yaz
         if (d?.token) Object.assign(RM, { tk: d.token, me: d });
       } catch (e) {}
 
@@ -16875,6 +16898,7 @@
         } catch (e) {
           if (e.message === "bad_device") {
             localStorage.removeItem(DKEY);
+            rmCookieSet(null);
             RM.tk = null;
             clearInterval(RM.timer);
             rmEl().innerHTML = `<div class="rm-wrap"><div class="rm-card"><h2>Bu sayfanın bağlantısı bitti</h2><p class="hint">Bu telefon ana ekrandaki Nazura'dan yeniden bağlandı ya da yönetici telefonu listeden çıkardı. Ana ekrandaki <b>Nazura</b> simgesinden açın; o da çalışmıyorsa yöneticiden yeni kod isteyin.</p></div></div>`;
@@ -16970,7 +16994,7 @@
         <p class="hint" style="margin:0">Kasadan son güncelleme: ${st?.at ? `<b>${ago(st.at)}</b>` : "<b>henüz gelmedi</b> — kasadaki Nazura açık ve sunucuya bağlı olmalı"}${st?.src ? ` · Kasa: ${esc(st.src)}` : ""}</p>
         ${old ? `<p class="notice warn">Kasadaki Nazura ${ago(st.at)} güncellemedi: kasa kapalı veya internetsiz olabilir.</p>` : ""}
         ${IS_TEST ? '<div class="testbar">TEST SÜRÜMÜ</div>' : ""}
-        ${isIOS() && !isStandalone() ? `<div class="rm-card"><b>📲 iPhone: bildirim almak için</b><div class="hint">1) Alttaki <b>Paylaş</b> → <b>Ana Ekrana Ekle</b><br>2) Ana ekrandaki <b>Nazura</b>'yı açın — kendiliğinden bağlanır<br>3) Orada <b>“🔔 Bildirimleri aç”</b>a basın</div>${RM.relink ? `<button class="btn" data-act="rmCopy">📋 Ana ekran için hazırla (kodu kopyala)</button><small class="hint">Ana ekrandaki Nazura kod sorarsa <b>“📋 Yapıştır ve bağla”</b>ya basmanız yeterli. Kod: <b class="num">${esc(RM.relink)}</b> (30 dk)</small>` : ""}</div>` : ""}
+        ${isIOS() && !isStandalone() ? `<div class="rm-card"><b>📲 iPhone: bildirim almak için</b><div class="hint">1) Alttaki <b>Paylaş</b> → <b>Ana Ekrana Ekle</b><br>2) Ana ekrandaki <b>Nazura</b>'yı açın — bağlı açılır<br>3) Orada <b>“🔔 Bildirimleri aç”</b>a basın</div>${RM.relink ? `<details class="paymore"><summary>Ana ekranda bağlanmazsa</summary><div class="hint">Ana ekrandaki Nazura'da <b>“📷 QR okut”</b> ile kasadaki QR'ı okutun ya da bu kodu yazın:</div><div class="rm-code num">${esc(RM.relink)}</div></details>` : ""}</div>` : ""}
         ${body}
         <footer class="rm-foot"><button class="linkbtn" data-act="rmHelp">Yardım</button><button class="linkbtn" data-act="rmOut">Bu telefonun bağlantısını kaldır</button></footer></div>`;
       }
@@ -17012,7 +17036,7 @@
             b.disabled = true;
             rmRpc("device_pair", { p_code: code })
               .then(r => {
-                localStorage.setItem(DKEY, JSON.stringify(r));
+                rmSave(r);
                 Object.assign(RM, { tk: r.token, me: r });
                 history.replaceState(null, "", location.pathname);
                 rmStart();
@@ -17094,6 +17118,7 @@
           case "rmOutDo":
             rmRpc("device_push_sub", { p_token: RM.tk, p_sub: null }).catch(() => {});
             localStorage.removeItem(DKEY);
+            rmCookieSet(null);
             location.replace(location.pathname);
             return;
           default:
@@ -17205,7 +17230,7 @@
             rmEl().innerHTML = `<div class="rm-wrap"><div class="rm-card"><h2>Bağlanıyor…</h2><div class="err" id="rm-err"></div></div></div>`;
             rmRpc("device_pair", { p_code: auto.toUpperCase() })
               .then(r => {
-                localStorage.setItem(DKEY, JSON.stringify(r));
+                rmSave(r);
                 Object.assign(RM, { tk: r.token, me: r });
                 history.replaceState(null, "", location.pathname);
                 rmStart();
@@ -17223,12 +17248,7 @@
           document.body.classList.add("remote-on");
           rmEl().innerHTML = `<div class="rm-wrap"><div class="rm-card"><h2>Bu telefonu Nazura'ya bağla</h2>
          <p class="hint" style="margin:0">Bu telefonda sipariş işleriniz görünecek ve sipariş hazır olunca bildirim gelecek. Kasa, rapor ve menü bu telefona gelmez.</p>
-         ${
-           isIOS() && !isStandalone()
-             ? `<div class="notice info" style="margin:0"><b>iPhone için (bildirim almak istiyorsanız):</b><br>1) Alttaki <b>Paylaş</b> → <b>Ana Ekrana Ekle</b><br>2) Ana ekrandaki <b>Nazura</b>'yı açın<br>3) <b>“📷 QR okut”</b> ile bu QR'ı tekrar okutun — kod yazmadan bağlanır</div>
-         <div class="err" id="rm-err"></div><button class="btn" data-act="rmPair" data-code="${esc(code.toUpperCase())}">Bildirimsiz, sadece bu sayfada bağla</button>`
-             : `<div class="err" id="rm-err"></div><button class="btn pri" data-act="rmPair" data-code="${esc(code.toUpperCase())}">Bu telefonu bağla</button>`
-         }</div></div>`;
+         <div class="err" id="rm-err"></div><button class="btn pri" data-act="rmPair" data-code="${esc(code.toUpperCase())}">Bu telefonu bağla</button></div></div>`;
           return;
         }
         if (RM.tk) return rmStart();
