@@ -4214,6 +4214,11 @@
       .eq > .eqc.netc { flex: 1.4 1 200px; }
       .eq > .eqside { flex: 0 0 auto; }
       .eq > .eqsub, .eq > .eqnote { flex-basis: 100%; }
+      .testlogin{margin-top:12px;display:grid;gap:6px;justify-items:center}.testlogin .row{gap:6px;justify-content:center}
+      .addblk{border:1px solid var(--line);border-radius:12px;padding:6px 8px;margin-bottom:8px}.addblk.new{border-color:var(--accent);background:var(--accent-soft)}
+      .addh{font-weight:700;font-size:13px;margin:2px 0 4px;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}.addsum{font-size:13px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0}
+      .chanbox{display:grid;gap:6px;border:1px solid var(--line);border-radius:12px;padding:8px 10px}.chanrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.chanrow input.num{max-width:170px}
+      .callc.kasaold{background:color-mix(in srgb,var(--bad) 12%,var(--bg));border-color:var(--bad)}
     </style>
   </head>
   <body>
@@ -4567,7 +4572,8 @@
 
       const PK = { trendyol: "ty", migros: "mg", yemeksepeti: "ys", getir: "app" };
 
-      const priceFor = (p, ch) => (APPCH.includes(ch) ? p[PK[ch]] : p.price);
+      // WhatsApp/Instagram paket linki kendi fiyatını kullanabilir (p.pk; boşsa salon fiyatı)
+      const priceFor = (p, ch) => (APPCH.includes(ch) ? p[PK[ch]] : ch === "whatsapp" && p.pk ? p.pk : p.price);
 
       const APPK = ["app", "ty", "mg", "ys"];
 
@@ -4728,6 +4734,9 @@
               available: !p.stop,
               sort: i + 1,
               options: optionsOf(p),
+              paket_price: p.pk ? kurus(p.pk) : null, // WhatsApp/Instagram paket fiyatı (boşsa salon)
+              on_masa: !p.noMasa, // QR menüde (masada) görünsün
+              on_paket: !p.noPaket, // paket linkinde görünsün
             };
           }),
         };
@@ -5029,7 +5038,7 @@
       }
 
       const closedToday = () =>
-        S.orders.filter(o => o.status === "kapali" && iso(new Date(o.closedAt || o.createdAt)) === T0);
+        S.orders.filter(o => o.status === "kapali" && bizIso(o.closedAt || o.createdAt) === T0);
 
       // Masayla ilgilenen garsonlar: açan (o.by) + ürün ekleyen diğerleri
       function noteWaiter(o) {
@@ -5454,8 +5463,7 @@
           const t = parseISO(p.slice(2)).getTime();
           return [t, t + 864e5];
         }
-        const d = new Date();
-        d.setHours(0, 0, 0, 0);
+        const d = parseISO(T0); // iş günü (gece 02:00'de hâlâ dün)
         const end = d.getTime() + 864e5;
         if (p === "hafta") d.setDate(d.getDate() - 6);
         else if (p === "ay") d.setDate(1);
@@ -5465,7 +5473,28 @@
       const PERN = { gun: "Bugün", hafta: "Son 7 gün", ay: "Bu ay", yil: "Bu yıl" };
       const perName = p => (p && p.startsWith("d:") ? dLong(p.slice(2)) : PERN[p]);
       const isDay = p => p === "gun" || (p && p.startsWith("d:"));
-      const inR = (t, [a, b]) => t >= a && t < b;
+      const inR0 = (t, [a, b]) => t >= a && t < b; // takvim saatine göre (giderler: tarih zaten gün)
+      // İş günü: kasa açıkken yapılan satış, kasa açıldığı günün satışıdır (gece 02:00–04:00 dahil).
+      // Kasa yoksa sabah DAY_CUT'tan önceki saatler önceki güne yazılır. Kasa unutulursa en geç ertesi gün DAY_LIMIT'te gün biter.
+      const DAY_CUT = 6,
+        DAY_LIMIT = 8;
+      const bizLimit = openAt => {
+        const d = new Date(openAt);
+        d.setDate(d.getDate() + 1);
+        d.setHours(DAY_LIMIT, 0, 0, 0);
+        return d.getTime();
+      };
+      function bizIso(t) {
+        if (!t) return T0;
+        const ss = [...(KASA.hist || []).filter(h => h.openAt && h.closeAt).map(h => [h.openAt, h.closeAt]), ...(KASA.open && KASA.openAt ? [[KASA.openAt, Infinity]] : [])];
+        for (const [a, b] of ss) if (t >= a && t < Math.min(b, bizLimit(a))) return iso(new Date(a));
+        const d = new Date(t);
+        if (d.getHours() < DAY_CUT) d.setDate(d.getDate() - 1);
+        return iso(d);
+      }
+      const bizT = t => parseISO(bizIso(t)).getTime() + 432e5; // iş gününün öğlesi: gün aralıklarıyla karşılaştırmak için
+      const inR = (t, R) => inR0(bizT(t), R);
+      const refreshT0 = () => (T0 = bizIso(now()));
 
       // Dönem içindeki her şeyin özeti
       function periodStats(p) {
@@ -5473,7 +5502,7 @@
           cl = S.orders.filter(o => o.status === "kapali" && inR(o.closedAt || o.createdAt, R)),
           ip = S.orders.filter(o => o.status === "iptal" && inR(o.closedAt || o.createdAt, R));
         let ciro = cl.reduce((s, o) => s + net(o), 0);
-        const gl = GIDER.filter(g => inR(parseISO(g.date).getTime(), R));
+        const gl = GIDER.filter(g => inR0(parseISO(g.date).getTime(), R));
         let gider = gl.reduce((s, g) => s + g.amt, 0);
         // yıl görünümünde geçmiş aylar için örnek rapor verisi
         if (p === "yil")
@@ -5527,7 +5556,7 @@
           series.push([
             AYLAR[new Date().getMonth()].slice(0, 3),
             S.orders
-              .filter(o => o.status === "kapali" && monthKey(iso(new Date(o.closedAt))) === monthKey(T0))
+              .filter(o => o.status === "kapali" && monthKey(bizIso(o.closedAt)) === monthKey(T0))
               .reduce((s, o) => s + net(o), 0),
           ]);
         } else {
@@ -5655,6 +5684,7 @@
             repPass: S.repPass,
             lastBackup: S.lastBackup,
             color: S.color,
+            theme: S.theme,
             clean: S.clean,
             autoAccept: S.autoAccept,
             orders: S.orders,
@@ -5710,7 +5740,7 @@
         if (Array.isArray(ROLES.kasiyer?.can) && !d.S?.p14 && !ROLES.kasiyer.can.includes("payOk")) ROLES.kasiyer.can.push("payOk");
         S.p14 = true;
         if (d.S) {
-          ["rname", "qrBase", "repPass", "autoAccept", "lastBackup", "p14", "color", "clean"].forEach(k => {
+          ["rname", "qrBase", "repPass", "autoAccept", "lastBackup", "p14", "color", "theme", "clean"].forEach(k => {
             if (d.S[k] != null && !(k === "qrBase" && !d.S[k]) && !(k === "qrBase" && /menu\.nazura\.com\.tr|claude\.ai\/artifact/.test(d.S[k]))) S[k] = d.S[k];
           });
           if (IS_TEST && !/\/nazura-qr\/test\/?$/.test(S.qrBase || "")) S.qrBase = "https://samirashobibulloeva-ops.github.io/nazura-qr/test/";
@@ -5979,6 +6009,10 @@
         const c = COLORS.some(x => x[0] === S.color) ? S.color : "yesil";
         if (c === "yesil") delete document.documentElement.dataset.color;
         else document.documentElement.dataset.color = c;
+        // tema: varsayılan açık; koyu seçilirse ikisi de okunaklı olacak şekilde CSS'te ayarlı
+        const th = S.theme === "dark" ? "dark" : "light";
+        document.documentElement.dataset.theme = th;
+        document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", th);
       }
 
       // ---------- WhatsApp otomatik mesaj şablonları ----------
@@ -6121,7 +6155,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612041655";
+      const APP_BUILD = "202612041704";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -6227,14 +6261,14 @@
       function dayMoney(R) {
         const cl = S.orders.filter(o => o.status === "kapali" && inR(o.closedAt || o.createdAt, R)),
           ciro = cl.reduce((s, o) => s + net(o), 0),
-          gider = GIDER.filter(g => inR(parseISO(g.date).getTime(), R)).reduce((s, g) => s + g.amt, 0),
+          gider = GIDER.filter(g => inR0(parseISO(g.date).getTime(), R)).reduce((s, g) => s + g.amt, 0),
           mv = kasaMovesIn(R),
           ek = mv.filter(isIncome).reduce((s, m) => s + m.amt, 0),
           // Brüt satış: menü fiyatıyla (indirim ve kampanyadan önce); Malzeme maliyeti: satılan ürünlerin reçete maliyeti
           brut = cl.reduce((s, o) => s + total(o) + (o.fee || 0), 0),
           mal = cl.reduce((s, o) => s + o.items.reduce((t, i) => t + (P(i.pid) ? lineCost(i, o.channel !== "masa") * i.qty : 0), 0), 0);
         // Malzeme alımı stoğa girer; kâr hesabında satılanın maliyeti (mal) ve fire düşülür, alım tutarı ikinci kez düşülmez
-        const gl = GIDER.filter(g => inR(parseISO(g.date).getTime(), R)),
+        const gl = GIDER.filter(g => inR0(parseISO(g.date).getTime(), R)),
           malG = gl.filter(g => g.cat === "Malzeme").reduce((s, g) => s + g.amt, 0),
           opG = gider - malG,
           fire =
@@ -6268,6 +6302,20 @@
         h.edited = true;
       }
       const kasaFind = id => kasaAllMoves().find(x => x.id === id);
+
+      // Sahte siparişe karşı otomatik engel: kurye/kasiyer bu nedenlerden biriyle iptal ederse numara 1. olayda engellenir
+      const AUTOBLOCK = ["Adreste kimse yok", "Telefon kapalı / cevap yok", "Sahte / şaka sipariş"];
+      function autoBlock(o, why) {
+        const raw = o?.customer?.phone,
+          ph = ph10(raw || "");
+        if (!AUTOBLOCK.includes(why) || ph.length < 10 || !["whatsapp", "telefon"].includes(o.channel)) return false;
+        if (ONL.blocked.some(x => x.ph === ph)) return false;
+        ONL.blocked.push({ ph, n: String(raw).trim(), why: why + " (otomatik)", by: S.user?.n || "Sistem", t: now(), o: o.id });
+        act("Numara otomatik engellendi", `${String(raw).trim()} · ${o.customer?.name || ""} · ${why}`, "", "Müşteri", "Sistem");
+        setTimeout(() => toast("Numara otomatik engellendi · Ayarlar → Platformlar'dan kaldırabilirsiniz"), 600);
+        srvPushMenu(true);
+        return true;
+      }
     </script>
 
     <!-- ============================== js/data/menu.js ============================== -->
@@ -7140,8 +7188,8 @@
 
       let GID = 100;
 
-      const T0 = today(),
-        M0 = T0.slice(0, 8);
+      let T0 = today(); // iş günü (bizIso ile güncellenir: gece yarısından sonraki satışlar önceki güne yazılır)
+      const M0 = T0.slice(0, 8);
 
       const dIn = n => {
         const d = Math.min(n, parseISO(T0).getDate());
@@ -7716,16 +7764,7 @@
         const u = STAFF.find(s => s.active && s.pin === pin);
         if (u) {
           LOCK.n = 0;
-          S.user = u;
-          S.repOK = false;
-          $("#login").hidden = true;
-          $("#app").hidden = false;
-          if (!viewOK(S.view)) S.view = RL().views === "all" ? "home" : RL().views[0];
-          act("Giriş yaptı", ROLES[u.role].n);
-          render();
-          const r = dueRems()[0];
-          if (r && u.role === "admin")
-            setTimeout(() => toast(`Yaklaşan ödeme: ${r.name} · ${dueTxt(r)} · ${fmt(r.amt)}`), 500);
+          loginAs(u);
         } else {
           LOCK.n++;
           if (LOCK.n >= 5) {
@@ -7739,6 +7778,21 @@
         drawDots();
       }
 
+      function loginAs(u) {
+        {
+          S.user = u;
+          S.repOK = false;
+          $("#login").hidden = true;
+          $("#app").hidden = false;
+          if (!viewOK(S.view)) S.view = RL().views === "all" ? "home" : RL().views[0];
+          act("Giriş yaptı", ROLES[u.role].n);
+          render();
+          const r = dueRems()[0];
+          if (r && u.role === "admin")
+            setTimeout(() => toast(`Yaklaşan ödeme: ${r.name} · ${dueTxt(r)} · ${fmt(r.amt)}`), 500);
+        }
+      }
+
       // giriş ekranı saati
       function lgClock() {
         const d = new Date(),
@@ -7746,6 +7800,30 @@
           dd = $("#lg-date");
         if (t) t.textContent = d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
         if (dd) dd.textContent = d.toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" });
+      }
+
+      // TEST sürümü: PIN'siz hızlı giriş (her rol için bir buton). Gerçek sürümde yoktur.
+      if (IS_TEST) {
+        const box = document.createElement("div");
+        box.className = "testlogin";
+        $("#pinerr").after(box);
+        const draw = () => {
+          box.innerHTML =
+            '<div class="hint">TEST · PIN\'siz giriş:</div><div class="row wrap">' +
+            Object.keys(ROLES)
+              .filter(r => STAFF.some(s => s.active && s.role === r))
+              .map(r => `<button class="btn sm" data-tr="${r}">${esc(ROLES[r].n)}</button>`)
+              .join("") +
+            "</div>";
+        };
+        draw();
+        box.addEventListener("click", e => {
+          const r = e.target.dataset.tr;
+          if (!r) return;
+          const u = STAFF.find(s => s.active && s.role === r);
+          if (u) loginAs(u);
+        });
+        new MutationObserver(() => !$("#login").hidden && draw()).observe($("#login"), { attributes: true });
       }
     </script>
 
@@ -8123,7 +8201,7 @@
             return `<div class="prodw"><button class="prod" data-act="add" data-p="${p.id}" ${off ? "disabled" : ""}><span class="pn">${esc(p.name)}</span>${p.combo ? `<span class="left">${comboTxt(p)}</span>` : ""}${tag}<span class="pp num">${fmt(priceFor(p, o.channel))}${p.combo ? ' <small class="optmark">seçimli</small>' : ""}</span>${inCart ? `<span class="incart num">${inCart}</span>` : ""}</button>${hasOpt && !off ? `<button class="optbtn" data-act="optOpen" data-p="${p.id}" aria-label="${esc(p.name)}: seçenek, ekstra, not">Seçenek</button>` : ""}</div>`;
           })
           .join("");
-        const lines = o.items.length
+        let lines = o.items.length
           ? o.items
               .map(
                 (
@@ -8136,6 +8214,7 @@
               .join("")
           : `<div class="empty">Önce ürünleri seçin.</div>`;
         const unsent = o.items.some(i => !i.sent);
+        if (S.addTo === o.id) lines = addToLines(o);
         let head,
           extra = "",
           acts;
@@ -8995,21 +9074,22 @@
         <div class="field"><label class="lbl" for="set-step">Yuvarlama (₺)</label><input id="set-step" class="num" type="number" min="1" value="${SET.step}" data-act="set" data-k="step"></div>
         <button class="btn ${diff ? "pri" : ""}" data-act="applyRule" style="align-self:end" ${diff ? "" : "disabled"}>${diff ? `${diff} ürünü kurala göre güncelle` : "Tüm fiyatlar kurala uygun"}</button></div>
         <div class="row" style="justify-content:flex-end"><button class="btn pri" data-act="prodModal">${IC.plus} Ürün ekle</button></div>
-        <p class="hint" style="margin:0">Salon fiyatı = maliyet ÷ hedef food cost, yukarı yuvarlanır. Uygulama fiyatı = salon fiyatı + ek oran. Her uygulamanın fiyatını ayrıca elle değiştirebilirsiniz. Kâr, platform komisyonu düşülmeden hesaplanır.</p></section>` +
+        <p class="hint" style="margin:0">Salon fiyatı = maliyet ÷ hedef food cost, yukarı yuvarlanır. Uygulama fiyatı = salon fiyatı + ek oran. Her uygulamanın fiyatını ayrıca elle değiştirebilirsiniz. Kâr, platform komisyonu düşülmeden hesaplanır. <b>Paket WhatsApp</b> boşsa salon fiyatı kullanılır. Ürünü sadece masada veya sadece pakette satmak için: ürünü “Düzenle” → <b>Satış kanalları</b>.</p></section>` +
           CATS.map(
             ([
               id,
               n,
-            ]) => `<h3 style="font-size:18px;margin:18px 0 10px">${n}</h3><div class="wrapx"><table class="mtable menu"><thead><tr><th>Ürün</th><th class="r">Maliyet</th><th class="r">Salon (₺)</th>${PLATS.map(([k, l]) => `<th class="r">${l} (₺)</th>`).join("")}<th class="r">Yapılabilir</th><th>Satışta</th></tr></thead><tbody>
+            ]) => `<h3 style="font-size:18px;margin:18px 0 10px">${n}</h3><div class="wrapx"><table class="mtable menu"><thead><tr><th>Ürün</th><th class="r">Maliyet</th><th class="r">Salon (₺)</th><th class="r">Paket WhatsApp (₺)</th>${PLATS.map(([k, l]) => `<th class="r">${l} (₺)</th>`).join("")}<th class="r">Yapılabilir</th><th>Satışta</th><th></th></tr></thead><tbody>
         ${AP()
           .filter(p => p.cat === id)
           .map(p => {
             const cm = canMake(p.id),
               co = costOf(p.id);
             return `<tr><td>${esc(p.name)}${p.stop ? ' <span class="chip bad">Kapalı</span>' : ""}</td>
-        <td class="r num hint">${fmt2(co)}</td>${cell(p, "price", co, "salon")}${PLATS.map(([k, l]) => cell(p, k, co, l)).join("")}
+        <td class="r num hint">${fmt2(co)}</td>${cell(p, "price", co, "salon")}<td class="r"><input class="price num" id="ppk-${p.id}" data-act="price" data-k="pk" data-p="${p.id}" type="number" min="0" value="${p.pk || ""}" placeholder="${p.price}" aria-label="${esc(p.name)} WhatsApp paket fiyatı"><br><small class="kar">${p.noPaket ? '<span style="color:var(--bad)">pakette yok</span>' : p.pk ? "kâr " + fmt(p.pk - co) : "salonla aynı"}</small></td>${PLATS.map(([k, l]) => cell(p, k, co, l)).join("")}
         <td class="r num ${cm === 0 ? "" : "hint"}" style="${cm === 0 ? "color:var(--bad)" : ""}">${cm + " porsiyon"}</td>
-        <td><div class="row" style="flex-wrap:nowrap"><button class="switch ${p.stop ? "" : "on"}" role="switch" aria-checked="${!p.stop}" aria-label="${esc(p.name)} satışta" data-act="stop" data-p="${p.id}"></button></div></td></tr>`;
+        <td><div class="row" style="flex-wrap:nowrap"><button class="switch ${p.stop ? "" : "on"}" role="switch" aria-checked="${!p.stop}" aria-label="${esc(p.name)} satışta" data-act="stop" data-p="${p.id}"></button></div></td>
+        <td><div class="row" style="flex-wrap:nowrap;gap:4px"><button class="btn sm ghost" data-act="prodEdit" data-p="${p.id}">Düzenle</button><button class="btn sm ghost iconbtn" data-act="prodDelAsk" data-p="${p.id}" aria-label="${esc(p.name)} sil">${IC.trash}</button></div></td></tr>`;
           })
           .join("")}
         </tbody></table></div>`,
@@ -9050,6 +9130,11 @@
        <div class="pfsum"><span>Maliyet: <b class="num" id="pf-cost">₺0</b></span><span>Önerilen salon fiyatı: <b class="num" id="pf-sug">—</b></span></div>
        <div class="tf2"><div class="field"><label class="lbl" for="pf-price">Salon fiyatı (₺) *</label><input id="pf-price" class="num" type="number" min="0" value="${ep ? ep.price : ""}" ${ep ? 'data-touched="1"' : ""}></div>
        <div class="field"><label class="lbl" for="pf-app">Uygulama fiyatı (₺)</label><input id="pf-app" class="num" type="number" min="0" placeholder="Boş bırakırsanız kurala göre" value="${ep ? ep.app : ""}"></div></div>
+       <div class="field"><span class="lbl">Satış kanalları</span><div class="chanbox">
+        <label class="check"><input type="checkbox" id="pf-onm" ${ep?.noMasa ? "" : "checked"}> 🍽️ Masada · QR menü <small class="hint">(salon fiyatı)</small></label>
+        <div class="chanrow"><label class="check"><input type="checkbox" id="pf-onp" ${ep?.noPaket ? "" : "checked"}> 🛵 Paket · WhatsApp / Instagram linki</label><input id="pf-pk" class="num" type="number" min="0" placeholder="Fiyat: salonla aynı" value="${ep?.pk || ""}" aria-label="WhatsApp paket fiyatı"></div>
+        <label class="check" style="opacity:.8"><input type="checkbox" checked disabled> 📱 Platformlar (Yemeksepeti, Trendyol…) <small class="hint">· uygulama fiyatı yukarıda; kapatmak için Platformlar ayarı</small></label>
+        <small class="hint">İşaret kaldırılırsa ürün o menüde görünmez. Garson kasadan yine satabilir.</small></div></div>
        <div class="field"><label class="lbl" for="pf-desc">QR menü açıklaması (isteğe bağlı)</label><textarea id="pf-desc" rows="2" placeholder="Boş bırakırsanız malzemelerden yazılır">${esc(ep?.desc || "")}</textarea></div>
        <div class="field"><span class="lbl">Fotoğraf (QR menü)</span><div class="pfimg"><span id="pf-imgpv">${ep && ep.img ? `<img src="${ep.img}" alt="">` : ""}</span><label class="filebtn" for="pf-img">${IC.clip}<span>Fotoğraf seç</span></label><input id="pf-img" type="file" accept="image/*" data-act="pfImg" hidden></div></div>
        <div class="hint" id="pf-alg"></div>
@@ -9376,7 +9461,8 @@
         <div class="row"><input id="k-open" class="num search" style="width:170px" type="number" min="0" value="${KASA.hist[0]?.counted ?? 0}" aria-label="Açılış nakdi"><button class="btn pri" data-act="kasaOpen">Kasayı aç</button></div></section>${kasaHist()}`;
         const k = kasaCalc(),
           pm = ["Nakit", "Kart", "Havale", "Online"];
-        return kasaToday() + `<section class="panel"><div class="split"><h3>Kasa açık</h3><span class="hint">${tStr(KASA.openAt)} · ${esc(KASA.by)} açtı</span></div>
+        return kasaToday() + `<section class="panel"><div class="split"><h3>Kasa açık</h3><span class="hint">${KASA.openAt ? dShort(iso(new Date(KASA.openAt))) + " " : ""}${tStr(KASA.openAt)} · ${esc(KASA.by)} açtı</span></div>
+        <p class="hint" style="margin:0 0 6px">İş günü: kasa açık olduğu sürece yapılan satışlar (gece 02:00–04:00 dahil) <b>kasanın açıldığı güne</b> yazılır. Gün, kasa kapatılınca biter.</p>
         <div class="wzsum"><div><span class="lbl">Açılış</span><b class="num">${fmt(KASA.opening)}</b></div><div><span class="lbl">Nakit satış</span><b class="num">+${fmt(k.by.Nakit || 0)}</b></div><div><span class="lbl">Kasaya giriş</span><b class="num">+${fmt(k.ins)}</b></div><div><span class="lbl">Kasadan çıkış</span><b class="num">−${fmt(k.outs)}</b></div><div class="kexp"><span class="lbl">Kasada olmalı</span><b class="num">${fmt(k.exp)}</b></div></div>
         <div class="row"><button class="btn" data-act="kasaMove" data-t="out">− Para çıkışı</button><button class="btn" data-act="kasaMove" data-t="in">+ Para girişi</button><button class="btn" data-act="z">Gün sonu (Z) raporu</button><button class="btn pri" data-act="kasaClose" style="margin-left:auto">Gün sonu: kasayı say ve kapat</button></div></section>
        <div class="panels" style="margin-top:14px"><section class="panel"><h3>Ödemeler (kasa açıldığından beri)</h3>${pm.map(m => `<div class="split"><span>${m}</span><span class="num">${fmt(k.by[m] || 0)}</span></div>`).join("")}
@@ -9849,7 +9935,7 @@
         <p class="hint eqnote">Malzeme alımları stoğa girer; ürün satılınca maliyeti düşülür, alım tutarı ikinci kez düşülmez.${
           S.rtab === "gun"
             ? (() => {
-                const g = GIFTS.filter(x => iso(new Date(x.at)) === T0);
+                const g = GIFTS.filter(x => bizIso(x.at) === T0);
                 return ` · Bugün verilen sadakat ödülü: <b>${g.length} adet</b>, maliyeti <b>${fmt(g.reduce((s, x) => s + x.cost, 0))}</b>`;
               })()
             : ""
@@ -9962,9 +10048,9 @@
         const ptab = prs.length
           ? `<div class="wrapx"><table class="mtable sm"><thead><tr><th>Ürün</th><th class="r">Adet</th><th class="r">Ciro</th><th class="r">Maliyet</th><th class="r">Kâr</th><th class="r">Kâr %</th></tr></thead><tbody>${prs.map((r, i) => `<tr class="${i >= prs.length - 3 && prs.length > 5 ? "rowbad" : ""}"><td>${esc(P(r.id).name)}</td><td class="r num">${r.q}</td><td class="r num">${fmt(r.c)}</td><td class="r num hint">${fmt(r.k)}</td><td class="r num"><b>${fmt(r.kar)}</b></td><td class="r num">%${r.c ? Math.round((r.kar / r.c) * 100) : 0}</td></tr>`).join("")}</tbody></table></div><p class="hint" style="margin:0">Kırmızı satırlar bugün en az kâr bırakan ürünler.</p>`
           : '<div class="hint">Veri yok.</div>';
-        const dayW = WASTE.filter(w => iso(new Date(w.t)) === T0),
-          dayI = IKRAM.filter(w => iso(new Date(w.t)) === T0),
-          dayL = LOG.filter(l => l.why && l.why.startsWith("Fire") && iso(new Date(l.t)) === T0 && ING[l.k]);
+        const dayW = WASTE.filter(w => bizIso(w.t) === T0),
+          dayI = IKRAM.filter(w => bizIso(w.t) === T0),
+          dayL = LOG.filter(l => l.why && l.why.startsWith("Fire") && bizIso(l.t) === T0 && ING[l.k]);
         const wc = dayW.reduce((s, w) => s + w.cost, 0) + dayL.reduce((s, l) => s + Math.abs(l.d) * ING[l.k].cost, 0),
           ic = dayI.reduce((s, w) => s + w.cost, 0);
         const fire = `<div class="wzsum"><div><span class="lbl">Fire maliyeti</span><b class="num">${fmt(wc)}</b></div><div><span class="lbl">İkram maliyeti</span><b class="num">${fmt(ic)}</b></div><div><span class="lbl">İkram menü değeri</span><b class="num">${fmt(dayI.reduce((s, w) => s + w.price, 0))}</b></div></div>
@@ -10028,7 +10114,7 @@
         <div class="paylist">${Object.entries(grp(o => CH[o.channel].n))
           .map(([k, a]) => `<div class="split"><span>${esc(k)}</span><span class="num">${avg(a)} dk</span></div>`)
           .join("")}</div>`;
-        const ip = S.orders.filter(o => o.status === "iptal" && iso(new Date(o.closedAt || o.createdAt)) === T0),
+        const ip = S.orders.filter(o => o.status === "iptal" && bizIso(o.closedAt || o.createdAt) === T0),
           rs = {};
         ip.forEach(o => (rs[o.cancelReason || "Reddedildi"] = (rs[o.cancelReason || "Reddedildi"] || 0) + 1));
         return `<div class="rgrid"><section class="panel full"><div class="split"><h3>Saatlere göre yoğunluk</h3><span class="hint">bugün</span></div>${hourly}</section>
@@ -10052,7 +10138,7 @@
 
       function vPlat() {
         const cnt = ch =>
-          S.orders.filter(o => o.channel === ch && o.status !== "taslak" && iso(new Date(o.createdAt)) === T0).length;
+          S.orders.filter(o => o.channel === ch && o.status !== "taslak" && bizIso(o.createdAt) === T0).length;
         return `<p class="hint" style="margin:0 0 14px">Platformların kendi panellerine buradan geçin. Bağlantı yeni sekmede açılır, giriş bilgilerinizi orada girersiniz.</p>
        <div class="plats">${PLATFORMS.map(x => {
          const c = CH[x.id];
@@ -10153,7 +10239,8 @@
         <section class="panel"><h3>QR oluştur</h3><p class="hint" style="margin:0">Herhangi bir bağlantı veya metin için QR: Instagram, Google yorum, Wi-Fi şifresi, kampanya sayfası.</p>
         <div class="gform"><div class="field"><label class="lbl" for="qrt">Başlık</label><input id="qrt" placeholder="ör. Instagram"></div>
         <div class="field wide2"><label class="lbl" for="qrx">Bağlantı veya metin</label><input id="qrx" placeholder="https://instagram.com/nazura"></div></div>
-        <div class="row"><button class="btn pri" data-act="qrMake">QR oluştur</button></div>
+        <div class="row"><button class="btn pri" data-act="qrMake">QR oluştur</button><span class="hint">veya</span><label class="filebtn btn" for="qrph">${IC.clip}<span>Fotoğraftan QR oluştur</span></label><input id="qrph" type="file" accept="image/*" data-act="qrPhoto" hidden></div>
+        <small class="hint">Fotoğraftan QR: fotoğraf (menü sayfası, kampanya afişi…) sunucuya yüklenir, QR okutulunca bu fotoğraf açılır. Başlık alanına bir ad yazabilirsiniz. Sunucu bağlı olmalı.</small>
         ${S.qrList.length ? `<div class="qrgrid">${S.qrList.map(q => card(q.id, q.t, q.x)).join("")}</div>` : ""}</section>`;
         return body + qrSafePanel() + tableQrPanel() + qrSyncPanel();
       }
@@ -11111,7 +11198,10 @@
         return tb + callsBar0();
       }
       function callsBar0() {
-        const up = S.newVer ? `<div class="callc upd"><span>⬆</span><b>Yeni sürüm hazır.</b><span>Yenileyince tüm veriler aynen kalır.</span><button class="btn sm pri" data-act="appReload">Yenile</button></div>` : "";
+        let up = S.newVer ? `<div class="callc upd"><span>⬆</span><b>Yeni sürüm hazır.</b><span>Yenileyince tüm veriler aynen kalır.</span><button class="btn sm pri" data-act="appReload">Yenile</button></div>` : "";
+        // Kasa dün açılmış ve kapatılmamış: yeni günün satışları ayrı sayılsın diye kapatmayı hatırlat
+        if (KASA.open && KASA.openAt > 0 && now() >= bizLimit(KASA.openAt) && S.user && can("kasa"))
+          up += `<div class="callc kasaold"><span>⚠</span><b>Dünkü kasa açık kaldı (${dShort(iso(new Date(KASA.openAt)))}).</b><span>Önce kasayı kapatın, sonra yeni günü açın. Kapatılana kadar bugünün satışları takvim gününe yazılır.</span><button class="btn sm pri" data-act="nav" data-v="kasa">Kasaya git</button></div>`;
         if (!S.calls?.length) return up ? `<div class="callsbar" role="status">${up}</div>` : "";
         return `<div class="callsbar" role="status">${up}${S.calls
           .map(
@@ -11123,10 +11213,16 @@
       // Ayarlar → İşletme: renk
       function colorPanel() {
         const cur = COLORS.some(x => x[0] === S.color) ? S.color : "yesil";
-        return `<section class="panel" style="margin-top:14px"><h3>Program rengi</h3><p class="hint" style="margin:0">Hazır renklerden birini seçin. Hepsi açık ve koyu temada okunaklı olacak şekilde ayarlandı.</p>
+        return `<section class="panel" style="margin-top:14px"><h3>Program rengi ve tema</h3><p class="hint" style="margin:0">Hazır renklerden birini seçin. Hepsi açık ve koyu temada okunaklı olacak şekilde ayarlandı.</p>
         <div class="colrow" role="radiogroup" aria-label="Program rengi">${COLORS.map(
           ([k, n, c]) => `<button class="colbtn ${cur === k ? "on" : ""}" role="radio" aria-checked="${cur === k}" data-act="colorSet" data-k="${k}"><i style="background:${c}"></i>${n}</button>`,
-        ).join("")}</div></section>`;
+        ).join("")}</div>
+        <h3 style="margin-top:14px">Tema</h3><div class="colrow" role="radiogroup" aria-label="Tema">${[
+          ["light", "☀️ Açık"],
+          ["dark", "🌙 Koyu"],
+        ]
+          .map(([k, n]) => `<button class="colbtn ${(S.theme === "dark" ? "dark" : "light") === k ? "on" : ""}" role="radio" aria-checked="${(S.theme === "dark" ? "dark" : "light") === k}" data-act="themeSet" data-k="${k}">${n}</button>`)
+          .join("")}</div></section>`;
       }
 
       // Ayarlar → İşletme: stok bitince satış dursun mu
@@ -11194,7 +11290,10 @@
         ${tg("callOn", "QR menüde “Garson çağır” butonu")}
         ${tg("notifyOpen", "Masada QR menü açılınca garsona bildirim", "(aynı telefondan 2 saatte bir)")}
         <div class="gform"><div class="field"><label class="lbl" for="qr-tot">Tek QR siparişte en fazla tutar (₺, 0 = sınırsız)</label><input id="qr-tot" class="num" type="number" min="0" step="50" value="${QRORD.maxTotal}" data-act="qrTot"></div>
-        <div class="field wide2"><label class="lbl" for="qr-rev">Google yorum linki</label><input id="qr-rev" value="${esc(QRORD.reviewUrl)}" placeholder="https://g.page/r/…/review" data-act="qrRev"><small class="hint">Google İşletme Profili → “Yorum iste” → linki kopyalayın. QR menüde ve teslim sonrası ekranda “Bizi Google'da değerlendirin” butonu çıkar. Yorum karşılığı hediye/indirim vermek Google kurallarına aykırıdır.</small></div></div></section>`;
+        </div></section>
+        <section class="panel" style="margin-top:14px"><h3>Google yorum linki</h3>
+        <p class="hint" style="margin:0 0 8px">QR menüde ve sipariş sonrası ekranda misafire <b>“Bizi Google'da değerlendirin”</b> butonu çıkar. Linki almak için: Google İşletme Profili → <b>“Yorum iste”</b> → linki kopyalayın. Yorum karşılığı hediye/indirim vermek Google kurallarına aykırıdır.</p>
+        <div class="gform"><div class="field wide2"><label class="lbl" for="qr-rev">Link</label><input id="qr-rev" value="${esc(QRORD.reviewUrl)}" placeholder="https://g.page/r/…/review" data-act="qrRev"></div></div></section>`;
       }
 
       // Menü ve QR → her masaya kendi QR kartı (yazdır)
@@ -11434,6 +11533,31 @@
        <p class="hint" style="margin:0">Kullanılmayan kategoriler × ile silinebilir; gider girilmiş kategori silinmez.</p>
        <div class="err" id="gc-err"></div><div class="row"><button class="btn pri" data-act="gcatAdd">Ekle</button><button class="btn ghost" data-act="close">Kapat</button></div>`);
         setTimeout(() => $("#gc-n")?.focus(), 30);
+      }
+
+      // "Siparişe ekle" modu: üstte siparişte olanlar, altta eklenecekler; her ürünün toplam adedi görünür
+      function addToLines(o) {
+        const row = (i, ix) => {
+          const old = i.sent,
+            canDec = old && i.late && !i.ready;
+          return `<div class="line ${old ? "" : "new"}"><div class="ln">${esc(iName(i))}${i.mods && i.mods.length ? `<small class="mods">${esc(iMods(i))}</small>` : ""}${i.late ? `<small class="addby">Sonradan eklendi · ${tStr(i.late.t)}</small>` : ""}${i.note ? `<small class="mods">Not: ${esc(i.note)}</small>` : ""}${old ? `<small>${i.ready ? "Hazır" : "Mutfakta"}</small>` : ""}</div>
+         ${
+           old
+             ? `<div class="qty">${canDec ? `<button data-act="lateDec" data-i="${ix}" aria-label="Bir tane çıkar" title="Müşteri vazgeçti: 1 tane çıkar">−</button>` : ""}<span class="num">${i.qty}</span></div>`
+             : `<div class="qty"><button data-act="qty" data-i="${ix}" data-d="-1" aria-label="Azalt">−</button><span class="num">${i.qty}</span><button data-act="qty" data-i="${ix}" data-d="1" aria-label="Arttır">+</button></div>`
+         }<div class="lnr"><span class="num">${fmt(i.price * i.qty)}</span></div></div>`;
+        };
+        const olds = o.items.map((i, ix) => [i, ix]).filter(([i]) => i.sent),
+          news = o.items.map((i, ix) => [i, ix]).filter(([i]) => !i.sent);
+        // aynı ürünün toplamı (önceki + eklenen): "Toplam: 3× Burger"
+        const sum = {};
+        o.items.forEach(i => {
+          const k = iName(i) + (i.mods?.length ? " (" + iMods(i) + ")" : "");
+          sum[k] = (sum[k] || 0) + i.qty;
+        });
+        return `<div class="addblk"><div class="addh">Siparişte olan <small class="hint">mutfağa gitti${olds.some(([i]) => i.late && !i.ready) ? " · sonradan eklenenden vazgeçilirse − ile çıkarın" : ""}</small></div>${olds.map(([i, ix]) => row(i, ix)).join("") || '<div class="empty">—</div>'}</div>
+        <div class="addblk new"><div class="addh">Eklenecek <small class="hint">soldan ürün seçin · + / − ile adet</small></div>${news.map(([i, ix]) => row(i, ix)).join("") || '<div class="empty">Henüz ürün eklenmedi.</div>'}</div>
+        ${news.length ? `<div class="addsum"><b>Gönderince siparişte olacak:</b> ${Object.entries(sum).map(([k, n]) => `<span class="chip">${n}× ${esc(k)}</span>`).join(" ")}</div>` : ""}`;
       }
     </script>
 
@@ -11750,8 +11874,16 @@
             PL = Object.fromEntries(PLATS.map(x => [x[0], x[1]]));
           const v = Math.max(0, Math.round(+b.value || 0));
           const old = p[k];
+          if (k === "pk") {
+            // Paket (WhatsApp) fiyatı: boş/0 = salon fiyatıyla aynı
+            p.pk = v || null;
+            toast(`${p.name} · WhatsApp paket: ${v ? fmt(v) : "salon fiyatıyla aynı (" + fmt(p.price) + ")"}`);
+            srvPushMenu?.(true);
+            render();
+            return;
+          }
           setPrice(p.id, v, k);
-          toast(`${p.name} · ${k === "price" ? "salon (masa, telefon, WhatsApp, QR menü)" : PL[k]}: ${fmt(old)} → ${fmt(v)}`);
+          toast(`${p.name} · ${k === "price" ? "salon (masa, telefon, QR menü)" : PL[k]}: ${fmt(old)} → ${fmt(v)}`);
           render();
         }
         if (a === "wzName") {
@@ -12127,6 +12259,32 @@
           toast(`Saklama süresi: ${KVKK.keep} yıl`);
         }
         if (a === "cbCalc") cbCalc();
+        if (a === "qrPhoto") {
+          const f = b.files && b.files[0];
+          b.value = "";
+          if (!f) return;
+          if (!srvReady()) {
+            toast("Fotoğraftan QR için önce Ayarlar → Sunucu bağlantısını açın");
+            return;
+          }
+          const t = ($("#qrt")?.value || "").trim() || "Fotoğraf";
+          const up = (max, tries) =>
+            imgData(f, max, u => {
+              if (u.length > 1400000 && tries) return up(Math.round(max * 0.7), tries - 1);
+              toast("Fotoğraf yükleniyor…");
+              srvRpc("nazura_photo_put", { p_key: SRV.sync, p_title: t, p_data: u })
+                .then(r => {
+                  S.qrList.unshift({ id: "q" + Date.now(), t, x: (S.qrBase || "").replace(/\/?$/, "/") + "?foto=" + r.id, ph: r.id });
+                  act("Fotoğraftan QR oluşturuldu", t, "", "Ayarlar");
+                  persist();
+                  render();
+                  toast("QR oluşturuldu: okutunca fotoğraf açılır");
+                })
+                .catch(e => toast("Yüklenemedi: " + (/too_many/.test(e.message) ? "en fazla 50 fotoğraf" : /function|schema/.test(e.message) ? "sunucu kurulumu eski (kurulum.sql v4'ü çalıştırın)" : e.message)));
+            });
+          up(1400, 3);
+          return;
+        }
         if (a === "pfImg") {
           const f = b.files && b.files[0];
           if (!f) return;
@@ -12207,7 +12365,7 @@
               toast("Bu bölüm için yetkiniz yok");
               return;
             }
-            if ((b.dataset.v === "report" || b.dataset.v === "takip") && !S.repOK) {
+            if ((b.dataset.v === "report" || b.dataset.v === "takip") && !S.repOK && !IS_TEST) {
               passModal(b.dataset.v);
               return;
             }
@@ -12708,7 +12866,8 @@
             const x = byId();
             const show = () =>
               modal(`<h2>Sipariş iptal edilsin mi?</h2><p style="margin:0"><b>${CH[x.channel].n}</b> ${esc(x.code || "#" + x.id)} · ${fmt(net(x))}</p>
-         <div class="field"><label class="lbl" for="cr">İptal nedeni</label><select id="cr" class="sel">${["Müşteri iptal etti", "Platform iptal etti", "Ürün kalmadı", "Adres bulunamadı", "Diğer"].map(r => `<option>${r}</option>`).join("")}</select></div>
+         <div class="field"><label class="lbl" for="cr">İptal nedeni</label><select id="cr" class="sel">${["Müşteri iptal etti", "Platform iptal etti", "Ürün kalmadı", "Adres bulunamadı", ...(x.customer?.phone && ["whatsapp", "telefon"].includes(x.channel) ? AUTOBLOCK : []), "Diğer"].map(r => `<option>${r}</option>`).join("")}</select></div>
+         ${x.customer?.phone && ["whatsapp", "telefon"].includes(x.channel) ? `<p class="hint" style="margin:0">“${AUTOBLOCK.join("”, “")}” seçilirse numara <b>otomatik engellenir</b> (bu numaradan link ile sipariş verilemez).</p>` : ""}
          <p class="hint" style="margin:0">Mutfağa giden ürünlerin malzemeleri stoka geri döner.</p><button class="btn danger solid" data-act="doCancel" data-id="${x.id}">Onayla, iptal et</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
             if (can("cancel")) show();
             else need("cancel", "Online siparişi iptal", () => setTimeout(show, 0));
@@ -12728,6 +12887,7 @@
             x.cancelBy = S.user.n;
             if (x.srv) srvSetStatus(x.srv, "rejected", S.user.n, x.cancelReason);
             act("Sipariş iptal", `${x.code || "#" + x.id} · ${x.cancelReason}`);
+            autoBlock(x, x.cancelReason);
             modal("");
             toast(`Sipariş iptal edildi · ${x.cancelReason}`);
             break;
@@ -13736,10 +13896,12 @@
             const price = Math.round(+$("#pf-price").value || 0);
             if (price <= 0) return err("Salon fiyatını yazın.");
             const app = Math.round(+$("#pf-app").value || 0) || sugApp(price);
+            const chan = { noMasa: !$("#pf-onm").checked, noPaket: !$("#pf-onp").checked, pk: Math.round(+$("#pf-pk").value || 0) || null };
+            if (chan.noMasa && chan.noPaket && !confirmNoChan()) return err("Ürün hem masada hem pakette kapalı: QR ve WhatsApp menüsünde görünmez. Bilerek yaptıysanız tekrar Kaydet'e basın.");
             if (S.pfEdit) {
               const p = P(S.pfEdit);
               const appChanged = app !== p.app;
-              Object.assign(p, { name: n, cat, price, desc: $("#pf-desc").value.trim() });
+              Object.assign(p, { name: n, cat, price, desc: $("#pf-desc").value.trim() }, chan);
               if (S.pfImg) p.img = S.pfImg;
               if (appChanged) APPK.forEach(k => (p[k] = app));
               RECIPES[p.id] = pfRead();
@@ -13761,6 +13923,7 @@
               stop: false,
               desc: $("#pf-desc").value.trim(),
               img: S.pfImg || "",
+              ...chan,
             });
             RECIPES[id] = pfRead();
             modal("");
@@ -13959,6 +14122,14 @@
         render();
       }
       ACTIONS.push(menuActions);
+
+      // İki kanal da kapalıysa bir kez uyar, ikinci Kaydet'te kabul et
+      let _noChanAt = 0;
+      function confirmNoChan() {
+        if (now() - _noChanAt < 15000) return true;
+        _noChanAt = now();
+        return false;
+      }
     </script>
 
     <!-- ============================== js/actions/finance.js ============================== -->
@@ -14058,6 +14229,7 @@
               // önceki günün hareketleri raporlar için saklanır (1 yıl)
               KASA.past = [...(KASA.past || []), ...KASA.moves].filter(m => now() - m.t < 400 * 864e5);
               KASA.moves = [];
+              refreshT0();
               act("Kasa açıldı", "Açılış " + fmt(KASA.opening), ok);
               toast("Kasa açıldı · açılış " + fmt(KASA.opening));
               render();
@@ -14101,7 +14273,9 @@
               d = c - Math.round(k.exp);
             need("kasa", "Kasa kapatma", ok => {
               KASA.hist.unshift({
-                date: T0,
+                date: iso(new Date(KASA.openAt || now())), // iş günü = kasanın açıldığı gün (gece 03:00'te kapansa da)
+                openAt: KASA.openAt || 0,
+                closeAt: now(),
                 opening: KASA.opening,
                 cash: k.by.Nakit || 0,
                 card: k.by.Kart || 0,
@@ -14112,6 +14286,7 @@
                 u: S.user.n,
               });
               KASA.open = false;
+              refreshT0();
               act("Kasa kapatıldı", `Sayılan ${fmt(c)} · fark ${fmt(d)}`, ok);
               modal("");
               toast(d ? `Kasa kapatıldı · fark ${d > 0 ? "+" : ""}${fmt(d)}` : "Kasa kapatıldı · tam");
@@ -14617,6 +14792,8 @@
             break;
           }
           case "qrDel": {
+            const q = S.qrList.find(z => z.id === b.dataset.id);
+            if (q?.ph && srvReady()) srvRpc("nazura_photo_del", { p_key: SRV.sync, p_id: q.ph }).catch(() => {});
             S.qrList = S.qrList.filter(q => q.id !== b.dataset.id);
             render();
             break;
@@ -15442,6 +15619,11 @@
           case "callOk":
             S.calls = S.calls.filter(c => c.id !== +b.dataset.id);
             break;
+          case "themeSet":
+            S.theme = b.dataset.k === "dark" ? "dark" : "light";
+            applyColor();
+            act("Tema değişti", S.theme === "dark" ? "Koyu" : "Açık", "", "Ayarlar");
+            break;
           case "colorSet":
             S.color = b.dataset.k;
             applyColor();
@@ -15593,6 +15775,25 @@
             S.view = "pos";
             break;
           }
+          // Siparişe ekle modunda: sonradan eklenip mutfağa giden üründen müşteri vazgeçti → tek dokunuşla 1 tane çıkar
+          case "lateDec": {
+            const x = S.orders.find(y => y.id === S.addTo),
+              ix = +b.dataset.i,
+              i = x?.items[ix];
+            if (!i || !i.sent || !i.late || i.ready) return;
+            need("void", "Mutfağa gitmiş ürünü çıkar", ok => {
+              const where = x.code || "#" + x.id,
+                nm = iName(i);
+              moveStock([{ ...i, qty: 1 }], 1, "İptal: " + where, x.channel !== "masa");
+              (x.voids = x.voids || []).push({ t: now(), n: 1, name: nm, by: S.user.n, why: "Müşteri vazgeçti (sonradan eklenen)" });
+              i.qty -= 1;
+              if (i.qty <= 0) x.items.splice(ix, 1);
+              act("Sonradan eklenen çıkarıldı", `1× ${nm} · ${where} · müşteri vazgeçti · stoka döndü`, ok, "Sipariş");
+              toast(`1× ${nm} çıkarıldı · mutfak ekranında da azaldı`);
+              render();
+            });
+            return;
+          }
           case "addSend": {
             const x = S.orders.find(y => y.id === S.addTo);
             if (!x) return;
@@ -15646,6 +15847,14 @@
         toast("İnternet kesildi: program çalışmaya devam ediyor");
         render();
       });
+
+      refreshT0();
+      // iş günü değişince (kasa kapanınca / sabah) ekran yenilensin
+      setInterval(() => {
+        const o = T0;
+        refreshT0();
+        if (o !== T0 && S.user) render();
+      }, 60000);
 
       document.title = APP_NAME;
       applyColor();
