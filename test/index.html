@@ -4223,6 +4223,7 @@
       .callc.kasaold{background:color-mix(in srgb,var(--bad) 12%,var(--bg));border-color:var(--bad)}
       .cfbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}.cfbar .sel{width:auto;min-width:0;padding-right:32px}.cfbar .sel.on{border-color:var(--accent);background-color:var(--accent-soft);font-weight:600}
       .savebtns{gap:6px;margin-top:6px}
+      .alertbox{display:grid;gap:12px;justify-items:stretch;text-align:left}.alertbox h2{margin:0}.alertic{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:22px;background:color-mix(in srgb,var(--warn,#e9b44c) 25%,var(--bg));color:var(--warn,#b07a10)}
     </style>
   </head>
   <body>
@@ -4462,7 +4463,16 @@
     <script>
       // Окна (modal), уведомления (toast), звук, скачивание файлов, рисование QR.
 
+      // Uyarı penceresi: arka plan kararır, ne olduğu ve ne yapılacağı açıkça yazılır
+      function alertBox(title, text, extra = "") {
+        modal(`<div class="alertbox"><div class="alertic" aria-hidden="true">!</div><h2>${esc(title)}</h2>${text ? `<p style="margin:0">${text}</p>` : ""}${extra}<button class="btn ${extra.includes("<button") ? "ghost" : "pri"}" data-act="close">${extra.includes("<button") ? "Vazgeç" : "Tamam"}</button></div>`);
+        setTimeout(() => $(".alertbox .btn.pri")?.focus(), 30);
+      }
+      // "Önce …", "… seçin/yazın", yetki ve silinemez uyarıları kısa yazı yerine pencere olarak gösterilir
+      // (açık bir pencere varsa onu kapatmamak için yine kısa yazı kullanılır)
+      const WARN_RE = /^(Önce |Bu bölüm için yetkiniz|.*(silinemez|yapılamaz|açılamaz)$|.*(seçin|yazın|girin)\.?$)/;
       function toast(t, undo) {
+        if (!undo && WARN_RE.test(t) && !$("#modal").innerHTML) return alertBox("Dikkat", esc(t));
         const el = $("#toast");
         S.undo = undo || null;
         el.innerHTML = esc(t) + (undo ? ' <button class="undo" data-act="undo">Geri al</button>' : "");
@@ -4987,7 +4997,14 @@
           from = order.indexOf(o.stage),
           to = order.indexOf(st);
         if (on && st === "kuryede" && !o.courier) {
-          toast("Önce kurye seçin");
+          const ks = STAFF.filter(s => s.active && s.role === "kurye");
+          alertBox(
+            "Kurye seçilmedi",
+            `<b>${esc(o.code || "#" + o.id)}</b> siparişini yola çıkarmak için önce hangi kuryenin götüreceğini seçin.`,
+            ks.length
+              ? `<div class="field"><label class="lbl" for="ak-k">Kurye</label><select id="ak-k" class="sel">${ks.map(k => `<option>${esc(k.n)}</option>`).join("")}</select></div><button class="btn pri" data-act="courierGo" data-id="${o.id}">Seç ve yola çıkar</button>`
+              : `<p class="hint" style="margin:0">Kayıtlı kurye yok: Personel bölümünden kurye ekleyin.</p>`,
+          );
           return false;
         }
         if (o.channel === "masa" && !o.items.some(i => i.sent)) {
@@ -6160,7 +6177,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612041816";
+      const APP_BUILD = "202612041845";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -8812,7 +8829,7 @@
           n = custFilter(custRows(S.cq)).length;
         return `<div class="cfbar">${Object.entries(CF)
           .map(([k, o]) => `<select class="sel ${f[k] && k !== "sort" ? "on" : ""}" data-act="cf" data-k="${k}" aria-label="${o[0][1]}">${o.map(([v, t]) => `<option value="${v}" ${(f[k] || "") === v || (!f[k] && k === "sort" && v === "last") ? "selected" : ""}>${t}</option>`).join("")}</select>`)
-          .join("")}<span class="hint" id="cfcount">${n} müşteri</span>${any ? '<button class="linkbtn" data-act="cfClear">Filtreleri temizle</button>' : ""}</div>`;
+          .join("")}<span class="hint" id="cfcount">${n} müşteri</span>${any ? '<button class="btn sm" data-act="cfClear">✕ Filtreleri temizle</button>' : ""}</div>`;
       }
 
       function loyDots(c) {
@@ -9859,11 +9876,11 @@
         <div class="gform"><div class="field"><label class="lbl" for="g-amt">Tutar (₺)</label><input id="g-amt" class="num" type="number" min="0" placeholder="0"></div>
         <div class="field"><div class="split"><label class="lbl" for="g-cat">Kategori</label><button class="linkbtn" data-act="gcatNew">+ Yeni kategori</button></div><select id="g-cat" class="sel">${GCATS.map(c => `<option ${c === S.gcatSel ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div>
         <div class="field"><label class="lbl" for="g-date">Tarih</label><input id="g-date" type="date" value="${T0}"></div>
-        <div class="field"><label class="lbl" for="g-pay">Nasıl ödendi?</label><select id="g-pay" class="sel"><option value="banka">Kart / banka / havale</option><option value="kasa" ${KASA.open ? "" : "disabled"}>Kasadan nakit${KASA.open ? "" : " (kasa kapalı)"}</option></select></div>
+        <div class="field"><label class="lbl" for="g-pay">Nasıl ödendi?</label><select id="g-pay" class="sel"><option value="banka">Kart / Havale</option><option value="kasa" ${KASA.open ? "" : "disabled"}>Kasadan nakit${KASA.open ? "" : " (kasa kapalı)"}</option></select></div>
         <div class="field wide2"><label class="lbl" for="g-note">Not</label><input id="g-note" placeholder="Örn. Ekim faturası"></div>
         <div class="field"><span class="lbl">Fiş / fatura</span><label class="filebtn" for="g-file">${IC.clip}<span id="g-fname">Fotoğraf veya dosya ekle</span></label><input id="g-file" type="file" accept="image/*,application/pdf" data-act="gfileNew" hidden></div>
         <button class="btn pri" data-act="addGider" style="align-self:end">Ekle</button></div>
-        <p class="hint" style="margin:6px 0 0">💡 Her gideri <b>bir kez</b> yazın. “Kasadan nakit” seçilirse para Kasa'dan da kendiliğinden düşer. Kasa'da “Para çıkışı” ile yazılan gider de buraya kendiliğinden gelir — ikinci kez eklemeyin.</p></section>
+        <p class="hint" style="margin:6px 0 0">Her gideri <b>bir kez</b> yazın. “Kasadan nakit” seçilirse para Kasa'dan da kendiliğinden düşer. Kasa'da “Para çıkışı” ile yazılan gider de buraya kendiliğinden gelir — ikinci kez eklemeyin.</p></section>
        <div class="panels" style="margin-bottom:16px">
         <section class="panel"><div class="split"><h3>Yaklaşan ödemeler</h3><button class="btn" data-act="remModal">${IC.plus} Hatırlatıcı</button></div>
          ${
@@ -10296,7 +10313,7 @@
             txt,
             main,
           ) => `<div class="qrcard ${main ? "main" : ""}" id="qc-${id}"><div class="qrbrand">${esc(S.rname)}<b>.</b></div><div class="qrbox">${qrSvg(txt, 220)}</div><b class="qrt">${esc(title)}</b><span class="purl num">${esc(txt)}</span>
-         <div class="row qract"><button class="btn sm" data-act="qrPng" data-id="${id}">PNG indir</button><button class="btn sm ghost" data-act="qrPrint" data-id="${id}">${IC.print}Yazdır</button>${main ? "" : `<button class="btn sm ghost" data-act="qrDel" data-id="${id}" aria-label="Sil">${IC.trash}</button>`}</div></div>`;
+         <div class="row qract"><button class="btn sm" data-act="qrPng" data-id="${id}">PNG indir</button><button class="btn sm ghost" data-act="qrPrint" data-id="${id}">${IC.print}Yazdır</button>${main ? "" : `<button class="btn sm ghost" data-act="qrEdit" data-id="${id}">Düzenle</button><button class="btn sm ghost" data-act="qrDel" data-id="${id}" aria-label="Sil">${IC.trash}</button>`}</div></div>`;
           body = `<section class="panel"><h3>Genel menü QR</h3><p class="hint" style="margin:0">Masalara ve vitrine konacak tek QR. Basmadan önce birkaç telefonla deneyin, en az 3×3 cm basın.</p>
         <div class="gform"><div class="field wide2"><label class="lbl" for="qrbase">Menü adresi</label><input id="qrbase" value="${esc(menuUrl)}" placeholder="https://menu.restoraniniz.com" data-act="qrBase">${saveBtns("qrbase")}<small class="hint">Restoranın menü sitesinin adresi. Adres yazılınca QR kodu oluşur.</small></div></div>
         <div class="qrpair"><div class="qrgrid one">${menuUrl ? card("menu", "Genel menü", menuUrl, true) : '<div class="qrcard main qrempty"><b class="qrt">QR henüz yok</b><span class="hint">Yukarıya menü adresini yazın.</span></div>'}</div><div class="qrprev"><span class="lbl">QR okutulunca açılan menü</span>${qrPhone()}<button class="btn" data-act="goQrMenu">Fotoğraf ve açıklama: Menü ve Fiyatlar → ürünü “Düzenle”</button></div></div></section>
@@ -14878,6 +14895,50 @@
             toast("QR oluşturuldu");
             break;
           }
+          case "qrEdit": {
+            const q = S.qrList.find(z => z.id === b.dataset.id);
+            if (!q) return;
+            modal(`<h2>QR'ı düzenle</h2><p class="hint" style="margin:0">QR kodu aynı kalır: basılmış QR'ları yeniden basmanız gerekmez.</p>
+       ${fld("qe-t", "Başlık", `<input id="qe-t" value="${esc(q.t)}">`)}
+       ${
+         q.ph
+           ? `<div class="field"><span class="lbl">Fotoğraf</span><label class="filebtn" for="qe-f">${IC.clip}<span id="qe-fn">Yeni fotoğraf seç (isteğe bağlı)</span></label><input id="qe-f" type="file" accept="image/*" hidden onchange="document.getElementById('qe-fn').textContent=this.files[0]?.name||''"></div>`
+           : fld("qe-x", "Bağlantı veya metin", `<input id="qe-x" value="${esc(q.x)}">`) + '<p class="hint" style="margin:0">Bağlantı değişirse QR kodu da değişir; eskisini yeniden basmanız gerekir.</p>'
+       }
+       <div class="err" id="qe-err"></div><button class="btn pri" data-act="qrEditDo" data-id="${q.id}">Kaydet</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
+            return;
+          }
+          case "qrEditDo": {
+            const q = S.qrList.find(z => z.id === b.dataset.id);
+            if (!q) return;
+            const t = $("#qe-t").value.trim() || q.t,
+              f = $("#qe-f")?.files?.[0],
+              err = m => ($("#qe-err").textContent = m);
+            if (!q.ph) {
+              const x = $("#qe-x").value.trim();
+              if (!x) return err("Bağlantı veya metin boş olamaz.");
+              Object.assign(q, { t, x });
+              modal("");
+              toast("QR güncellendi");
+              break;
+            }
+            if (!srvReady()) return err("Fotoğraflı QR'ı düzenlemek için sunucu bağlı olmalı.");
+            const send = data =>
+              srvRpc("nazura_photo_set", { p_key: SRV.sync, p_id: q.ph, p_title: t, p_data: data })
+                .then(() => {
+                  q.t = t;
+                  act("Fotoğraflı QR düzenlendi", t + (data ? " · yeni fotoğraf" : ""), "", "Ayarlar");
+                  modal("");
+                  render();
+                  toast(data ? "Fotoğraf değişti · QR aynı kaldı" : "Başlık değişti");
+                })
+                .catch(e => err("Kaydedilemedi: " + (/function|schema/.test(e.message) ? "sunucu kurulumu eski (kurulum.sql v4'ü yeniden çalıştırın)" : e.message)));
+            if (!f) return send(null);
+            $("#qe-err").textContent = "Yükleniyor…";
+            const up = (max, tries) => imgData(f, max, u => (u.length > 1400000 && tries ? up(Math.round(max * 0.7), tries - 1) : send(u)));
+            up(1400, 3);
+            return;
+          }
           case "qrDel": {
             const q = S.qrList.find(z => z.id === b.dataset.id);
             if (q?.ph && srvReady()) srvRpc("nazura_photo_del", { p_key: SRV.sync, p_id: q.ph }).catch(() => {});
@@ -15730,6 +15791,14 @@
             box?.querySelectorAll("input[data-act], select[data-act], textarea[data-act]").forEach(el => el.type !== "checkbox" && el.dispatchEvent(new Event("change", { bubbles: true })));
             setTimeout(() => toast("Kaydedildi ✓"), 50);
             return;
+          }
+          case "courierGo": {
+            const x = byId();
+            if (!x) return;
+            x.courier = $("#ak-k").value;
+            modal("");
+            setStage(x, "kuryede");
+            break;
           }
           case "cfClear":
             S.cf = { sort: S.cf?.sort };
