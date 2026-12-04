@@ -6207,7 +6207,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612042109";
+      const APP_BUILD = "202612042126";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -16735,7 +16735,12 @@
                 toast("Bildirimler hazır ✓");
               })
               .catch(e => {
-                TEAM.pushOk = e.message === "no_function" ? "nazura-push fonksiyonu kurulmamış" : e.message === "bad_key" ? "Anahtar uyuşmuyor" : "Hata: " + e.message;
+                TEAM.pushOk =
+                  e.message === "no_function" || /Failed to fetch|Load failed|NetworkError/i.test(e.message)
+                    ? "Fonksiyona ulaşılamadı: nazura-push kurulu değil ya da “Verify JWT” açık"
+                    : e.message === "bad_key"
+                      ? "Anahtar uyuşmuyor"
+                      : "Hata: " + e.message;
               })
               .finally(() => S.user && render());
             return;
