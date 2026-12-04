@@ -4215,10 +4215,14 @@
       .eq > .eqside { flex: 0 0 auto; }
       .eq > .eqsub, .eq > .eqnote { flex-basis: 100%; }
       .testlogin{margin-top:12px;display:grid;gap:6px;justify-items:center}.testlogin .row{gap:6px;justify-content:center}
-      .addblk{border:1px solid var(--line);border-radius:12px;padding:6px 8px;margin-bottom:8px}.addblk.new{border-color:var(--accent);background:var(--accent-soft)}
-      .addh{font-weight:700;font-size:13px;margin:2px 0 4px;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}.addsum{font-size:13px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0}
+      .addblk{border:1px solid var(--line);border-radius:14px;padding:10px 4px 6px;margin:8px 14px 10px;background:var(--bg)}.addblk.new{border-color:var(--accent);background:var(--accent-soft)}
+      .addblk .line{padding:8px 10px}.addblk .empty{padding:10px 12px}
+      .addh{font-weight:700;font-size:13px;margin:0 10px 4px;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+      .addsum{font-size:13px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 14px 10px;padding:10px 12px;border-radius:12px;background:var(--panel, transparent);border:1px dashed var(--line)}
       .chip{white-space:nowrap}.chanbox{display:grid;gap:6px;border:1px solid var(--line);border-radius:12px;padding:8px 10px}.chanrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.chanrow input.num{max-width:170px}
       .callc.kasaold{background:color-mix(in srgb,var(--bad) 12%,var(--bg));border-color:var(--bad)}
+      .cfbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}.cfbar .sel{width:auto;min-width:0;padding-right:32px}.cfbar .sel.on{border-color:var(--accent);background-color:var(--accent-soft);font-weight:600}
+      .savebtns{gap:6px;margin-top:6px}
     </style>
   </head>
   <body>
@@ -6156,7 +6160,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612041744";
+      const APP_BUILD = "202612041816";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -6296,7 +6300,7 @@
       // Geçmiş güne ait kasa hareketi değişince o günün "kasada olmalı" ve farkı güncellenir
       function kasaHistAdj(m, sign) {
         if (!(KASA.past || []).includes(m)) return;
-        const h = KASA.hist.find(x => x.date === iso(new Date(m.t)));
+        const h = KASA.hist.find(x => x.date === bizIso(m.t));
         if (!h) return;
         h.exp += sign * (m.type === "in" ? m.amt : -m.amt);
         h.diff = h.counted - h.exp;
@@ -6335,6 +6339,10 @@
         o.custId = c.id;
         return c;
       }
+
+      // Değişince kaydedilen alanlar için görünür "Kaydet" (ve istenirse "Sil") düğmeleri
+      const saveBtns = (id, del) =>
+        `<div class="row savebtns"><button class="btn sm pri" data-act="fieldSave" data-for="${id}">Kaydet</button>${del ? `<button class="btn sm ghost" data-act="fieldClear" data-for="${id}">${del}</button>` : ""}</div>`;
     </script>
 
     <!-- ============================== js/data/menu.js ============================== -->
@@ -8765,7 +8773,46 @@
         <label class="check"><input type="checkbox" id="loy-apps" data-act="loySet" data-k="apps" ${LOY.apps ? "checked" : ""}> Yemeksepeti, Getir, Trendyol, Migros siparişleri de sayılsın</label></section>
        <div class="row" style="margin-bottom:14px"><input class="search" id="custsearch" data-act="cq" placeholder="Ad, telefon veya adres ile ara" value="${esc(S.cq)}" aria-label="Müşteri ara"><button class="btn" data-act="bulkModal" style="margin-left:auto">${IC.msg || ""}Toplu mesaj</button><button class="btn pri" data-act="newCustOnly">${IC.plus} Yeni müşteri</button></div>
        <p class="hint" style="margin:0 0 12px">Yemeksepeti, Getir ve Trendyol müşterinin telefonunu göstermez. Bu siparişler müşteriye adres ile eşleştirilir: ana sayfadaki sipariş kartında “Bağla” veya “Müşteri olarak kaydet”.</p>
-       <div class="wrapx" id="custtable">${custTable(custRows(S.cq))}</div>`;
+       ${custFilterBar()}
+       <div class="wrapx" id="custtable">${custTable(custFilter(custRows(S.cq)))}</div>`;
+      }
+
+      // Müşteri filtreleri: izin, sipariş sayısı, son sipariş, sadakat, sıralama
+      const CF = {
+        izin: [["", "Tüm izinler"], ["kvkk", "KVKK onaylı"], ["iys", "Kampanya izni var"], ["yok", "Onay yok"], ["plat", "Platform müşterisi"]],
+        sip: [["", "Tüm sipariş sayıları"], ["1", "1 sipariş (yeni)"], ["2", "2–5 sipariş"], ["6", "6+ sipariş (sadık)"]],
+        son: [["", "Son sipariş: hepsi"], ["30", "Son 30 günde geldi"], ["30+", "30–90 gündür gelmiyor"], ["90+", "90+ gündür gelmiyor"]],
+        loy: [["", "Sadakat: hepsi"], ["gift", "Sıradaki siparişi hediyeli"]],
+        sort: [["last", "Sırala: son sipariş"], ["spent", "En çok harcayan"], ["visits", "En çok sipariş"], ["name", "İsme göre"]],
+      };
+      function custFilter(rows) {
+        const f = S.cf || {},
+          d = c => (now() - c.last) / (DAY * 60000);
+        rows = rows.filter(c => {
+          const n = c.visits - (c.small || 0);
+          if (f.izin === "kvkk" && !c.kvkk) return false;
+          if (f.izin === "iys" && !c.iys) return false;
+          if (f.izin === "yok" && (c.kvkk || c.plat)) return false;
+          if (f.izin === "plat" && !c.plat) return false;
+          if (f.sip === "1" && n !== 1) return false;
+          if (f.sip === "2" && (n < 2 || n > 5)) return false;
+          if (f.sip === "6" && n < 6) return false;
+          if (f.son === "30" && d(c) > 30) return false;
+          if (f.son === "30+" && (d(c) <= 30 || d(c) > 90)) return false;
+          if (f.son === "90+" && d(c) <= 90) return false;
+          if (f.loy === "gift" && !loyGiftDue(c)) return false;
+          return true;
+        });
+        const by = { spent: (a, b) => b.spent - a.spent, visits: (a, b) => b.visits - a.visits, name: (a, b) => a.name.localeCompare(b.name, "tr") }[f.sort];
+        return by ? rows.sort(by) : rows;
+      }
+      function custFilterBar() {
+        const f = S.cf || {},
+          any = Object.entries(f).some(([k, v]) => v && k !== "sort"),
+          n = custFilter(custRows(S.cq)).length;
+        return `<div class="cfbar">${Object.entries(CF)
+          .map(([k, o]) => `<select class="sel ${f[k] && k !== "sort" ? "on" : ""}" data-act="cf" data-k="${k}" aria-label="${o[0][1]}">${o.map(([v, t]) => `<option value="${v}" ${(f[k] || "") === v || (!f[k] && k === "sort" && v === "last") ? "selected" : ""}>${t}</option>`).join("")}</select>`)
+          .join("")}<span class="hint" id="cfcount">${n} müşteri</span>${any ? '<button class="linkbtn" data-act="cfClear">Filtreleri temizle</button>' : ""}</div>`;
       }
 
       function loyDots(c) {
@@ -9528,7 +9575,7 @@
         modal(`<h2>${out ? "Kasadan para çıkışı" : "Kasaya para girişi"}</h2>
        <div class="tf2">${fld("km-a", "Tutar (₺)", `<input id="km-a" class="num" type="number" min="0">`)}${fld("km-w", "Neden", sel("km-w", out ? ["Malzeme / ekmek alımı", "Personel maaşı", "Kurye benzin", "Personel avansı", "Bahşiş dağıtımı", "Bankaya yatırıldı", "Diğer"] : ["Bozuk para eklendi", "Sermaye / işletme sahibi koydu", "Bankadan çekildi", "Diğer gelir (satış dışı)", "Diğer"], ""))}</div>
        ${fld("km-n", "Not", `<input id="km-n" placeholder="Örn. Has Fırın, 40 ekmek">`)}
-       ${out ? `<label class="check"><input type="checkbox" id="km-g" checked> Giderlere de ekle</label>${fld("km-c", "Gider kategorisi", sel("km-c", GCATS, "Malzeme"))}` : ""}
+       ${out ? `<label class="check"><input type="checkbox" id="km-g" checked> Giderlere de ekle <small class="hint">(Giderler'e ayrıca yazmanıza gerek yok)</small></label>${fld("km-c", "Gider kategorisi", sel("km-c", GCATS, "Malzeme"))}` : ""}
        <button class="btn pri" data-act="kasaMoveDo" data-t="${t}">Kaydet</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
         setTimeout(() => $("#km-a")?.focus(), 30);
       }
@@ -9812,9 +9859,11 @@
         <div class="gform"><div class="field"><label class="lbl" for="g-amt">Tutar (₺)</label><input id="g-amt" class="num" type="number" min="0" placeholder="0"></div>
         <div class="field"><div class="split"><label class="lbl" for="g-cat">Kategori</label><button class="linkbtn" data-act="gcatNew">+ Yeni kategori</button></div><select id="g-cat" class="sel">${GCATS.map(c => `<option ${c === S.gcatSel ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div>
         <div class="field"><label class="lbl" for="g-date">Tarih</label><input id="g-date" type="date" value="${T0}"></div>
+        <div class="field"><label class="lbl" for="g-pay">Nasıl ödendi?</label><select id="g-pay" class="sel"><option value="banka">Kart / banka / havale</option><option value="kasa" ${KASA.open ? "" : "disabled"}>Kasadan nakit${KASA.open ? "" : " (kasa kapalı)"}</option></select></div>
         <div class="field wide2"><label class="lbl" for="g-note">Not</label><input id="g-note" placeholder="Örn. Ekim faturası"></div>
         <div class="field"><span class="lbl">Fiş / fatura</span><label class="filebtn" for="g-file">${IC.clip}<span id="g-fname">Fotoğraf veya dosya ekle</span></label><input id="g-file" type="file" accept="image/*,application/pdf" data-act="gfileNew" hidden></div>
-        <button class="btn pri" data-act="addGider" style="align-self:end">Ekle</button></div></section>
+        <button class="btn pri" data-act="addGider" style="align-self:end">Ekle</button></div>
+        <p class="hint" style="margin:6px 0 0">💡 Her gideri <b>bir kez</b> yazın. “Kasadan nakit” seçilirse para Kasa'dan da kendiliğinden düşer. Kasa'da “Para çıkışı” ile yazılan gider de buraya kendiliğinden gelir — ikinci kez eklemeyin.</p></section>
        <div class="panels" style="margin-bottom:16px">
         <section class="panel"><div class="split"><h3>Yaklaşan ödemeler</h3><button class="btn" data-act="remModal">${IC.plus} Hatırlatıcı</button></div>
          ${
@@ -9836,7 +9885,7 @@
                `<div class="bar"><span>${k}</span><span class="tr"><i style="width:${(v / mx) * 100}%"></i></span><span class="v num">${fmt(v)}</span></div>`,
            )
            .join("")}</section></div>
-       <div class="wrapx"><table class="mtable"><thead><tr><th>Tarih</th><th>Kategori</th><th>Not</th><th>Fiş</th><th class="r">Tutar</th><th></th></tr></thead><tbody>${list.map(g => `<tr><td class="num">${dShort(g.date)}</td><td><span class="chip">${g.cat}</span></td><td class="hint">${esc(g.note)}</td><td>${g.file ? `<button class="fisbtn" data-act="viewFis" data-id="${g.id}" title="${esc(g.file.name)}">${g.file.img ? `<img src="${g.file.url}" alt="Fiş">` : IC.clip}<span>Fişi gör</span></button>` : `<label class="filebtn sm" for="gf-${g.id}">${IC.clip}<span>Ekle</span></label><input id="gf-${g.id}" type="file" accept="image/*,application/pdf" data-act="gfile" data-id="${g.id}" hidden>`}</td><td class="r num">${fmt(g.amt)}</td><td class="r nowrap"><button class="btn ghost sm" data-act="gEdit" data-id="${g.id}">Düzenle</button><button class="btn ghost sm" data-act="gDel" data-id="${g.id}">Sil</button></td></tr>`).join("")}</tbody></table></div>`;
+       <div class="wrapx"><table class="mtable"><thead><tr><th>Tarih</th><th>Kategori</th><th>Not</th><th>Fiş</th><th class="r">Tutar</th><th></th></tr></thead><tbody>${list.map(g => `<tr><td class="num">${dShort(g.date)}</td><td><span class="chip">${g.cat}</span>${kasaAllMoves().some(m => m.gid === g.id) ? ' <span class="chip ok" title="Kasadan nakit ödendi; kasa hareketlerinde de görünür">kasadan</span>' : ""}</td><td class="hint">${esc(g.note)}</td><td>${g.file ? `<button class="fisbtn" data-act="viewFis" data-id="${g.id}" title="${esc(g.file.name)}">${g.file.img ? `<img src="${g.file.url}" alt="Fiş">` : IC.clip}<span>Fişi gör</span></button>` : `<label class="filebtn sm" for="gf-${g.id}">${IC.clip}<span>Ekle</span></label><input id="gf-${g.id}" type="file" accept="image/*,application/pdf" data-act="gfile" data-id="${g.id}" hidden>`}</td><td class="r num">${fmt(g.amt)}</td><td class="r nowrap"><button class="btn ghost sm" data-act="gEdit" data-id="${g.id}">Düzenle</button><button class="btn ghost sm" data-act="gDel" data-id="${g.id}">Sil</button></td></tr>`).join("")}</tbody></table></div>`;
       }
 
       function remModal() {
@@ -10249,13 +10298,13 @@
           ) => `<div class="qrcard ${main ? "main" : ""}" id="qc-${id}"><div class="qrbrand">${esc(S.rname)}<b>.</b></div><div class="qrbox">${qrSvg(txt, 220)}</div><b class="qrt">${esc(title)}</b><span class="purl num">${esc(txt)}</span>
          <div class="row qract"><button class="btn sm" data-act="qrPng" data-id="${id}">PNG indir</button><button class="btn sm ghost" data-act="qrPrint" data-id="${id}">${IC.print}Yazdır</button>${main ? "" : `<button class="btn sm ghost" data-act="qrDel" data-id="${id}" aria-label="Sil">${IC.trash}</button>`}</div></div>`;
           body = `<section class="panel"><h3>Genel menü QR</h3><p class="hint" style="margin:0">Masalara ve vitrine konacak tek QR. Basmadan önce birkaç telefonla deneyin, en az 3×3 cm basın.</p>
-        <div class="gform"><div class="field wide2"><label class="lbl" for="qrbase">Menü adresi</label><input id="qrbase" value="${esc(menuUrl)}" placeholder="https://menu.restoraniniz.com" data-act="qrBase"><small class="hint">Restoranın menü sitesinin adresi. Adres yazılınca QR kodu oluşur.</small></div></div>
+        <div class="gform"><div class="field wide2"><label class="lbl" for="qrbase">Menü adresi</label><input id="qrbase" value="${esc(menuUrl)}" placeholder="https://menu.restoraniniz.com" data-act="qrBase">${saveBtns("qrbase")}<small class="hint">Restoranın menü sitesinin adresi. Adres yazılınca QR kodu oluşur.</small></div></div>
         <div class="qrpair"><div class="qrgrid one">${menuUrl ? card("menu", "Genel menü", menuUrl, true) : '<div class="qrcard main qrempty"><b class="qrt">QR henüz yok</b><span class="hint">Yukarıya menü adresini yazın.</span></div>'}</div><div class="qrprev"><span class="lbl">QR okutulunca açılan menü</span>${qrPhone()}<button class="btn" data-act="goQrMenu">Fotoğraf ve açıklama: Menü ve Fiyatlar → ürünü “Düzenle”</button></div></div></section>
         <section class="panel"><h3>Masadan QR sipariş</h3><p class="hint" style="margin:0">Misafir masadaki QR'dan sipariş verip öder. Sahte veya fazladan siparişe karşı garson onayı ve masa başı sınır kullanılır.</p>
         <label class="tg"><button class="switch ${QRORD.on ? "on" : ""}" role="switch" aria-checked="${QRORD.on}" data-act="qrOrdSet" data-k="on" aria-label="QR sipariş açık"></button><span>QR'dan sipariş alınsın</span></label>
         <label class="tg"><button class="switch ${QRORD.approve ? "on" : ""}" role="switch" aria-checked="${QRORD.approve}" data-act="qrOrdSet" data-k="approve" aria-label="Garson onayı"></button><span>Garson onaylamadan mutfağa gitmesin <small class="hint">(önerilir)</small></span></label>
         <label class="tg"><button class="switch ${QRORD.onePending ? "on" : ""}" role="switch" aria-checked="${QRORD.onePending}" data-act="qrOrdSet" data-k="onePending" aria-label="Tek bekleyen sipariş"></button><span>Bir masada aynı anda tek onay bekleyen sipariş</span></label>
-        <div class="gform"><div class="field"><label class="lbl" for="qr-max">Tek siparişte en fazla ürün</label><input id="qr-max" class="num" type="number" min="1" max="99" value="${QRORD.maxItems}" data-act="qrMax"></div></div></section>
+        <div class="gform"><div class="field"><label class="lbl" for="qr-max">Tek siparişte en fazla ürün</label><input id="qr-max" class="num" type="number" min="1" max="99" value="${QRORD.maxItems}" data-act="qrMax">${saveBtns("qr-max")}</div></div></section>
         <section class="panel"><h3>QR oluştur</h3><p class="hint" style="margin:0">Herhangi bir bağlantı veya metin için QR: Instagram, Google yorum, Wi-Fi şifresi, kampanya sayfası.</p>
         <div class="gform"><div class="field"><label class="lbl" for="qrt">Başlık</label><input id="qrt" placeholder="ör. Instagram"></div>
         <div class="field wide2"><label class="lbl" for="qrx">Bağlantı veya metin</label><input id="qrx" placeholder="https://instagram.com/nazura"></div></div>
@@ -10339,7 +10388,8 @@
           <div class="gform">${num("min", "Minimum sipariş", 5)}${num("fee", "Teslimat ücreti", 5)}${num("free", "Şu tutarın üstü ücretsiz (0 = yok)", 10)}</div>
           <div class="gform"><div class="field"><label class="lbl" for="onl-open">Sipariş başlangıç</label><input id="onl-open" type="time" value="${ONL.open}" data-act="onlSet" data-k="open"></div>
           <div class="field"><label class="lbl" for="onl-close">Sipariş bitiş</label><input id="onl-close" type="time" value="${ONL.close}" data-act="onlSet" data-k="close"></div>
-          <div class="field"><label class="lbl" for="onl-eta">Tahmini teslim</label><input id="onl-eta" value="${esc(ONL.eta)}" maxlength="20" placeholder="30–45 dk" data-act="onlSet" data-k="eta"></div></div></div>
+          <div class="field"><label class="lbl" for="onl-eta">Tahmini teslim</label><input id="onl-eta" value="${esc(ONL.eta)}" maxlength="20" placeholder="30–45 dk" data-act="onlSet" data-k="eta"></div></div>
+          <div class="row savebtns"><button class="btn sm pri" data-act="panelSave">Kaydet</button></div></div>
          <div class="onl-card"><h4><i>2</i> Ödeme ve güvenlik</h4>
           <div class="field"><span class="lbl">Müşteri nasıl ödeyebilir?</span><div class="row">${pay("online", "Online (kart)")}${pay("kapida_nakit", "Kapıda nakit")}${pay("kapida_kart", "Kapıda kart")}</div></div>
           ${onlSafePanel()}</div>
@@ -10354,7 +10404,7 @@
         const ap = (k, n, h) =>
           `<div class="dev"><div class="split"><h3>${n}</h3>${st(I[k].on, "Başvuru gerekli")}</div><div class="hint">${h}</div>${S.clean ? "" : `${testLine(k)}<div class="row"><button class="btn ghost" data-act="intToggle" data-k="${k}">${I[k].on ? "Bağlantıyı kes (demo)" : "Bağlandı olarak işaretle (demo)"}</button></div>`}</div>`;
         return onlPanel() + `<section class="panel" style="margin-bottom:14px"><h3>Platform komisyonları</h3><p class="hint" style="margin:0">Yemek uygulamaları her siparişten komisyon alır. Sözleşmenizdeki oranı yazın; raporlarda ciro, komisyon ve restorana kalan tutar ayrı görünür. Oran değişirse eski siparişler kendi oranıyla kalır.</p>
-        <div class="gform">${APPCH.map(k => `<div class="field"><label class="lbl" for="cm-${k}">${CH[k].n} (%)</label><input id="cm-${k}" class="num" type="number" min="0" max="60" step="0.5" value="${I.comm?.[k] ?? 0}" data-act="commSet" data-k="${k}"></div>`).join("")}</div></section>
+        <div class="gform">${APPCH.map(k => `<div class="field"><label class="lbl" for="cm-${k}">${CH[k].n} (%)</label><input id="cm-${k}" class="num" type="number" min="0" max="60" step="0.5" value="${I.comm?.[k] ?? 0}" data-act="commSet" data-k="${k}"></div>`).join("")}</div><div class="row savebtns"><button class="btn sm pri" data-act="panelSave">Kaydet</button></div></section>
         <p class="hint" style="margin:0 0 14px">Her kartta “Test et” bağlantıyı dener ve sonucu yazar: bağlı mı, değilse ne yapmalı. ÖKC ve e-Arşiv “Kasa ve ÖKC” sekmesinde. ${S.clean ? "" : "Demo: bağlantılar taklit edilir. "}Canlı sistemde her platformun resmi API erişimi gerekir; erişim gelince siparişler ana sayfaya otomatik düşer, fiyat ve “ürün kapandı” bilgisi platformlara otomatik gider.</p>
        <div class="devs"><div class="dev"><div class="split"><h3>Trendyol Yemek</h3>${st(I.trendyol.on)}</div><div class="hint">Partner paneli → Hesap Bilgilerim → Entegrasyon Bilgileri'ndeki bilgileri girin.</div>
         ${fld("it-sid", "Satıcı ID", inp("it-sid", I.trendyol.sid, 'class="num"'))}${fld("it-key", "API Key", inp("it-key", I.trendyol.key))}${fld("it-sec", "API Secret", `<input id="it-sec" type="password" value="${esc(I.trendyol.sec)}">`)}<button class="btn pri" data-act="intTy">Kaydet ve test et</button>${testLine("trendyol")}</div>
@@ -10456,7 +10506,7 @@
 
       function islBody() {
         return `<section class="panel"><h3>İşletme bilgisi</h3><p class="hint" style="margin:0">Bu ad menüde, adisyonda ve QR kartlarında görünür.</p>
-        <div class="field" style="max-width:420px"><label class="lbl" for="wz-name">Restoran adı</label><input id="wz-name" value="${esc(S.rname)}" data-act="wzName"></div></section>${masaUI()}
+        <div class="field" style="max-width:420px"><label class="lbl" for="wz-name">Restoran adı</label><input id="wz-name" value="${esc(S.rname)}" data-act="wzName">${saveBtns("wz-name")}</div></section>${masaUI()}
         ${twaitUI()}
         <section class="panel"><h3>Fiyat kuralı</h3><p class="hint" style="margin:0">Food cost %${SET.fc} · uygulamalara +%${SET.app} · ${SET.step} ₺ yuvarlama. Salon ve uygulama fiyatları bu kurala göre önerilir.</p><button class="btn" data-act="nav" data-v="menu" style="justify-self:start">Menü ve fiyatlara git</button></section>`;
       }
@@ -11309,11 +11359,11 @@
         ${tg("autoPaid", "Online ödenen sipariş garson onayı beklemeden mutfağa gitsin")}
         ${tg("callOn", "QR menüde “Garson çağır” butonu")}
         ${tg("notifyOpen", "Masada QR menü açılınca garsona bildirim", "(aynı telefondan 2 saatte bir)")}
-        <div class="gform"><div class="field"><label class="lbl" for="qr-tot">Tek QR siparişte en fazla tutar (₺, 0 = sınırsız)</label><input id="qr-tot" class="num" type="number" min="0" step="50" value="${QRORD.maxTotal}" data-act="qrTot"></div>
+        <div class="gform"><div class="field"><label class="lbl" for="qr-tot">Tek QR siparişte en fazla tutar (₺, 0 = sınırsız)</label><input id="qr-tot" class="num" type="number" min="0" step="50" value="${QRORD.maxTotal}" data-act="qrTot">${saveBtns("qr-tot")}</div>
         </div></section>
         <section class="panel" style="margin-top:14px"><h3>Google yorum linki</h3>
         <p class="hint" style="margin:0 0 8px">QR menüde ve sipariş sonrası ekranda misafire <b>“Bizi Google'da değerlendirin”</b> butonu çıkar. Linki almak için: Google İşletme Profili → <b>“Yorum iste”</b> → linki kopyalayın. Yorum karşılığı hediye/indirim vermek Google kurallarına aykırıdır.</p>
-        <div class="gform"><div class="field wide2"><label class="lbl" for="qr-rev">Link</label><input id="qr-rev" value="${esc(QRORD.reviewUrl)}" placeholder="https://g.page/r/…/review" data-act="qrRev"></div></div></section>`;
+        <div class="gform"><div class="field wide2"><label class="lbl" for="qr-rev">Link</label><input id="qr-rev" value="${esc(QRORD.reviewUrl)}" placeholder="https://g.page/r/…/review" data-act="qrRev">${saveBtns("qr-rev", QRORD.reviewUrl ? "Linki sil" : "")}</div></div></section>`;
       }
 
       // Menü ve QR → her masaya kendi QR kartı (yazdır)
@@ -11754,6 +11804,7 @@
         if (
           [
             "cq",
+            "cf",
             "cmq",
             "sq",
             "courier",
@@ -11826,7 +11877,8 @@
         if (b.id === "pf-price") b.dataset.touched = "1";
         if (a === "cq") {
           S.cq = b.value;
-          $("#custtable").innerHTML = custTable(custRows(S.cq));
+          $("#custtable").innerHTML = custTable(custFilter(custRows(S.cq)));
+          if ($("#cfcount")) $("#cfcount").textContent = custFilter(custRows(S.cq)).length + " müşteri";
         }
         if (a === "cmq") {
           $("#cmlist").innerHTML = clistHTML(b.value);
@@ -12038,6 +12090,7 @@
           QRORD.reviewUrl = v;
           act("Google yorum linki", v ? "eklendi" : "kaldırıldı", "", "Ayarlar");
           toast(v ? "Google yorum butonu QR menüye eklendi" : "Google yorum butonu kaldırıldı");
+          render();
         }
         if (a === "qrMax") {
           QRORD.maxItems = Math.max(1, Math.min(99, Math.round(+b.value || 15)));
@@ -12279,6 +12332,11 @@
           toast(`Saklama süresi: ${KVKK.keep} yıl`);
         }
         if (a === "cbCalc") cbCalc();
+        if (a === "cf") {
+          S.cf = { ...(S.cf || {}), [b.dataset.k]: b.value };
+          render();
+          return;
+        }
         if (a === "qrPhoto") {
           const f = b.files && b.files[0];
           b.value = "";
@@ -14168,16 +14226,25 @@
               $("#g-amt").focus();
               return;
             }
-            GIDER.push({
+            const gd = {
               id: ++GID,
               cat: $("#g-cat").value,
               amt,
               date: $("#g-date").value || T0,
               note: $("#g-note").value.trim(),
               file: S.newFile || null,
-            });
+            };
+            GIDER.push(gd);
             S.newFile = null;
-            toast(`${$("#g-cat").value}: ${fmt(amt)} eklendi`);
+            // Kasadan nakit ödendiyse kasa hareketi de kendiliğinden yazılır (iki yere ayrı ayrı yazılmasın)
+            const fromKasa = $("#g-pay")?.value === "kasa" && KASA.open;
+            if (fromKasa) {
+              const mv = { t: now(), type: "out", amt, why: "Gider: " + gd.cat, note: gd.note, u: S.user.n, gid: gd.id };
+              kasaMid(mv);
+              KASA.moves.push(mv);
+            }
+            act("Gider eklendi", `${gd.cat} · ${fmt(amt)}${fromKasa ? " · kasadan nakit" : ""}${gd.note ? " · " + gd.note : ""}`, "", "Kasa ve gider");
+            toast(`${$("#g-cat").value}: ${fmt(amt)} eklendi${fromKasa ? " · kasadan düşüldü" : ""}`);
             break;
           }
           case "delGider": {
@@ -15575,6 +15642,15 @@
             if (i < 0) return;
             if (why.length < 3) return ($("#gd-err").textContent = "Silme nedenini yazın.");
             const [g] = GIDER.splice(i, 1);
+            // kasadan ödenmiş gider silinince kasa hareketi de silinir (para kasaya geri sayılır)
+            const m = kasaAllMoves().find(x => x.gid === g.id);
+            if (m) {
+              kasaHistAdj(m, -1);
+              [KASA.moves, KASA.past || []].forEach(a => {
+                const j = a.indexOf(m);
+                if (j >= 0) a.splice(j, 1);
+              });
+            }
             act("Gider silindi", `${fmt(g.amt)} · ${g.cat} · ${dShort(g.date)}${g.note ? " · " + g.note : ""} · Neden: ${why}`, "", "Kasa ve gider");
             modal("");
             toast("Gider silindi");
@@ -15638,6 +15714,25 @@
           }
           case "callOk":
             S.calls = S.calls.filter(c => c.id !== +b.dataset.id);
+            break;
+          case "fieldSave":
+          case "fieldClear": {
+            const el = document.getElementById(b.dataset.for);
+            if (!el) return;
+            if (a === "fieldClear") el.value = "";
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+            if (a === "fieldSave") setTimeout(() => toast("Kaydedildi ✓"), 50);
+            return;
+          }
+          // Bir karttaki tüm alanları kaydet (alanlar zaten değişince kaydolur; düğme güven için)
+          case "panelSave": {
+            const box = b.closest(".onl-card, section");
+            box?.querySelectorAll("input[data-act], select[data-act], textarea[data-act]").forEach(el => el.type !== "checkbox" && el.dispatchEvent(new Event("change", { bubbles: true })));
+            setTimeout(() => toast("Kaydedildi ✓"), 50);
+            return;
+          }
+          case "cfClear":
+            S.cf = { sort: S.cf?.sort };
             break;
           case "themeSet":
             S.theme = b.dataset.k === "dark" ? "dark" : "light";
