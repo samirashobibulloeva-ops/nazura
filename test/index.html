@@ -82,6 +82,8 @@
     js/actions/courier.js      Кнопки курьера.
     js/actions/extras.js       Paket 15 düğmeleri: masa bildirimleri, renk, WhatsApp şablonları, numara engelleme, masa QR yazdırma,
     js/actions/auth.js         Yönetici e-posta hesabı (Supabase Auth) — Adım 1.
+    js/actions/team.js         Personel telefonları — Adım 2, 3, 4 (ana cihaz tarafı).
+    js/actions/remote.js       Personel telefonu ekranı (garson / kurye / mutfak).
 
   ЗАПУСК
     js/main.js                 Запуск: загрузка сохранённых данных, часы, статус интернета.
@@ -4227,6 +4229,19 @@
       .alertbox{display:grid;gap:12px;justify-items:stretch;text-align:left}.alertbox h2{margin:0}.alertic{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:22px;background:color-mix(in srgb,var(--warn,#e9b44c) 25%,var(--bg));color:var(--warn,#b07a10)}
       .authlogin{margin-top:10px;text-align:center}.ok:empty{display:none}.ok{color:var(--ok);font-size:14px}
       .notice.warn{background:color-mix(in srgb,var(--warn,#e9b44c) 18%,var(--bg));border:1px solid color-mix(in srgb,var(--warn,#e9b44c) 60%,transparent);border-radius:12px;padding:10px 12px}
+      /* Personel telefonu ekranı */
+      body.remote-on{background:var(--bg)}
+      .rm-wrap{max-width:560px;margin:0 auto;padding:12px 12px 40px;display:grid;gap:10px}
+      .rm-head{display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:2;border-bottom:1px solid var(--line)}
+      .rm-h{margin:10px 0 0;font-size:16px;display:flex;gap:6px;align-items:center}
+      .rm-card{border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:8px;background:var(--panel,var(--bg))}
+      .rm-card.hot{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+      .rm-card .btn{min-height:52px;font-size:16px}
+      .rm-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.rm-top b{font-size:17px}
+      .rm-name{font-weight:600}.rm-addr,.rm-tel{display:block;font-size:15px;color:var(--fg);text-decoration:none;padding:6px 10px;border-radius:10px;background:var(--accent-soft)}
+      .rm-items{font-size:14px;line-height:1.5}.rm-note{font-size:14px;color:var(--warn,#b07a10)}.rm-pay{font-size:15px}
+      .rm-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.btn.alt{filter:brightness(.92)}
+      .btn.wait{opacity:.6}.rm-foot{display:flex;justify-content:space-between;margin-top:16px}
     </style>
   </head>
   <body>
@@ -5048,6 +5063,7 @@
           return true;
         }
         toast(`${oTitle(o)}: ${STL[st]}`);
+        if (typeof teamStage === "function") teamStage(o, st); // personel telefonlarına bildirim
         return true;
       }
 
@@ -6108,6 +6124,7 @@
             S.calls = S.calls.filter(c => !(c.table === e.table && c.kind === e.kind));
             S.calls.unshift({ id: e.id, table: e.table, kind: e.kind, t });
             act(e.kind === "call" ? "Garson çağrıldı" : "QR menü açıldı", "Masa " + e.table, "", "Sipariş", "Misafir (QR)");
+            if (e.kind === "call" && typeof teamCall === "function") teamCall(e.table);
           });
           const c = list.find(e => e.kind === "call");
           toast(c ? `🔔 Masa ${c.table} garson çağırıyor` : `Masa ${list.at(-1).table}'te menü açıldı`);
@@ -6180,7 +6197,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612041950";
+      const APP_BUILD = "202612042010";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -10380,7 +10397,7 @@
           kur: vWizard,
           isl: () => islBody() + stockPanel() + colorPanel(),
           menu: () => katUI() + qrSetBody(),
-          yetki: () => yetkiBody(false),
+          yetki: () => teamPanel() + yetkiBody(false),
           kasa: kasaBody,
           dev: vDev,
           ent: entBody,
@@ -16312,6 +16329,547 @@
         box.className = "authlogin";
         box.innerHTML = `<button class="linkbtn" data-act="authOpen" data-m="in">Yeni cihaz mı? Yönetici e-postasıyla giriş</button>`;
         $("#pinerr").after(box);
+      })();
+    </script>
+
+    <!-- ============================== js/actions/team.js ============================== -->
+    <script>
+      // Personel telefonları — Adım 2, 3, 4 (ana cihaz tarafı).
+      // Ana cihaz (kasadaki Nazura) her şeyin aslını tutar:
+      //   * garson / kurye / mutfak telefonlarının göreceği ekranı sunucuya yayınlar (3 sn'de bir, değiştiyse),
+      //   * telefonlardan gelen düğmeleri ("yola çıktım", "teslim ettim", "hazır") uygular,
+      //   * sipariş hazır olunca / masa garson çağırınca ilgili telefona bildirim gönderir.
+      // Telefonlar menüye, kasaya, raporlara erişemez; sadece kendi işlerini görür.
+
+      const TEAM_ROLES = { garson: "Garson", kurye: "Kurye", mutfak: "Mutfak" };
+      const TEAM = { devs: null, err: "", busy: false, lastHash: "", pushOk: null };
+
+      // ---------- Canlı ekran (telefonlara giden özet) ----------
+      function teamLive() {
+        const open = S.orders.filter(o => o.status === "acik" && o.stage !== "yeni");
+        const kurye = open
+          .filter(o => online(o) && ["alindi", "hazirlaniyor", "hazir", "kuryede"].includes(o.stage))
+          .map(o => {
+            const own = ["whatsapp", "telefon"].includes(o.channel);
+            return {
+              oid: o.id,
+              code: o.code || "#" + o.id,
+              ch: CH[o.channel]?.n || "",
+              name: o.custId ? C(o.custId)?.name || o.customer?.name || "" : o.customer?.name || "",
+              phone: own ? o.customer?.phone || "" : "", // platformlar numarayı gizler
+              address: o.customer?.address || "",
+              note: o.note || "",
+              total: net(o),
+              pay: o.pay || "",
+              late: lateSum(o) || 0,
+              stage: o.stage,
+              courier: o.courier || "",
+              items: o.items.map(i => i.qty + "× " + iName(i)),
+            };
+          });
+        const garson = [
+          ...S.calls.filter(c => c.kind === "call").map(c => ({ type: "call", table: String(c.table), t: c.t })),
+          ...open
+            .filter(o => o.channel === "masa" && o.items.some(i => i.sent))
+            .map(o => ({
+              type: "masa",
+              oid: o.id,
+              table: String(o.table),
+              waiter: o.by || "",
+              stage: o.stage,
+              ready: o.items.filter(i => i.sent && i.ready && o.stage === "hazir").map(i => i.qty + "× " + iName(i)),
+              cooking: o.items.filter(i => i.sent && !i.ready).map(i => i.qty + "× " + iName(i)),
+              total: net(o),
+            })),
+        ];
+        const mutfak = kitchenQueue().map(q => ({
+          oid: q.o.id,
+          title: q.o.channel === "masa" ? "Masa " + q.o.table : (q.o.code || "#" + q.o.id) + " · " + (CH[q.o.channel]?.n || ""),
+          since: q.since,
+          items: q.items.map(i => ({ n: i.qty + "× " + iName(i), mods: i.mods?.length ? iMods(i) : "", note: i.note || "" })),
+        }));
+        return { rname: S.rname || "Nazura", kurye, garson, mutfak };
+      }
+
+      async function teamTick() {
+        if (!srvReady() || TEAM.busy) return;
+        TEAM.busy = true;
+        try {
+          const d = teamLive(),
+            h = JSON.stringify(d);
+          if (h !== TEAM.lastHash || now() - (TEAM.lastPut || 0) > 60000) {
+            await srvRpc("nazura_live_put", { p_key: SRV.sync, p_data: { ...d, at: now() } });
+            TEAM.lastHash = h;
+            TEAM.lastPut = now();
+          }
+          const cmds = await srvRpc("nazura_cmds", { p_key: SRV.sync });
+          for (const c of cmds || []) {
+            const res = teamApply(c);
+            await srvRpc("nazura_cmd_done", { p_key: SRV.sync, p_id: c.id, p_result: res });
+          }
+          if (cmds?.length) {
+            TEAM.lastHash = ""; // hemen yeni ekranı yayınla
+            if (S.user) render();
+            persist();
+          }
+          TEAM.err = "";
+        } catch (e) {
+          TEAM.err = /function|schema/.test(e.message) ? "Sunucu kurulumu eski (kurulum.sql v6)" : "";
+        } finally {
+          TEAM.busy = false;
+        }
+      }
+      setInterval(teamTick, 3000);
+
+      // Telefondan gelen düğme → ana cihazda işlem (kim yaptıysa İşlem geçmişine onun adıyla yazılır)
+      function teamApply(c) {
+        const o = S.orders.find(x => x.id === +c.data?.oid),
+          who = c.staff + " (telefon)";
+        const asUser = fn => {
+          const prev = S.user;
+          S.user = STAFF.find(s => s.n === c.staff) || { n: who, role: c.role };
+          try {
+            return fn();
+          } finally {
+            S.user = prev;
+          }
+        };
+        if (c.kind === "callok") {
+          S.calls = S.calls.filter(x => String(x.table) !== String(c.data?.table));
+          act("Garson çağrısı karşılandı", "Masa " + c.data?.table, "", "Sipariş", who);
+          return "ok";
+        }
+        if (!o || o.status !== "acik") return "Sipariş bulunamadı veya kapandı";
+        if (c.role === "kurye") {
+          if (!online(o)) return "Paket sipariş değil";
+          if (o.courier && o.courier !== c.staff) return "Bu siparişi " + o.courier + " aldı";
+          if (c.kind === "take") {
+            o.courier = c.staff;
+            act("Kurye siparişi aldı", `${o.code || "#" + o.id} · ${c.staff}`, "", "Kurye", who);
+            return "ok";
+          }
+          if (c.kind === "onway") {
+            o.courier = c.staff;
+            return asUser(() => (setStage(o, "kuryede") ? "ok" : "Sipariş henüz hazır değil"));
+          }
+          if (c.kind === "deliver") {
+            if (o.stage !== "kuryede") return "Önce “Yola çıktım”";
+            if (o.pay !== "Online" || lateSum(o) > 0) o.collect = c.data?.pay === "Kart" ? "Kart" : "Nakit";
+            return asUser(() => (setStage(o, "teslim") ? "ok" : "Olmadı"));
+          }
+        }
+        if (c.role === "mutfak" && c.kind === "ready") return asUser(() => (setStage(o, "hazir") ? "ok" : "Olmadı"));
+        if (c.role === "garson" && c.kind === "served" && o.channel === "masa") return asUser(() => (setStage(o, "servis") ? "ok" : "Olmadı"));
+        return "Bu işlem için yetki yok";
+      }
+
+      // ---------- Bildirimler ----------
+      async function teamNotify(role, staff, title, body, tag) {
+        if (!srvReady()) return;
+        try {
+          let n = await srvRpc("nazura_notify", { p_key: SRV.sync, p_role: role, p_staff: staff || "", p_title: title, p_body: body || "", p_tag: tag || "" });
+          // o kişinin telefonu bağlı değilse aynı roldeki herkese
+          if (!n && staff) n = await srvRpc("nazura_notify", { p_key: SRV.sync, p_role: role, p_staff: "", p_title: title, p_body: body || "", p_tag: tag || "" });
+          if (n) await teamPushSend();
+        } catch (e) {}
+      }
+      async function teamPush(action) {
+        const r = await fetch(SRV.url.replace(/\/$/, "") + "/functions/v1/nazura-push", {
+          method: "POST",
+          headers: { apikey: SRV.key, "Content-Type": "application/json" },
+          body: JSON.stringify({ key: SRV.sync, action }),
+        });
+        const b = await r.json().catch(() => null);
+        if (!r.ok) throw new Error(b?.error || (r.status === 404 ? "no_function" : "HTTP " + r.status));
+        return b;
+      }
+      const teamPushSend = () => teamPush("send").catch(() => {});
+
+      // sipariş durumu değişince (setStage'den çağrılır)
+      function teamStage(o, st) {
+        if (st !== "hazir") return;
+        TEAM.lastHash = "";
+        if (online(o)) {
+          teamNotify("kurye", o.courier || "", `🛵 Sipariş hazır · ${o.code || "#" + o.id}`, [o.customer?.address, fmt(net(o)) + " · " + (o.pay || "")].filter(Boolean).join(" · "), "o" + o.id);
+        } else if (o.channel === "masa") {
+          teamNotify("garson", o.by || "", `🍽️ Masa ${o.table} hazır`, "Servise alın: " + o.items.filter(i => i.sent && i.ready).map(i => i.qty + "× " + iName(i)).slice(0, 6).join(", "), "m" + o.id);
+        }
+      }
+      // QR'dan "Garson çağır"
+      function teamCall(table) {
+        TEAM.lastHash = "";
+        const o = tableOrder(table) || tableOrder(+table);
+        teamNotify("garson", o?.by || "", `🔔 Masa ${table} garson çağırıyor`, "", "c" + table);
+      }
+
+      // ---------- Yönetici ekranı: Personel telefonları ----------
+      const pairUrl = code => location.origin + location.pathname + "?eslestir=" + code;
+      function teamLoad() {
+        if (!srvReady()) return;
+        srvRpc("nazura_devices", { p_key: SRV.sync })
+          .then(l => {
+            TEAM.devs = l || [];
+            TEAM.err = "";
+          })
+          .catch(e => (TEAM.err = /function|schema/.test(e.message) ? "Sunucu kurulumu eski: kurulum.sql v6'yı çalıştırın." : "Sunucuya ulaşılamadı."))
+          .finally(() => S.user && S.view === "set" && render());
+      }
+      function teamPanel() {
+        if (!srvReady())
+          return `<section class="panel"><h3>📱 Personel telefonları</h3><p class="hint" style="margin:0">Garson, kurye ve mutfak kendi telefonunda işini görür; sipariş hazır olunca telefonuna bildirim gelir. Bunun için önce <b>sunucu bağlantısı</b> açık olmalı.</p></section>`;
+        if (TEAM.devs === null && !TEAM.loading) {
+          TEAM.loading = true;
+          setTimeout(() => {
+            TEAM.loading = false;
+            teamLoad();
+          }, 0);
+        }
+        const role = r => `<span class="chip">${TEAM_ROLES[r] || r}</span>`;
+        const rows = (TEAM.devs || [])
+          .map(
+            d => `<tr><td><b>${esc(d.staff)}</b><br><small class="hint">${esc(d.name)}</small></td><td>${role(d.role)}</td>
+        <td>${d.paired ? '<span class="chip ok">Bağlı</span>' : d.code ? `<button class="btn sm" data-act="teamShow" data-code="${esc(d.code)}" data-s="${esc(d.staff)}">Kodu göster</button>` : '<span class="chip warn">Kod süresi doldu</span>'}</td>
+        <td>${d.push ? '<span class="chip ok">Açık</span>' : '<span class="chip">Kapalı</span>'}</td>
+        <td class="hint">${d.last_seen ? ago(Date.parse(d.last_seen)) : "—"}</td>
+        <td class="r nowrap">${d.paired && d.push ? `<button class="btn sm ghost" data-act="teamTest" data-s="${esc(d.staff)}" data-r="${d.role}">Deneme bildirimi</button>` : ""}<button class="btn sm ghost" data-act="teamDel" data-id="${d.id}" data-s="${esc(d.staff)}">Kaldır</button></td></tr>`,
+          )
+          .join("");
+        return `<section class="panel"><div class="split"><h3>📱 Personel telefonları</h3><div class="row"><button class="btn sm ghost" data-act="teamReload">Yenile</button><button class="btn sm pri" data-act="teamAdd">+ Telefon bağla</button></div></div>
+        <p class="hint" style="margin:0">Garson, kurye ve mutfak <b>kendi telefonunda</b> işini görür: kurye hazır paketleri, adresi ve “Yola çıktım / Teslim ettim” düğmelerini; garson hazır masaları ve “Garson çağır”ı; mutfak bekleyen siparişleri. Sipariş hazır olunca telefona <b>bildirim</b> gelir. Telefonlar kasaya, raporlara ve menüye giremez. Bu cihaz (kasa) açık ve internete bağlı olmalı.</p>
+        ${TEAM.err ? `<p class="notice warn" style="margin:0">${esc(TEAM.err)}</p>` : ""}
+        ${TEAM.devs === null ? '<p class="hint">Yükleniyor…</p>' : rows ? `<div class="wrapx"><table class="mtable"><thead><tr><th>Kişi</th><th>Rol</th><th>Durum</th><th>Bildirim</th><th>Son görülme</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty">Henüz bağlı telefon yok. “+ Telefon bağla” ile başlayın.</div>'}
+        <details class="paymore"><summary>Bildirimler çalışmıyorsa</summary><p class="hint" style="margin:0">Sunucuda bir kez <b>nazura-push</b> fonksiyonu kurulmalı (kurulum rehberindeki adımlar). Sonra: <button class="btn sm" data-act="teamPushInit">Bildirimleri hazırla / kontrol et</button>${TEAM.pushOk === true ? ' <span class="chip ok">Hazır</span>' : TEAM.pushOk ? ` <span class="chip bad">${esc(TEAM.pushOk)}</span>` : ""}</p>
+        <p class="hint" style="margin:6px 0 0"><b>iPhone</b>: bildirim için telefonda Nazura'yı Safari'de açıp <b>Paylaş → Ana Ekrana Ekle</b> yapın ve oradan açın. Android'de doğrudan çalışır.</p></details></section>`;
+      }
+      function teamPairModal(code, staff) {
+        const u = pairUrl(code);
+        modal(`<h2>${esc(staff)} · telefonu bağla</h2>
+       <ol class="hint" style="margin:0;padding-left:18px"><li><b>${esc(staff)}</b> kendi telefonunun kamerasıyla bu QR'ı okutsun.</li><li>Açılan sayfada <b>“Bu telefonu bağla”</b>ya bassın.</li><li>Sonra <b>“🔔 Bildirimleri aç”</b>a bassın.</li></ol>
+       <div class="qrbox" style="justify-self:center">${qrSvg(u, 220)}</div>
+       <p class="hint" style="margin:0;text-align:center">QR okunmazsa telefonda bu adresi açın:<br><span class="num" style="word-break:break-all">${esc(u)}</span><br>Kod: <b class="num">${esc(code)}</b> · 15 dakika geçerli</p>
+       <button class="btn pri" data-act="close">Tamam</button>`);
+      }
+
+      function teamActions(a, b) {
+        switch (a) {
+          case "teamReload":
+            TEAM.devs = null;
+            teamLoad();
+            return;
+          case "teamAdd": {
+            const ss = STAFF.filter(s => s.active !== false && TEAM_ROLES[s.role]);
+            if (!ss.length) return alertBox("Personel yok", "Önce Personel bölümünden garson, kurye veya mutfak çalışanı ekleyin.");
+            modal(`<h2>Telefon bağla</h2><p class="hint" style="margin:0">Kimin telefonu? Telefon bu kişinin rolüyle çalışır.</p>
+       ${fld("tm-s", "Çalışan", `<select id="tm-s" class="sel">${ss.map(s => `<option value="${s.id}">${esc(s.n)} · ${TEAM_ROLES[s.role]}</option>`).join("")}</select>`)}
+       ${fld("tm-n", "Telefon adı (isteğe bağlı)", `<input id="tm-n" placeholder="Örn. Emre'nin telefonu">`)}
+       <div class="err" id="tm-err"></div><button class="btn pri" data-act="teamAddDo">QR kodu oluştur</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
+            return;
+          }
+          case "teamAddDo": {
+            const s = STAFF.find(x => x.id === +$("#tm-s").value);
+            if (!s) return;
+            b.disabled = true;
+            srvRpc("nazura_device_add", { p_key: SRV.sync, p_name: $("#tm-n").value.trim() || s.n + " telefonu", p_staff: s.n, p_role: s.role })
+              .then(r => {
+                act("Personel telefonu eklendi", `${s.n} · ${TEAM_ROLES[s.role]}`, "", "Personel");
+                teamPairModal(r.code, s.n);
+                teamLoad();
+              })
+              .catch(e => {
+                b.disabled = false;
+                $("#tm-err").textContent = /function|schema/.test(e.message) ? "Sunucu kurulumu eski: kurulum.sql v6'yı çalıştırın." : e.message === "too_many" ? "En fazla 40 telefon." : "Sunucuya ulaşılamadı.";
+              });
+            return;
+          }
+          case "teamShow":
+            teamPairModal(b.dataset.code, b.dataset.s);
+            return;
+          case "teamDel":
+            modal(`<h2>Telefonu kaldır</h2><p style="margin:0"><b>${esc(b.dataset.s)}</b> adlı kişinin telefonu artık Nazura'yı açamaz ve bildirim almaz.</p><button class="btn danger solid" data-act="teamDelDo" data-id="${b.dataset.id}" data-s="${esc(b.dataset.s)}">Kaldır</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
+            return;
+          case "teamDelDo":
+            srvRpc("nazura_device_del", { p_key: SRV.sync, p_id: b.dataset.id })
+              .then(() => {
+                act("Personel telefonu kaldırıldı", b.dataset.s, "", "Personel");
+                modal("");
+                toast("Telefon kaldırıldı");
+                teamLoad();
+              })
+              .catch(() => toast("Sunucuya ulaşılamadı"));
+            return;
+          case "teamPushInit":
+            teamPush("init")
+              .then(() => {
+                TEAM.pushOk = true;
+                toast("Bildirimler hazır ✓");
+              })
+              .catch(e => {
+                TEAM.pushOk = e.message === "no_function" ? "nazura-push fonksiyonu kurulmamış" : e.message === "bad_key" ? "Anahtar uyuşmuyor" : "Hata: " + e.message;
+              })
+              .finally(() => S.user && render());
+            return;
+          case "teamTest":
+            teamNotify(b.dataset.r, b.dataset.s, "🔔 Deneme bildirimi", "Nazura bildirimleri bu telefonda çalışıyor.", "test").then(() => toast("Gönderildi: " + b.dataset.s));
+            return;
+          default:
+            return false;
+        }
+      }
+      ACTIONS.unshift(teamActions);
+    </script>
+
+    <!-- ============================== js/actions/remote.js ============================== -->
+    <script>
+      // Personel telefonu ekranı (garson / kurye / mutfak).
+      // Telefon yöneticinin gösterdiği QR ile bir kez eşleşir (?eslestir=KOD). Sonra sadece kendi işini görür:
+      // ana cihazın yayınladığı ekranı 4 sn'de bir okur, düğmeye basınca komut gönderir.
+      // Cihaz anahtarı sadece bu telefonda durur; menü, kasa, rapor bu telefona hiç gelmez.
+
+      const DKEY = SKEY + "-device";
+      const RM = { tk: null, me: null, st: null, err: "", sent: {}, seen: new Set(), first: true, timer: 0 };
+      try {
+        const d = JSON.parse(localStorage.getItem(DKEY) || "null");
+        if (d?.token) Object.assign(RM, { tk: d.token, me: d });
+      } catch (e) {}
+
+      const rmRpc = async (fn, args) => srvRpc(fn, args);
+      const rmEl = () => {
+        let el = $("#remote");
+        if (!el) {
+          el = document.createElement("div");
+          el.id = "remote";
+          document.body.insertBefore(el, $("#modal"));
+        }
+        return el;
+      };
+      const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
+      const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+      function rmStart() {
+        $("#login").hidden = true;
+        $("#app").hidden = true;
+        document.body.classList.add("remote-on");
+        rmDraw();
+        rmPoll();
+        clearInterval(RM.timer);
+        RM.timer = setInterval(rmPoll, 4000);
+        document.addEventListener("visibilitychange", () => !document.hidden && rmPoll());
+      }
+
+      async function rmPoll() {
+        if (!RM.tk) return;
+        try {
+          const st = await rmRpc("device_state", { p_token: RM.tk });
+          RM.err = "";
+          // yeni "hazır" iş geldiyse ses + titreşim (uygulama açıkken)
+          const key = x => x.type === "call" ? "c" + x.table : (x.oid || "") + ":" + (x.stage || "") + ":" + (x.ready || []).length;
+          const hot = (st.items || []).filter(x => (st.me.role === "kurye" && x.stage === "hazir") || (st.me.role === "garson" && (x.type === "call" || x.ready?.length)) || st.me.role === "mutfak");
+          const fresh = hot.filter(x => !RM.seen.has(key(x)));
+          hot.forEach(x => RM.seen.add(key(x)));
+          if (fresh.length && !RM.first) {
+            beep();
+            navigator.vibrate?.([200, 100, 200]);
+          }
+          RM.first = false;
+          RM.st = st;
+          RM.me = { ...RM.me, ...st.me };
+        } catch (e) {
+          if (e.message === "bad_device") {
+            localStorage.removeItem(DKEY);
+            RM.tk = null;
+            clearInterval(RM.timer);
+            rmEl().innerHTML = `<div class="rm-wrap"><div class="rm-card"><h2>Bu telefonun bağlantısı kaldırıldı</h2><p class="hint">Yönetici bu telefonu listeden çıkarmış. Yeniden bağlamak için yöneticiden yeni QR isteyin.</p></div></div>`;
+            return;
+          }
+          RM.err = "İnternet yok veya sunucuya ulaşılamıyor. Tekrar deneniyor…";
+        }
+        rmDraw();
+      }
+
+      const rmMoney = v => fmt(v);
+      function rmBtn(kind, data, label, cls = "pri") {
+        const k = kind + ":" + JSON.stringify(data);
+        const wait = RM.sent[k] && now() - RM.sent[k] < 15000;
+        return `<button class="btn ${cls} ${wait ? "wait" : ""}" data-act="rmCmd" data-k="${kind}" data-d='${esc(JSON.stringify(data))}' ${wait ? "disabled" : ""}>${wait ? "Gönderildi…" : label}</button>`;
+      }
+
+      function rmKurye(items) {
+        const me = RM.me.staff;
+        const card = x => {
+          const mine = x.courier === me;
+          const map = x.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.address)}` : "";
+          const cash = x.pay !== "Online" || x.late > 0;
+          let acts = "";
+          if (!x.courier) acts = rmBtn("take", { oid: x.oid }, "Ben alıyorum");
+          if (mine && x.stage === "hazir") acts = rmBtn("onway", { oid: x.oid }, "🛵 Yola çıktım");
+          if (mine && x.stage === "kuryede")
+            acts = cash
+              ? `<div class="rm-two">${rmBtn("deliver", { oid: x.oid, pay: "Nakit" }, "✓ Teslim · Nakit")}${rmBtn("deliver", { oid: x.oid, pay: "Kart" }, "✓ Teslim · Kart", "pri alt")}</div>`
+              : rmBtn("deliver", { oid: x.oid, pay: "Online" }, "✓ Teslim ettim");
+          return `<div class="rm-card ${x.stage === "hazir" ? "hot" : ""}">
+         <div class="rm-top"><b>${esc(x.code)}</b><span class="chip">${esc(x.ch)}</span><span class="chip ${x.stage === "hazir" ? "ok" : ""}">${esc(STL[x.stage] || x.stage)}</span>${x.courier ? `<span class="chip">${x.courier === me ? "Bende" : esc(x.courier)}</span>` : ""}</div>
+         ${x.name ? `<div class="rm-name">${esc(x.name)}</div>` : ""}
+         ${x.address ? `<a class="rm-addr" href="${map}" target="_blank" rel="noopener">📍 ${esc(x.address)}</a>` : ""}
+         ${x.phone ? `<a class="rm-tel" href="tel:${esc(x.phone.replace(/\s/g, ""))}">📞 ${esc(x.phone)}</a>` : ""}
+         ${x.note ? `<div class="rm-note">Not: ${esc(x.note)}</div>` : ""}
+         <div class="rm-items">${x.items.map(esc).join("<br>")}</div>
+         <div class="rm-pay"><b>${rmMoney(x.total)}</b> · ${esc(x.pay)}${x.pay === "Online" && x.late > 0 ? ` · kapıda <b>${rmMoney(x.late)}</b> alınacak` : x.pay === "Online" ? " · ödendi" : " · kapıda alınacak"}</div>
+         ${acts}</div>`;
+        };
+        const ready = items.filter(x => x.stage === "hazir" && (!x.courier || x.courier === me)),
+          road = items.filter(x => x.stage === "kuryede" && x.courier === me),
+          soon = items.filter(x => ["alindi", "hazirlaniyor"].includes(x.stage));
+        return (
+          sec("Hazır · alınacak", ready, card, "Şu an hazır paket yok.") +
+          sec("Yoldayım", road, card, "") +
+          sec("Hazırlanıyor", soon, card, "")
+        );
+      }
+      function rmGarson(items) {
+        const calls = items.filter(x => x.type === "call"),
+          ready = items.filter(x => x.type === "masa" && x.ready?.length),
+          rest = items.filter(x => x.type === "masa" && !x.ready?.length);
+        const call = x => `<div class="rm-card hot"><div class="rm-top"><b>🔔 Masa ${esc(x.table)}</b><span class="hint">${ago(x.t)}</span></div><div>Garson çağırıyor</div>${rmBtn("callok", { table: x.table }, "Gidiyorum")}</div>`;
+        const masa = x => `<div class="rm-card ${x.ready?.length ? "hot" : ""}"><div class="rm-top"><b>Masa ${esc(x.table)}</b>${x.waiter ? `<span class="chip">${x.waiter === RM.me.staff ? "Benim masam" : esc(x.waiter)}</span>` : ""}<span class="chip">${esc(STL[x.stage] || x.stage)}</span></div>
+         ${x.ready?.length ? `<div class="rm-items"><b>Hazır:</b><br>${x.ready.map(esc).join("<br>")}</div>${rmBtn("served", { oid: x.oid }, "🍽️ Servis ettim")}` : ""}
+         ${x.cooking?.length ? `<div class="rm-items hint">Mutfakta: ${x.cooking.map(esc).join(", ")}</div>` : ""}</div>`;
+        return sec("Garson çağıran masalar", calls, call, "") + sec("Hazır · servise", ready, masa, "Şu an hazır masa yok.") + sec("Diğer açık masalar", rest, masa, "");
+      }
+      function rmMutfak(items) {
+        const card = x => `<div class="rm-card"><div class="rm-top"><b>${esc(x.title)}</b><span class="hint">${ago(x.since)}</span></div>
+         <div class="rm-items">${x.items.map(i => `${esc(i.n)}${i.mods ? `<small class="hint"> · ${esc(i.mods)}</small>` : ""}${i.note ? `<br><small>Not: ${esc(i.note)}</small>` : ""}`).join("<br>")}</div>${rmBtn("ready", { oid: x.oid }, "✓ Hazır")}</div>`;
+        return sec("Bekleyen siparişler", items, card, "Mutfakta bekleyen sipariş yok.");
+      }
+      function sec(t, list, fn, empty) {
+        if (!list.length && !empty) return "";
+        return `<h3 class="rm-h">${t}${list.length ? ` <span class="chip">${list.length}</span>` : ""}</h3>${list.length ? list.map(fn).join("") : `<div class="empty">${empty}</div>`}`;
+      }
+
+      function rmDraw() {
+        const st = RM.st,
+          me = RM.me || {};
+        const pushBtn =
+          me.push || (typeof Notification !== "undefined" && Notification.permission === "granted" && RM.pushed)
+            ? '<span class="chip ok">🔔 Bildirim açık</span>'
+            : `<button class="btn sm pri" data-act="rmPush">🔔 Bildirimleri aç</button>`;
+        const body = !st
+          ? `<div class="empty">${RM.err ? esc(RM.err) : "Yükleniyor…"}</div>`
+          : me.role === "kurye"
+            ? rmKurye(st.items || [])
+            : me.role === "garson"
+              ? rmGarson(st.items || [])
+              : rmMutfak(st.items || []);
+        const old = st?.at && now() - st.at > 90000;
+        const lastBad = (st?.cmds || []).find(c => c.done && c.result && c.result !== "ok" && !RM.shown?.has(c.id));
+        if (lastBad) {
+          (RM.shown = RM.shown || new Set()).add(lastBad.id);
+          setTimeout(() => alertBox("Yapılamadı", esc(lastBad.result)), 50);
+        }
+        rmEl().innerHTML = `<div class="rm-wrap">
+        <header class="rm-head"><div><b>${esc(st?.rname || "Nazura")}</b><div class="hint">${esc(me.staff || "")} · ${TEAM_ROLES[me.role] || ""}</div></div>${pushBtn}</header>
+        ${RM.err ? `<p class="notice warn">${esc(RM.err)}</p>` : ""}
+        ${old ? `<p class="notice warn">Kasadaki Nazura ${ago(st.at)} güncellemedi: kasa kapalı veya internetsiz olabilir.</p>` : ""}
+        ${IS_TEST ? '<div class="testbar">TEST SÜRÜMÜ</div>' : ""}
+        ${body}
+        <footer class="rm-foot"><button class="linkbtn" data-act="rmHelp">Yardım</button><button class="linkbtn" data-act="rmOut">Bu telefonun bağlantısını kaldır</button></footer></div>`;
+      }
+
+      // Bildirim aboneliği
+      const b64u = s => {
+        const p = "=".repeat((4 - (s.length % 4)) % 4),
+          raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/"));
+        return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
+      };
+      async function rmPush() {
+        if (isIOS() && !isStandalone())
+          return alertBox(
+            "iPhone'da bildirim için",
+            "1) Safari'de alttaki <b>Paylaş</b> düğmesine basın<br>2) <b>Ana Ekrana Ekle</b>'yi seçin<br>3) Ana ekrandaki <b>Nazura</b> simgesinden açın<br>4) Tekrar <b>“🔔 Bildirimleri aç”</b>a basın",
+          );
+        if (!("serviceWorker" in navigator) || !("PushManager" in window)) return alertBox("Bu tarayıcı bildirim desteklemiyor", "Telefonda <b>Chrome</b> (Android) veya ana ekrana eklenmiş <b>Safari</b> (iPhone) kullanın.");
+        const key = await rmRpc("get_push_key", {}).catch(() => null);
+        if (!key) return alertBox("Bildirimler henüz hazır değil", "Yönetici kasadaki Nazura'da <b>Ayarlar → Personel → Bildirimleri hazırla</b>'ya bassın, sonra tekrar deneyin.");
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") return alertBox("İzin verilmedi", "Telefon ayarlarından bu site için bildirimlere izin verin, sonra tekrar deneyin.");
+        const reg = await navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready);
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(key) });
+        await rmRpc("device_push_sub", { p_token: RM.tk, p_sub: sub.toJSON() });
+        RM.pushed = true;
+        RM.me.push = true;
+        toast("Bildirimler açıldı ✓");
+        rmDraw();
+      }
+
+      function rmActions(a, b) {
+        switch (a) {
+          case "rmPair": {
+            const code = b.dataset.code;
+            b.disabled = true;
+            rmRpc("device_pair", { p_code: code })
+              .then(r => {
+                localStorage.setItem(DKEY, JSON.stringify(r));
+                Object.assign(RM, { tk: r.token, me: r });
+                history.replaceState(null, "", location.pathname);
+                rmStart();
+                setTimeout(() => alertBox("Telefon bağlandı ✓", `Merhaba ${esc(r.staff)}! Şimdi <b>“🔔 Bildirimleri aç”</b>a basın; sipariş hazır olunca telefonunuza bildirim gelir.`), 300);
+              })
+              .catch(e => {
+                b.disabled = false;
+                $("#rm-err").textContent = e.message === "bad_code" ? "Kod geçersiz veya süresi dolmuş (15 dk). Yöneticiden yeni QR isteyin." : "Sunucuya ulaşılamadı. İnterneti kontrol edin.";
+              });
+            return;
+          }
+          case "rmCmd": {
+            const data = JSON.parse(b.dataset.d),
+              k = b.dataset.k + ":" + b.dataset.d;
+            RM.sent[k] = now();
+            rmDraw();
+            rmRpc("device_cmd", { p_token: RM.tk, p_kind: b.dataset.k, p_data: data })
+              .then(() => setTimeout(rmPoll, 3500))
+              .catch(e => {
+                delete RM.sent[k];
+                rmDraw();
+                alertBox("Gönderilemedi", e.message === "too_many" ? "Çok sık basıldı, biraz bekleyin." : "İnternet bağlantısını kontrol edin.");
+              });
+            return;
+          }
+          case "rmPush":
+            rmPush().catch(e => alertBox("Bildirim açılamadı", esc(e.message || "")));
+            return;
+          case "rmHelp":
+            alertBox(
+              "Nasıl çalışır?",
+              "Bu ekran kasadaki Nazura'dan gelir ve birkaç saniyede bir yenilenir. Düğmeye bastığınızda iş kasaya gider ve orada da görünür. Sipariş hazır olunca telefon çalar ve titrer; bildirimler açıksa uygulama kapalıyken de haber gelir.",
+            );
+            return;
+          case "rmOut":
+            modal(`<h2>Bağlantıyı kaldır</h2><p style="margin:0">Bu telefon artık siparişleri görmez. Tekrar bağlamak için yöneticiden yeni QR gerekir.</p><button class="btn danger solid" data-act="rmOutDo">Kaldır</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
+            return;
+          case "rmOutDo":
+            rmRpc("device_push_sub", { p_token: RM.tk, p_sub: null }).catch(() => {});
+            localStorage.removeItem(DKEY);
+            location.replace(location.pathname);
+            return;
+          default:
+            return false;
+        }
+      }
+      ACTIONS.unshift(rmActions);
+
+      // Açılışta: eşleşme linki mi, bağlı personel telefonu mu?
+      (() => {
+        const code = new URLSearchParams(location.search).get("eslestir");
+        if (code && /^[A-Z0-9]{6,12}$/i.test(code)) {
+          $("#login").hidden = true;
+          $("#app").hidden = true;
+          document.body.classList.add("remote-on");
+          rmEl().innerHTML = `<div class="rm-wrap"><div class="rm-card"><h2>Bu telefonu Nazura'ya bağla</h2>
+         <p class="hint" style="margin:0">Bu telefonda sipariş işleriniz görünecek ve sipariş hazır olunca bildirim gelecek. Kasa, rapor ve menü bu telefona gelmez.</p>
+         <div class="err" id="rm-err"></div><button class="btn pri" data-act="rmPair" data-code="${esc(code.toUpperCase())}">Bu telefonu bağla</button></div></div>`;
+          return;
+        }
+        if (RM.tk) rmStart();
       })();
     </script>
 
