@@ -4281,6 +4281,90 @@
       .rm-opens{font-size:13px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
       .rm-kds{grid-template-columns:1fr}.rm-k .kf .btn{min-height:52px;font-size:16px}
       .rm-ios summary{cursor:pointer;list-style:none}.rm-ios summary::-webkit-details-marker{display:none}.rm-ios[open] summary{margin-bottom:6px}
+
+      /* ===== Simgeler (emoji yerine) ===== */
+      .ci{display:inline-flex;width:1.15em;height:1.15em;flex:0 0 auto;vertical-align:-.2em}.ci svg{width:100%;height:100%}
+      .hico{display:inline-flex;align-items:center;gap:8px}.hico svg{width:20px;height:20px;flex:0 0 auto}
+      .callc .ci{width:20px;height:20px}
+      .colbtn svg{width:16px;height:16px;vertical-align:-3px;margin-right:4px}
+      .ph-ph svg{width:40%;height:40%;opacity:.45}
+      .rm-scanbtn svg,.btn>svg{width:20px;height:20px;margin-right:8px;vertical-align:-4px}
+      .rm-act .ci{margin-right:8px;width:20px;height:20px}
+
+      /* ===== Mutfak kartları: beyaz kart, kanal rengi şerit; süre rozeti sarı/kırmızı olur ===== */
+      .kcard{border-left:6px solid var(--c);box-shadow:0 1px 2px rgba(16,24,20,.06),0 8px 24px -18px rgba(16,24,20,.35)}
+      .kcard .kh{background:color-mix(in srgb,var(--c) 9%,var(--surface));color:var(--fg);border-bottom:1px solid var(--line)}
+      .kcard .kh h3{color:var(--fg);font-size:19px}.kcard .kh h3 small{font-size:13px;font-weight:600;color:var(--muted,#6b7671);margin-left:4px}
+      .kcard .ktime{font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--line);color:var(--fg)}
+      .kcard.warn .ktime{background:#f6d58a;color:#5a3d00}.kcard.late .ktime{background:var(--bad);color:#fff}
+      .kcard.late{border-left-color:var(--bad)}.kcard.warn{border-left-color:#e2a52a}
+      .kcard li{align-items:baseline}.kcard li b{color:var(--accent)}
+
+      /* ===== Giriş ekranı: daha geniş ===== */
+      .lg{width:min(1040px,100%)}
+      .testlogin{margin-top:6px;gap:8px}.testlogin .btn{padding:6px 12px;min-height:34px;font-size:13px}
+      .authlogin{margin-top:4px}.authlogin .linkbtn{font-size:13px}
+
+      /* ===== Personel telefonu: profesyonel görünüm ===== */
+      body.remote-on{background:#f3f4f1}
+      :root[data-theme="dark"] body.remote-on{background:var(--bg)}
+      .rm-wrap{max-width:560px;padding:0 14px 48px;gap:12px}
+      .rm-head{position:sticky;top:0;z-index:5;margin:0 -14px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+      .rm-me{display:flex;align-items:center;gap:10px}.rm-me b{display:block;font-size:16px;line-height:1.2}.rm-me small{color:var(--muted,#6b7671);font-size:12.5px}
+      .rm-av{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--accent);color:#fff;font-weight:800;font-size:16px}
+      .rm-pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:7px 12px;border-radius:999px;background:var(--line)}
+      .rm-pill.ok{background:color-mix(in srgb,var(--ok,#1a7f4b) 14%,transparent);color:var(--ok,#1a7f4b)}
+      .rm-pushbtn{display:inline-flex;align-items:center;gap:6px;border-radius:999px}
+      .rm-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;margin-top:4px}
+      .rm-stats div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid}
+      .rm-stats b{font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums}.rm-stats span{font-size:12px;color:var(--muted,#6b7671);text-transform:uppercase;letter-spacing:.04em}
+      .rm-h{display:flex;align-items:center;gap:8px;margin:14px 2px 0;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted,#6b7671);font-weight:700}
+      .rm-h .ci{width:16px;height:16px}
+      .rm-count{margin-left:auto;min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:var(--fg);color:var(--bg);font-size:12px;display:grid;place-items:center;letter-spacing:0}
+      .rm-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;gap:10px;box-shadow:0 1px 2px rgba(16,24,20,.05),0 10px 30px -22px rgba(16,24,20,.4)}
+      .rm-card.ready{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent),0 10px 30px -22px rgba(16,24,20,.4)}
+      .rm-card.road{border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
+      .rm-card.alert{border-color:color-mix(in srgb,var(--bad) 55%,var(--line));box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 12%,transparent)}
+      .rm-card.hot{border-color:var(--line)}
+      .rm-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+      .rm-code2{font-family:var(--f-mono);font-size:16px;letter-spacing:.02em}.rm-tbl{font-size:18px}
+      .rm-ago{margin-left:auto;font-size:12.5px;color:var(--muted,#6b7671)}
+      .rm-chip{display:inline-flex;align-items:center;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--line);color:var(--fg)}
+      .rm-chip.ok{background:color-mix(in srgb,var(--ok,#1a7f4b) 14%,transparent);color:var(--ok,#1a7f4b)}
+      .rm-chip.bad{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+      .rm-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--fg) 4%,transparent);color:var(--fg);text-decoration:none}
+      .rm-row>.ci{width:20px;height:20px;color:var(--muted,#6b7671)}
+      .rm-row>span{flex:1;min-width:0;display:grid}.rm-row b{font-weight:600;font-size:15px}.rm-row small{font-size:12.5px;color:var(--muted,#6b7671)}
+      .rm-link>.ci:last-child{width:16px;height:16px}
+      .rm-row.rm-due{background:color-mix(in srgb,#e2a52a 16%,transparent)}.rm-row.rm-due>.ci{color:#9a6a00}
+      .rm-row.rm-paid{background:color-mix(in srgb,var(--ok,#1a7f4b) 10%,transparent)}.rm-row.rm-paid>.ci{color:var(--ok,#1a7f4b)}
+      .rm-row.rm-warn{background:color-mix(in srgb,var(--bad) 8%,transparent)}.rm-row.rm-warn>.ci{color:var(--bad)}
+      .rm-icbtn{width:44px;height:44px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#fff}
+      .rm-icbtn svg{width:20px;height:20px}
+      .rm-sub{display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--muted,#6b7671)}
+      .rm-more summary{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;color:var(--muted,#6b7671);list-style:none;cursor:pointer}
+      .rm-more summary::-webkit-details-marker{display:none}.rm-more summary .ci{width:14px;height:14px;transition:transform .15s}.rm-more[open] summary .ci{transform:rotate(90deg)}
+      .rm-more .rm-items{margin-top:6px}
+      .rm-lbl{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--accent);font-weight:700;margin-bottom:2px}
+      .rm-card .rm-act{width:100%;min-height:54px;font-size:16px;border-radius:14px;display:inline-flex;align-items:center;justify-content:center}
+      .rm-opens{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--muted,#6b7671);padding:4px 2px}
+      .rm-empty{display:grid;justify-items:center;gap:6px;padding:26px 12px;text-align:center;color:var(--muted,#6b7671);background:var(--surface);border:1px dashed var(--line);border-radius:18px}
+      .rm-empty .ci{width:34px;height:34px;opacity:.5}.rm-empty p{margin:0}
+      .rm-ios summary{display:flex;align-items:center;gap:8px}.rm-ios summary b{flex:1}
+      .rm-k .kf{gap:8px}.rm-k .kf .btn{min-height:54px;border-radius:14px}
+      /* teslim onay penceresi */
+      .rm-confirm{display:grid;gap:12px}.rm-confirm h2{margin:0}
+      .rm-cicon{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}.rm-cicon svg{width:26px;height:26px}
+      .rm-csum{display:grid;gap:2px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--fg) 4%,transparent)}.rm-csum small{color:var(--muted,#6b7671)}
+      .rm-camt{display:flex;justify-content:space-between;align-items:baseline;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,#e2a52a 16%,transparent)}.rm-camt b{font-size:24px;font-variant-numeric:tabular-nums}
+      .rm-paysel{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+      .rm-payopt{display:grid;justify-items:center;gap:6px;padding:12px 6px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+      .rm-payopt .ci{width:22px;height:22px}.rm-payopt.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:var(--accent)}
+      .rm-cq{margin:0;font-size:15px;line-height:1.45}
+      .rm-confirm .rm-act{min-height:54px;border-radius:14px;display:inline-flex;align-items:center;justify-content:center}
+      .rm-row>span.ci{flex:0 0 auto}.rm-row>span:not(.ci){flex:1 1 auto;min-width:0;display:grid;text-align:left}
+      .kcard .ktime{white-space:nowrap;flex:0 0 auto}.kcard .kh h3{min-width:0}
+      .rm-k .kf{display:flex;flex-wrap:nowrap}.rm-k .kf .btn{flex:1;width:auto;display:inline-flex;align-items:center;justify-content:center}
     </style>
   </head>
   <body>
@@ -4456,7 +4540,7 @@
         trash: SV('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
         clip: SV('<path d="M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 7"/>'),
         set: SV(
-          '<path d="M10.3 2.5h3.4l.5 2.6 1.9.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.9 2.6.5v3.4l-2.6.5-.8 1.9 1.5 2.2-2.4 2.4-2.2-1.5-1.9.8-.5 2.6h-3.4l-.5-2.6-1.9-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.9-2.6-.5v-3.4l2.6-.5.8-1.9-1.5-2.2 2.4-2.4 2.2 1.5 1.9-.8z"/><circle cx="12" cy="12" r="3.2"/>',
+          '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
         ),
         kasa: SV('<path d="M4 10h16l1 10H3z"/><path d="M8 10V4h8v6M7 14h2M11 14h2M15 14h2M7 17h10"/>'),
         kurye: SV(
@@ -4473,6 +4557,27 @@
         qr: SV(
           '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>',
         ),
+        // personel telefonları ve uyarılar için ek simgeler (emoji yerine, aynı çizgi stilinde)
+        bell: SV('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'),
+        mobile: SV('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/>'),
+        pin: SV('<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>'),
+        call: SV('<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/>'),
+        cash: SV('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>'),
+        card: SV('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>'),
+        bank: SV('<path d="M3 21h18M5 21v-9M9.5 21v-9M14.5 21v-9M19 21v-9M2 10l10-6 10 6z"/>'),
+        check: SV('<path d="M20 6 9 17l-5-5"/>'),
+        clock: SV('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+        flame: SV('<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>'),
+        food: SV('<path d="M3 2v7a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2h3zm0 0v7"/>'),
+        send: SV('<path d="M3 11l19-9-9 19-2-8z"/>'),
+        box: SV('<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>'),
+        camera: SV('<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>'),
+        copy: SV('<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>'),
+        alert: SV('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'),
+        up: SV('<path d="M12 19V5M5 12l7-7 7 7"/>'),
+        sun: SV('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+        moon: SV('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
+        chev: SV('<path d="m9 18 6-6-6-6"/>'),
         plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>',
       };
     </script>
@@ -4727,7 +4832,7 @@
               .join(", "));
 
       const pimg = p =>
-        p.img ? `<img src="${p.img}" alt="">` : `<span class="ph-ph" aria-hidden="true">${CEMO[p.cat] || "🍽"}</span>`;
+        p.img ? `<img src="${p.img}" alt="">` : `<span class="ph-ph" aria-hidden="true">${IC.food}</span>`;
 
       function purgeProducts(ids) {
         let n = 0;
@@ -6170,7 +6275,7 @@
             if (e.kind === "open" && typeof teamOpen === "function") teamOpen(e.table);
           });
           const c = list.find(e => e.kind === "call");
-          toast(c ? `🔔 Masa ${c.table} garson çağırıyor` : `Masa ${list.at(-1).table}'te menü açıldı`);
+          toast(c ? `Masa ${c.table} garson çağırıyor` : `Masa ${list.at(-1).table}'te menü açıldı`);
           beep();
           render();
         } catch (e) {
@@ -6240,7 +6345,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612042248";
+      const APP_BUILD = "202612042315";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -8569,8 +8674,9 @@
         return `<p class="hint" style="margin:0 0 14px">Masadan ve paketten gelen tüm ürünler tek sırada. 15 dk sonra sarı, 25 dk sonra kırmızı. Buradaki durum ana sayfada da güncellenir.</p><div class="kds">${q
           .map(({ o, items, since }) => {
             const m = (now() - since) / 60000,
-              c = m > 25 ? "var(--bad)" : m > 15 ? "var(--warn)" : o.channel === "masa" ? "var(--ch-masa)" : CH[o.channel].c;
-            return `<div class="kcard" style="--c:${c}"><div class="kh"><h3>${o.channel === "masa" ? "Masa " + o.table : CH[o.channel].n}</h3><span class="num" data-since="${since}">${ago(since)}</span></div>
+              lvl = m > 25 ? "late" : m > 15 ? "warn" : "",
+              c = o.channel === "masa" ? "var(--ch-masa)" : CH[o.channel].c;
+            return `<div class="kcard ${lvl}" style="--c:${c}"><div class="kh"><h3>${o.channel === "masa" ? "Masa " + o.table : CH[o.channel].n}${o.code && o.channel !== "masa" ? ` <small>${esc(o.code)}</small>` : ""}</h3><span class="ktime num" data-since="${since}">${ago(since)}</span></div>
         <ul>${items.map(i => `<li><b>${i.qty}×</b><span>${esc(iName(i))}</span>${i.mods && i.mods.length ? `<small class="kmod">${esc(iMods(i))}</small>` : ""}${i.note ? `<small class="kmod">Not: ${esc(i.note)}</small>` : ""}</li>`).join("")}</ul>${o.note ? `<div class="onote" style="margin:0 14px 10px">Not: ${esc(o.note)}</div>` : ""}
         <div class="kf row">${o.stage === "alindi" ? `<button class="btn" style="flex:1" data-act="stage" data-id="${o.id}" data-s="hazirlaniyor">Başla</button>` : ""}<button class="btn pri" style="flex:1" data-act="stage" data-id="${o.id}" data-s="hazir">Hazır</button></div></div>`;
           })
@@ -9286,9 +9392,9 @@
        <div class="tf2"><div class="field"><label class="lbl" for="pf-price">Salon fiyatı (₺) *</label><input id="pf-price" class="num" type="number" min="0" value="${ep ? ep.price : ""}" ${ep ? 'data-touched="1"' : ""}></div>
        <div class="field"><label class="lbl" for="pf-app">Uygulama fiyatı (₺)</label><input id="pf-app" class="num" type="number" min="0" placeholder="Boş bırakırsanız kurala göre" value="${ep ? ep.app : ""}"></div></div>
        <div class="field"><span class="lbl">Satış kanalları</span><div class="chanbox">
-        <label class="check"><input type="checkbox" id="pf-onm" ${ep?.noMasa ? "" : "checked"}> 🍽️ Masada · QR menü <small class="hint">(salon fiyatı)</small></label>
-        <div class="chanrow"><label class="check"><input type="checkbox" id="pf-onp" ${ep?.noPaket ? "" : "checked"}> 🛵 Paket · WhatsApp / Instagram linki</label><input id="pf-pk" class="num" type="number" min="0" placeholder="Fiyat: salonla aynı" value="${ep?.pk || ""}" aria-label="WhatsApp paket fiyatı"></div>
-        <label class="check" style="opacity:.8"><input type="checkbox" checked disabled> 📱 Platformlar (Yemeksepeti, Trendyol…) <small class="hint">· uygulama fiyatı yukarıda; kapatmak için Platformlar ayarı</small></label>
+        <label class="check"><input type="checkbox" id="pf-onm" ${ep?.noMasa ? "" : "checked"}> <span class="ci">${IC.food}</span> Masada · QR menü <small class="hint">(salon fiyatı)</small></label>
+        <div class="chanrow"><label class="check"><input type="checkbox" id="pf-onp" ${ep?.noPaket ? "" : "checked"}> <span class="ci">${IC.kurye}</span> Paket · WhatsApp / Instagram linki</label><input id="pf-pk" class="num" type="number" min="0" placeholder="Fiyat: salonla aynı" value="${ep?.pk || ""}" aria-label="WhatsApp paket fiyatı"></div>
+        <label class="check" style="opacity:.8"><input type="checkbox" checked disabled> <span class="ci">${IC.mobile}</span> Platformlar (Yemeksepeti, Trendyol…) <small class="hint">· uygulama fiyatı yukarıda; kapatmak için Platformlar ayarı</small></label>
         <small class="hint">İşaret kaldırılırsa ürün o menüde görünmez. Garson kasadan yine satabilir.</small></div></div>
        <div class="field"><label class="lbl" for="pf-desc">QR menü açıklaması (isteğe bağlı)</label><textarea id="pf-desc" rows="2" placeholder="Boş bırakırsanız malzemelerden yazılır">${esc(ep?.desc || "")}</textarea></div>
        <div class="field"><span class="lbl">Fotoğraf (QR menü)</span><div class="pfimg"><span id="pf-imgpv">${ep && ep.img ? `<img src="${ep.img}" alt="">` : ""}</span><label class="filebtn" for="pf-img">${IC.clip}<span>Fotoğraf seç</span></label><input id="pf-img" type="file" accept="image/*" data-act="pfImg" hidden></div></div>
@@ -9616,10 +9722,11 @@
         <div class="row"><input id="k-open" class="num search" style="width:170px" type="number" min="0" value="${KASA.hist[0]?.counted ?? 0}" aria-label="Açılış nakdi"><button class="btn pri" data-act="kasaOpen">Kasayı aç</button></div></section>${kasaHist()}`;
         const k = kasaCalc(),
           pm = ["Nakit", "Kart", "Havale", "Online"];
-        return kasaToday() + `<section class="panel"><div class="split"><h3>Kasa açık</h3><span class="hint">${KASA.openAt ? dShort(iso(new Date(KASA.openAt))) + " " : ""}${tStr(KASA.openAt)} · ${esc(KASA.by)} açtı</span></div>
+        return `<section class="panel"><div class="split"><h3>Kasa açık</h3><span class="hint">${KASA.openAt ? dShort(iso(new Date(KASA.openAt))) + " " : ""}${tStr(KASA.openAt)} · ${esc(KASA.by)} açtı</span></div>
         <p class="hint" style="margin:0 0 6px">İş günü: kasa açık olduğu sürece yapılan satışlar (gece 02:00–04:00 dahil) <b>kasanın açıldığı güne</b> yazılır. Gün, kasa kapatılınca biter.</p>
         <div class="wzsum"><div><span class="lbl">Açılış</span><b class="num">${fmt(KASA.opening)}</b></div><div><span class="lbl">Nakit satış</span><b class="num">+${fmt(k.by.Nakit || 0)}</b></div><div><span class="lbl">Kasaya giriş</span><b class="num">+${fmt(k.ins)}</b></div><div><span class="lbl">Kasadan çıkış</span><b class="num">−${fmt(k.outs)}</b></div><div class="kexp"><span class="lbl">Kasada olmalı</span><b class="num">${fmt(k.exp)}</b></div></div>
-        <div class="row"><button class="btn" data-act="kasaMove" data-t="out">− Para çıkışı</button><button class="btn" data-act="kasaMove" data-t="in">+ Para girişi</button><button class="btn" data-act="z">Gün sonu (Z) raporu</button><button class="btn pri" data-act="kasaClose" style="margin-left:auto">Gün sonu: kasayı say ve kapat</button></div></section>
+        <div class="row"><button class="btn" data-act="kasaMove" data-t="out">− Para çıkışı</button><button class="btn" data-act="kasaMove" data-t="in">+ Para girişi</button><button class="btn" data-act="z">Gün sonu (Z) raporu</button><button class="btn pri" data-act="kasaClose" style="margin-left:auto">Gün sonu: kasayı say ve kapat</button></div></section>`
+        + `<div style="height:14px"></div>` + kasaToday() + `
        <div class="panels" style="margin-top:14px"><section class="panel"><h3>Ödemeler (kasa açıldığından beri)</h3>${pm.map(m => `<div class="split"><span>${m}</span><span class="num">${fmt(k.by[m] || 0)}</span></div>`).join("")}
         <div class="split" style="border-top:1px solid var(--line);padding-top:8px"><b>Toplam ciro · ${k.cnt} sipariş</b><b class="num">${fmt(k.tot)}</b></div><p class="hint" style="margin:0">Kasaya sadece nakit girer. Kart ÖKC/POS'tan bankaya, online ödeme platformdan hesaba gelir.</p></section>
         <section class="panel"><h3>Kasa hareketleri</h3>${kasaMovesTable(k.mv, true)  }</section></div>${kuryePanel()}${kasaHist()}`;
@@ -10595,7 +10702,6 @@
       function islBody() {
         return `<section class="panel"><h3>İşletme bilgisi</h3><p class="hint" style="margin:0">Bu ad menüde, adisyonda ve QR kartlarında görünür.</p>
         <div class="field" style="max-width:420px"><label class="lbl" for="wz-name">Restoran adı</label><input id="wz-name" value="${esc(S.rname)}" data-act="wzName">${saveBtns("wz-name")}</div></section>${masaUI()}
-        ${twaitUI()}
         <section class="panel"><h3>Fiyat kuralı</h3><p class="hint" style="margin:0">Food cost %${SET.fc} · uygulamalara +%${SET.app} · ${SET.step} ₺ yuvarlama. Salon ve uygulama fiyatları bu kurala göre önerilir.</p><button class="btn" data-act="nav" data-v="menu" style="justify-self:start">Menü ve fiyatlara git</button></section>`;
       }
 
@@ -11356,16 +11462,16 @@
         return tb + callsBar0();
       }
       function callsBar0() {
-        let up = S.newVer ? `<div class="callc upd"><span>⬆</span><b>Yeni sürüm hazır.</b><span>Yenileyince tüm veriler aynen kalır.</span><button class="btn sm pri" data-act="appReload">Yenile</button></div>` : "";
+        let up = S.newVer ? `<div class="callc upd"><span class="ci">${IC.up}</span><b>Yeni sürüm hazır.</b><span>Yenileyince tüm veriler aynen kalır.</span><button class="btn sm pri" data-act="appReload">Yenile</button></div>` : "";
         if (typeof TEAM !== "undefined" && TEAM.other && S.user?.role === "admin")
-          up += `<div class="callc kasaold"><span>⚠</span><b>Başka bir cihaz ana kasa olarak çalışıyor.</b><span>Personel telefonları o cihazı görüyor.</span><button class="btn sm pri" data-act="nav" data-v="set">Ayarlar</button></div>`;
+          up += `<div class="callc kasaold"><span class="ci">${IC.alert}</span><b>Başka bir cihaz ana kasa olarak çalışıyor.</b><span>Personel telefonları o cihazı görüyor.</span><button class="btn sm pri" data-act="nav" data-v="set">Ayarlar</button></div>`;
         // Kasa dün açılmış ve kapatılmamış: yeni günün satışları ayrı sayılsın diye kapatmayı hatırlat
         if (KASA.open && KASA.openAt > 0 && now() >= bizLimit(KASA.openAt) && S.user && can("kasa"))
-          up += `<div class="callc kasaold"><span>⚠</span><b>Dünkü kasa açık kaldı (${dShort(iso(new Date(KASA.openAt)))}).</b><span>Önce kasayı kapatın, sonra yeni günü açın. Kapatılana kadar bugünün satışları takvim gününe yazılır.</span><button class="btn sm pri" data-act="nav" data-v="kasa">Kasaya git</button></div>`;
+          up += `<div class="callc kasaold"><span class="ci">${IC.alert}</span><b>Dünkü kasa açık kaldı (${dShort(iso(new Date(KASA.openAt)))}).</b><span>Önce kasayı kapatın, sonra yeni günü açın. Kapatılana kadar bugünün satışları takvim gününe yazılır.</span><button class="btn sm pri" data-act="nav" data-v="kasa">Kasaya git</button></div>`;
         if (!S.calls?.length) return up ? `<div class="callsbar" role="status">${up}</div>` : "";
         return `<div class="callsbar" role="status">${up}${S.calls
           .map(
-            c => `<div class="callc ${c.kind}"><span>${c.kind === "call" ? "🔔" : "📱"}</span><b>Masa ${esc(c.table)}</b><span>${c.kind === "call" ? "garson çağırıyor" : "menüyü açtı"}</span><span class="hint" data-since="${c.t}">${ago(c.t)}</span>${QRORD.onlyOpen && !(tableOrder(c.table) || tableOrder(+c.table)) ? `<button class="btn sm pri" data-act="callOpen" data-t="${esc(c.table)}">Masayı aç</button>` : ""}<button class="btn sm" data-act="callOk" data-id="${c.id}">Tamam</button></div>`,
+            c => `<div class="callc ${c.kind}"><span class="ci">${c.kind === "call" ? IC.bell : IC.mobile}</span><b>Masa ${esc(c.table)}</b><span>${c.kind === "call" ? "garson çağırıyor" : "menüyü açtı"}</span><span class="hint" data-since="${c.t}">${ago(c.t)}</span>${QRORD.onlyOpen && !(tableOrder(c.table) || tableOrder(+c.table)) ? `<button class="btn sm pri" data-act="callOpen" data-t="${esc(c.table)}">Masayı aç</button>` : ""}<button class="btn sm" data-act="callOk" data-id="${c.id}">Tamam</button></div>`,
           )
           .join("")}</div>`;
       }
@@ -11378,8 +11484,8 @@
           ([k, n, c]) => `<button class="colbtn ${cur === k ? "on" : ""}" role="radio" aria-checked="${cur === k}" data-act="colorSet" data-k="${k}"><i style="background:${c}"></i>${n}</button>`,
         ).join("")}</div>
         <h3 style="margin-top:14px">Tema</h3><div class="colrow" role="radiogroup" aria-label="Tema">${[
-          ["light", "☀️ Açık"],
-          ["dark", "🌙 Koyu"],
+          ["light", IC.sun + " Açık"],
+          ["dark", IC.moon + " Koyu"],
         ]
           .map(([k, n]) => `<button class="colbtn ${(S.theme === "dark" ? "dark" : "light") === k ? "on" : ""}" role="radio" aria-checked="${(S.theme === "dark" ? "dark" : "light") === k}" data-act="themeSet" data-k="${k}">${n}</button>`)
           .join("")}</div></section>`;
@@ -16233,7 +16339,7 @@
         <p class="hint" style="margin:0">Yönetici e-posta ve şifreyle girer. <b>Yeni bir cihazda</b> (yeni tablet, telefon) bu hesapla girince restoranın sunucusu ve son yedeği kendiliğinden gelir; anahtarı elle yazmanız gerekmez. Personel yine PIN ile girer.</p>
         ${
           em
-            ? `<div class="row"><span>👤 <b>${esc(em)}</b></span><button class="btn sm" data-act="authBind">Bu restorana bağla / kontrol et</button><button class="btn sm ghost" data-act="authOut">Çıkış</button></div>`
+            ? `<div class="row"><span class="hico">${IC.staff}<b>${esc(em)}</b></span><button class="btn sm" data-act="authBind">Bu restorana bağla / kontrol et</button><button class="btn sm ghost" data-act="authOut">Çıkış</button></div>`
             : `<div class="row"><button class="btn pri" data-act="authOpen" data-m="in">Giriş yap</button><button class="btn" data-act="authOpen" data-m="up">Hesap oluştur</button></div>`
         }${SRV.hold ? `<p class="notice warn" style="margin:0">Sunucu bağlı ama bu cihaz <b>henüz bir şey göndermiyor</b>: önce sunucudaki yedeği yükleyin.</p><div class="row"><button class="btn pri" data-act="bkList">Yedekleri göster</button><button class="btn ghost" data-act="srvRelease">Bu cihazın verilerini kullan</button></div>` : ""}</section>`;
       }
@@ -16611,7 +16717,7 @@
           }
           if (c.kind === "deliver") {
             if (o.stage !== "kuryede") return "Önce “Yola çıktım”";
-            if (o.pay !== "Online" || lateSum(o) > 0) o.collect = c.data?.pay === "Kart" ? "Kart" : "Nakit";
+            if (o.pay !== "Online" || lateSum(o) > 0) o.collect = ["Kart", "Havale"].includes(c.data?.pay) ? c.data.pay : "Nakit";
             return asUser(() => (setStage(o, "teslim") ? "ok" : "Olmadı"));
           }
         }
@@ -16650,32 +16756,32 @@
         if (st !== "hazir") return;
         TEAM.lastHash = "";
         if (online(o)) {
-          teamNotify("kurye", o.courier || "", `🛵 Sipariş hazır · ${o.code || "#" + o.id}`, [o.customer?.address, fmt(net(o)) + " · " + (o.pay || "")].filter(Boolean).join(" · "), "o" + o.id);
+          teamNotify("kurye", o.courier || "", `Sipariş hazır · ${o.code || "#" + o.id}`, [o.customer?.address, fmt(net(o)) + " · " + (o.pay || "")].filter(Boolean).join(" · "), "o" + o.id);
         } else if (o.channel === "masa") {
-          teamNotify("garson", o.by || "", `🍽️ Masa ${o.table} hazır`, "Servise alın: " + o.items.filter(i => i.sent && i.ready).map(i => i.qty + "× " + iName(i)).slice(0, 6).join(", "), "m" + o.id);
+          teamNotify("garson", o.by || "", `Masa ${o.table} hazır`, "Servise alın: " + o.items.filter(i => i.sent && i.ready).map(i => i.qty + "× " + iName(i)).slice(0, 6).join(", "), "m" + o.id);
         }
       }
       // Mutfağa yeni ürün gitti → mutfak telefonları
       function teamKitchen(o, ns) {
         TEAM.lastHash = "";
-        teamNotify("mutfak", "", `🔥 Yeni sipariş · ${o.channel === "masa" ? "Masa " + o.table : (CH[o.channel]?.n || "Paket") + " " + (o.code || "")}`, ns.map(i => i.qty + "× " + iName(i)).slice(0, 8).join(", "), "k" + o.id + "-" + ns.length + "-" + (ns[0]?.sentAt || ""));
+        teamNotify("mutfak", "", `Yeni sipariş · ${o.channel === "masa" ? "Masa " + o.table : (CH[o.channel]?.n || "Paket") + " " + (o.code || "")}`, ns.map(i => i.qty + "× " + iName(i)).slice(0, 8).join(", "), "k" + o.id + "-" + ns.length + "-" + (ns[0]?.sentAt || ""));
       }
       // Masadan QR sipariş geldi → o masanın garsonu (yoksa tüm garsonlar)
       function teamQrOrder(q) {
         TEAM.lastHash = "";
         const o = tableOrder(q.table) || tableOrder(+q.table);
-        teamNotify("garson", o?.by || "", `📱 Masa ${q.table} · QR sipariş`, `${fmt(q.total)} · ${q.paid ? "online ödendi" : "garsona ödenecek"}${q.status === "bekliyor" ? " · kasada onay bekliyor" : ""}`, "q" + q.srv);
+        teamNotify("garson", o?.by || "", `Masa ${q.table} · QR sipariş`, `${fmt(q.total)} · ${q.paid ? "online ödendi" : "garsona ödenecek"}${q.status === "bekliyor" ? " · kasada onay bekliyor" : ""}`, "q" + q.srv);
       }
       // Masada QR menü açıldı → tüm garsonlar
       function teamOpen(table) {
         TEAM.lastHash = "";
-        teamNotify("garson", "", `📱 Masa ${table}: QR menü açıldı`, "Misafir menüye bakıyor", "o" + table);
+        teamNotify("garson", "", `Masa ${table}: QR menü açıldı`, "Misafir menüye bakıyor", "o" + table);
       }
       // QR'dan "Garson çağır"
       function teamCall(table) {
         TEAM.lastHash = "";
         const o = tableOrder(table) || tableOrder(+table);
-        teamNotify("garson", o?.by || "", `🔔 Masa ${table} garson çağırıyor`, "", "c" + table);
+        teamNotify("garson", o?.by || "", `Masa ${table} garson çağırıyor`, "", "c" + table);
       }
 
       // ---------- Yönetici ekranı: Personel telefonları ----------
@@ -16692,7 +16798,7 @@
       }
       function teamPanel() {
         if (!srvReady())
-          return `<section class="panel"><h3>📱 Personel telefonları</h3><p class="hint" style="margin:0">Garson, kurye ve mutfak kendi telefonunda işini görür; sipariş hazır olunca telefonuna bildirim gelir. Bunun için önce <b>sunucu bağlantısı</b> açık olmalı.</p></section>`;
+          return `<section class="panel"><h3 class="hico">${IC.mobile}Personel telefonları</h3><p class="hint" style="margin:0">Garson, kurye ve mutfak kendi telefonunda işini görür; sipariş hazır olunca telefonuna bildirim gelir. Bunun için önce <b>sunucu bağlantısı</b> açık olmalı.</p></section>`;
         if (TEAM.devs === null && !TEAM.loading) {
           TEAM.loading = true;
           setTimeout(() => {
@@ -16710,7 +16816,7 @@
         <td class="r nowrap">${d.paired && d.push ? `<button class="btn sm ghost" data-act="teamTest" data-s="${esc(d.staff)}" data-r="${d.role}">Deneme bildirimi</button>` : ""}<button class="btn sm ghost" data-act="teamDel" data-id="${d.id}" data-s="${esc(d.staff)}">Kaldır</button></td></tr>`,
           )
           .join("");
-        return `<section class="panel"><div class="split"><h3>📱 Personel telefonları</h3><div class="row"><button class="btn sm ghost" data-act="teamReload">Yenile</button><button class="btn sm pri" data-act="teamAdd">+ Telefon bağla</button></div></div>
+        return `<section class="panel"><div class="split"><h3 class="hico">${IC.mobile}Personel telefonları</h3><div class="row"><button class="btn sm ghost" data-act="teamReload">Yenile</button><button class="btn sm pri" data-act="teamAdd">+ Telefon bağla</button></div></div>
         <p class="hint" style="margin:0">Garson, kurye ve mutfak <b>kendi telefonunda</b> işini görür: kurye hazır paketleri, adresi ve “Yola çıktım / Teslim ettim” düğmelerini; garson hazır masaları ve “Garson çağır”ı; mutfak bekleyen siparişleri. Sipariş hazır olunca telefona <b>bildirim</b> gelir. Telefonlar kasaya, raporlara ve menüye giremez. Bu cihaz (kasa) açık ve internete bağlı olmalı.</p>
         <p class="hint" style="margin:0">Ana kasa: <b>${TEAM.other ? "başka bir cihaz" : "bu cihaz (" + esc(teamSrcName()) + ")"}</b> · Telefonlara son gönderim: ${TEAM.ok && !TEAM.other ? `<b>${ago(TEAM.ok)}</b> ✓` : "<b>—</b>"}${document.hidden ? " · bu sekme arka planda: tarayıcı yavaşlatabilir" : ""}</p>
         ${TEAM.err ? `<p class="notice warn" style="margin:0">${esc(TEAM.err)}</p>` : ""}
@@ -16722,7 +16828,7 @@
       function teamPairModal(code, staff) {
         const u = pairUrl(code);
         modal(`<h2>${esc(staff)} · telefonu bağla</h2>
-       <ol class="hint" style="margin:0;padding-left:18px"><li><b>${esc(staff)}</b> telefonun kamerasıyla bu QR'ı okutsun → <b>“Bu telefonu bağla”</b>.</li><li><b>iPhone</b> ise: <b>Paylaş → Ana Ekrana Ekle</b>, sonra ana ekrandaki Nazura'yı açsın (bağlı açılır).</li><li><b>“🔔 Bildirimleri aç”</b>.</li></ol>
+       <ol class="hint" style="margin:0;padding-left:18px"><li><b>${esc(staff)}</b> telefonun kamerasıyla bu QR'ı okutsun → <b>“Bu telefonu bağla”</b>.</li><li><b>iPhone</b> ise: <b>Paylaş → Ana Ekrana Ekle</b>, sonra ana ekrandaki Nazura'yı açsın (bağlı açılır).</li><li><b>“Bildirimleri aç”</b>.</li></ol>
        <div class="qrbox" style="justify-self:center">${qrSvg(u, 220)}</div>
        <p class="hint" style="margin:0;text-align:center">QR okunmazsa telefonda bu adresi açın:<br><span class="num" style="word-break:break-all">${esc(u)}</span><br>Kod: <b class="num">${esc(code)}</b> · 15 dakika geçerli</p>
        <button class="btn pri" data-act="close">Tamam</button>`);
@@ -16806,7 +16912,7 @@
               .finally(() => S.user && render());
             return;
           case "teamTest":
-            teamNotify(b.dataset.r, b.dataset.s, "🔔 Deneme bildirimi", "Nazura bildirimleri bu telefonda çalışıyor.", "test").then(() => toast("Gönderildi: " + b.dataset.s));
+            teamNotify(b.dataset.r, b.dataset.s, "Deneme bildirimi", "Nazura bildirimleri bu telefonda çalışıyor.", "test").then(() => toast("Gönderildi: " + b.dataset.s));
             return;
           default:
             return false;
@@ -16948,45 +17054,65 @@
       }
 
       const rmMoney = v => fmt(v);
-      function rmBtn(kind, data, label, cls = "pri") {
+      function rmBtn(kind, data, label, cls = "pri", ico = "") {
         const k = kind + ":" + JSON.stringify(data);
         const wait = RM.sent[k] && now() - RM.sent[k] < 15000;
-        return `<button class="btn ${cls} ${wait ? "wait" : ""}" data-act="rmCmd" data-k="${kind}" data-d='${esc(JSON.stringify(data))}' ${wait ? "disabled" : ""}>${wait ? "Gönderildi…" : label}</button>`;
+        return `<button class="btn ${cls} rm-act ${wait ? "wait" : ""}" data-act="rmCmd" data-k="${kind}" data-d='${esc(JSON.stringify(data))}' ${wait ? "disabled" : ""}>${wait ? "Gönderildi…" : (ico ? `<span class="ci">${ico}</span>` : "") + label}</button>`;
       }
+      const rmChip = (t, tone = "") => `<span class="rm-chip ${tone}">${t}</span>`;
+      const rmIco = ic => `<span class="ci">${ic}</span>`;
 
       // ---------- Kurye: önce yoldaki (teslim edilecek) paketler, sonra alınacaklar, en altta hazırlananlar ----------
       function rmKurye(items) {
         const me = RM.me.staff;
         const card = (x, mode) => {
           const map = x.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.address)}` : "";
-          const cash = x.pay !== "Online" || x.late > 0,
-            money = x.pay === "Online" ? (x.late > 0 ? `Kapıda <b>${fmt(x.late)}</b> alınacak (gerisi online ödendi)` : "Online ödendi · para alınmayacak") : `Kapıda <b>${fmt(x.total)}</b> · ${esc(x.pay.replace(/^Kapıda /, ""))}`;
-          let acts = "";
-          if (mode === "road")
-            acts = cash
-              ? `<div class="rm-two">${rmBtn("deliver", { oid: x.oid, pay: "Nakit" }, "✓ Teslim · Nakit")}${rmBtn("deliver", { oid: x.oid, pay: "Kart" }, "✓ Teslim · Kart", "pri alt")}</div>`
-              : rmBtn("deliver", { oid: x.oid, pay: "Online" }, "✓ Teslim ettim");
-          else if (mode === "ready") acts = x.courier === me ? rmBtn("onway", { oid: x.oid }, "🛵 Aldım, yola çıktım") : rmBtn("take", { oid: x.oid }, "Bu paketi ben alıyorum");
+          const due = x.pay === "Online" ? x.late || 0 : x.total;
           if (mode === "soon")
-            return `<div class="rm-card rm-mini"><div class="rm-top"><b>${esc(x.code)}</b><span class="chip">${esc(x.ch)}</span><span class="chip">${esc(STL[x.stage] || x.stage)}</span>${x.courier === me ? '<span class="chip ok">Bende</span>' : ""}</div><div class="hint">${esc(x.address || "")}</div></div>`;
-          return `<div class="rm-card ${mode === "road" ? "road" : "hot"}">
-         <div class="rm-top"><b>${esc(x.code)}</b><span class="chip">${esc(x.ch)}</span>${x.courier === me ? '<span class="chip ok">Bende</span>' : ""}</div>
-         ${x.address ? `<a class="rm-addr" href="${map}" target="_blank" rel="noopener">📍 ${esc(x.address)}<small>Haritada aç</small></a>` : ""}
-         <div class="rm-who">${x.name ? `<b>${esc(x.name)}</b>` : ""}${x.phone ? `<a class="rm-tel" href="tel:${esc(x.phone.replace(/\s/g, ""))}">📞 Ara</a>` : ""}</div>
-         ${x.note ? `<div class="rm-note">Not: ${esc(x.note)}</div>` : ""}
-         <div class="rm-pay ${cash ? "cash" : ""}">💰 ${money}</div>
-         <details class="rm-more"><summary>${x.items.length} ürün</summary><div class="rm-items">${x.items.map(esc).join("<br>")}</div></details>
-         ${acts}</div>`;
+            return `<div class="rm-card rm-mini"><div class="rm-top"><b class="rm-code2">${esc(x.code)}</b>${rmChip(esc(x.ch))}${rmChip(esc(STL[x.stage] || x.stage))}${x.courier === me ? rmChip("Bende", "ok") : ""}</div>${x.address ? `<div class="rm-sub">${rmIco(IC.pin)}${esc(x.address)}</div>` : ""}</div>`;
+          let acts = "";
+          if (mode === "road") acts = `<button class="btn pri rm-act" data-act="rmDeliver" data-oid="${x.oid}">${rmIco(IC.check)}Teslim ettim</button>`;
+          else if (mode === "ready") acts = x.courier === me ? rmBtn("onway", { oid: x.oid }, "Aldım, yola çıktım", "pri", IC.send) : rmBtn("take", { oid: x.oid }, "Bu paketi ben alıyorum", "pri", IC.box);
+          return `<article class="rm-card ${mode}">
+         <div class="rm-top"><b class="rm-code2">${esc(x.code)}</b>${rmChip(esc(x.ch))}${x.courier === me ? rmChip("Bende", "ok") : ""}</div>
+         ${x.address ? `<a class="rm-row rm-link" href="${map}" target="_blank" rel="noopener">${rmIco(IC.pin)}<span><b>${esc(x.address)}</b><small>Haritada aç</small></span>${rmIco(IC.chev)}</a>` : ""}
+         <div class="rm-row">${rmIco(IC.staff)}<span><b>${esc(x.name || "Müşteri")}</b>${x.phone ? `<small class="num">${esc(x.phone)}</small>` : ""}</span>${x.phone ? `<a class="rm-icbtn" href="tel:${esc(x.phone.replace(/\s/g, ""))}" aria-label="Müşteriyi ara">${IC.call}</a>` : ""}</div>
+         ${x.note ? `<div class="rm-row rm-warn">${rmIco(IC.alert)}<span>${esc(x.note)}</span></div>` : ""}
+         <div class="rm-row ${due > 0 ? "rm-due" : "rm-paid"}">${rmIco(due > 0 ? IC.cash : IC.check)}<span>${due > 0 ? `<b>Kapıda alınacak: ${fmt(due)}</b><small>${x.pay === "Online" ? "Sonradan eklenenler · gerisi online ödendi" : esc(x.pay)}</small>` : "<b>Online ödendi</b><small>Müşteriden para alınmayacak</small>"}</span></div>
+         <details class="rm-more"><summary>${x.items.length} ürün ${rmIco(IC.chev)}</summary><div class="rm-items">${x.items.map(esc).join("<br>")}</div></details>
+         ${acts}</article>`;
         };
         const road = items.filter(x => x.stage === "kuryede" && x.courier === me),
           ready = items.filter(x => x.stage === "hazir" && (!x.courier || x.courier === me)).sort((a, b) => (b.courier === me) - (a.courier === me)),
           soon = items.filter(x => ["alindi", "hazirlaniyor"].includes(x.stage));
         return (
-          `<div class="rm-sum"><span><b>${road.length}</b> yolda</span><span><b>${ready.length}</b> hazır</span><span><b>${soon.length}</b> hazırlanıyor</span></div>` +
-          sec("🛵 Yoldayım · teslim edilecek", road, x => card(x, "road"), "") +
-          sec("✅ Hazır · mutfaktan al", ready, x => card(x, "ready"), road.length ? "" : "Şu an hazır paket yok. Hazır olunca telefon çalar.") +
-          sec("⏳ Hazırlanıyor", soon, x => card(x, "soon"), "")
+          rmStats([[road.length, "Yolda"], [ready.length, "Hazır"], [soon.length, "Hazırlanıyor"]]) +
+          sec("Yoldayım · teslim edilecek", road, x => card(x, "road"), "", IC.send) +
+          sec("Hazır · mutfaktan al", ready, x => card(x, "ready"), road.length ? "" : "Şu an hazır paket yok. Hazır olunca telefon çalar.", IC.box) +
+          sec("Hazırlanıyor", soon, x => card(x, "soon"), "", IC.clock)
         );
+      }
+      // Teslim onayı: ne kadar, nasıl alındı — yanlışlıkla basılmasın
+      function rmDeliverModal(oid, pay) {
+        const x = (RM.st?.items || []).find(y => y.oid === oid);
+        if (!x) return;
+        const due = x.pay === "Online" ? x.late || 0 : x.total;
+        const def = /kart/i.test(x.pay) ? "Kart" : "Nakit";
+        RM.pay = pay || RM.pay || def;
+        const opts = [["Nakit", "Nakit", IC.cash], ["Kart", "Kartla (POS)", IC.card], ["Havale", "Havale / EFT", IC.bank]];
+        const p = RM.pay;
+        modal(`<div class="rm-confirm"><div class="rm-cicon">${IC.check}</div><h2>Teslimatı onayla</h2>
+       <div class="rm-csum"><b class="rm-code2">${esc(x.code)}</b><span>${esc(x.name || "")}</span><small>${esc(x.address || "")}</small></div>
+       ${
+         due > 0
+           ? `<div class="rm-camt"><span>Müşteriden alınacak</span><b>${fmt(due)}</b></div>
+       <div class="rm-paysel" role="radiogroup" aria-label="Ödeme şekli">${opts.map(([k, t, ic]) => `<button class="rm-payopt ${p === k ? "on" : ""}" role="radio" aria-checked="${p === k}" data-act="rmPaySel" data-oid="${oid}" data-p="${k}">${rmIco(ic)}${t}</button>`).join("")}</div>
+       <p class="rm-cq">${p === "Nakit" ? `Müşteriden <b>${fmt(due)} nakit</b> aldınız mı?` : p === "Kart" ? `<b>${fmt(due)}</b> POS cihazından <b>kartla</b> çekildi mi? Fiş çıktı mı?` : `<b>${fmt(due)}</b> restoranın hesabına <b>havale/EFT</b> ile gönderildi mi? Dekontu gördünüz mü?`}</p>
+       <button class="btn pri rm-act" data-act="rmDeliverDo" data-oid="${oid}" data-p="${p}">${rmIco(IC.check)}Evet, teslim ettim · ${p === "Nakit" ? "nakit aldım" : p === "Kart" ? "kartla ödendi" : "havale geldi"}</button>`
+           : `<p class="rm-cq">Sipariş <b>online ödenmiş</b>. Paketi müşteriye teslim ettiniz mi?</p>
+       <button class="btn pri rm-act" data-act="rmDeliverDo" data-oid="${oid}" data-p="Online">${rmIco(IC.check)}Evet, teslim ettim</button>`
+       }
+       <button class="btn ghost" data-act="close">Vazgeç</button></div>`);
       }
       // ---------- Garson: önce çağıranlar ve QR siparişler, sonra servise hazır olanlar, sonra diğer masalar ----------
       function rmGarson(items) {
@@ -16996,47 +17122,49 @@
           opens = items.filter(x => x.type === "open"),
           ready = items.filter(x => x.type === "masa" && x.ready?.length),
           rest = items.filter(x => x.type === "masa" && !x.ready?.length).sort((a, b) => (b.waiter === me) - (a.waiter === me));
-        const call = x => `<div class="rm-card hot"><div class="rm-top"><b>🔔 Masa ${esc(x.table)}</b><span class="hint">${ago(x.t)}</span></div><div>Garson çağırıyor</div>${rmBtn("callok", { table: x.table }, "Gidiyorum")}</div>`;
-        const qr = x => `<div class="rm-card hot"><div class="rm-top"><b>📱 Masa ${esc(x.table)}</b><span class="chip">${esc(x.code)}</span><span class="hint">${ago(x.t)}</span></div>
-         <div class="rm-items">${x.items.map(esc).join("<br>")}</div><div class="rm-pay">${fmt(x.total)} · ${x.paid ? "online ödendi" : "garsona ödenecek"}</div><div class="hint">Kasada onay bekliyor</div></div>`;
-        const masa = x => `<div class="rm-card ${x.ready?.length ? "hot" : "rm-mini"}"><div class="rm-top"><b>Masa ${esc(x.table)}</b>${x.waiter ? `<span class="chip ${x.waiter === me ? "ok" : ""}">${x.waiter === me ? "Benim masam" : esc(x.waiter)}</span>` : ""}<span class="chip">${esc(STL[x.stage] || x.stage)}</span></div>
-         ${x.ready?.length ? `<div class="rm-items"><b>Servise hazır:</b><br>${x.ready.map(esc).join("<br>")}</div>${rmBtn("served", { oid: x.oid }, "🍽️ Servis ettim")}` : ""}
-         ${x.cooking?.length ? `<div class="rm-items hint">Mutfakta: ${x.cooking.map(esc).join(", ")}</div>` : ""}</div>`;
+        const call = x => `<article class="rm-card alert"><div class="rm-top"><b class="rm-tbl">Masa ${esc(x.table)}</b>${rmChip("Garson çağırıyor", "bad")}<span class="rm-ago">${ago(x.t)}</span></div>${rmBtn("callok", { table: x.table }, "Gidiyorum", "pri", IC.send)}</article>`;
+        const qr = x => `<article class="rm-card ready"><div class="rm-top"><b class="rm-tbl">Masa ${esc(x.table)}</b>${rmChip("QR sipariş")}<span class="rm-ago">${ago(x.t)}</span></div>
+         <div class="rm-items">${x.items.map(esc).join("<br>")}</div>
+         <div class="rm-row ${x.paid ? "rm-paid" : "rm-due"}">${rmIco(x.paid ? IC.check : IC.cash)}<span><b>${fmt(x.total)}</b><small>${x.paid ? "Online ödendi" : "Garsona ödenecek"} · kasada onay bekliyor</small></span></div></article>`;
+        const masa = x => `<article class="rm-card ${x.ready?.length ? "ready" : "rm-mini"}"><div class="rm-top"><b class="rm-tbl">Masa ${esc(x.table)}</b>${x.waiter ? rmChip(x.waiter === me ? "Benim masam" : esc(x.waiter), x.waiter === me ? "ok" : "") : ""}${rmChip(esc(STL[x.stage] || x.stage))}</div>
+         ${x.ready?.length ? `<div class="rm-items"><span class="rm-lbl">Servise hazır</span>${x.ready.map(esc).join("<br>")}</div>${rmBtn("served", { oid: x.oid }, "Servis ettim", "pri", IC.check)}` : ""}
+         ${x.cooking?.length ? `<div class="rm-sub">${rmIco(IC.flame)}Mutfakta: ${x.cooking.map(esc).join(", ")}</div>` : ""}</article>`;
         return (
-          `<div class="rm-sum"><span><b>${calls.length}</b> çağrı</span><span><b>${qrs.length}</b> QR sipariş</span><span><b>${ready.length}</b> servise hazır</span></div>` +
-          sec("🔔 Garson çağıran masalar", calls, call, "") +
-          sec("📱 QR siparişler", qrs, qr, "") +
-          sec("🍽️ Servise hazır", ready, masa, calls.length || qrs.length ? "" : "Şu an servise hazır masa yok.") +
-          (opens.length ? `<div class="rm-opens">📱 QR menüye bakanlar: ${opens.map(x => `<span class="chip">Masa ${esc(x.table)} · ${ago(x.t)}</span>`).join(" ")}</div>` : "") +
-          sec("Açık masalar", rest, masa, "")
+          rmStats([[calls.length, "Çağrı"], [qrs.length, "QR sipariş"], [ready.length, "Servise hazır"]]) +
+          sec("Garson çağıran masalar", calls, call, "", IC.bell) +
+          sec("QR siparişler", qrs, qr, "", IC.qr) +
+          sec("Servise hazır", ready, masa, calls.length || qrs.length ? "" : "Şu an servise hazır masa yok.", IC.food) +
+          (opens.length ? `<div class="rm-opens">${rmIco(IC.mobile)}<span>QR menüye bakan masalar:</span>${opens.map(x => rmChip(`Masa ${esc(x.table)} · ${ago(x.t)}`)).join("")}</div>` : "") +
+          sec("Açık masalar", rest, masa, "", IC.home)
         );
       }
-      // ---------- Mutfak: dizüstündeki Mutfak ekranının aynısı ----------
+      // ---------- Mutfak: dizüstündeki Mutfak ekranıyla aynı düzen ----------
       function rmMutfak(items) {
         const card = x => {
           const m = (now() - x.since) / 60000,
-            c = m > 25 ? "var(--bad)" : m > 15 ? "var(--warn)" : x.color || "var(--ch-masa)";
-          return `<div class="kcard rm-k" style="--c:${c}"><div class="kh"><h3>${esc(x.title)}${x.code ? ` <small class="hint">${esc(x.code)}</small>` : ""}</h3><span class="num">${ago(x.since)}</span></div>
-        <ul>${x.items.map(i => `<li><b>${i.q}×</b><span>${esc(i.n)}${i.late ? ' <small class="chip">sonradan</small>' : ""}</span>${i.mods ? `<small class="kmod">${esc(i.mods)}</small>` : ""}${i.note ? `<small class="kmod">Not: ${esc(i.note)}</small>` : ""}</li>`).join("")}</ul>${x.note ? `<div class="onote" style="margin:0 14px 10px">Not: ${esc(x.note)}</div>` : ""}
-        <div class="kf row">${x.stage === "alindi" ? rmBtn("ready", { oid: x.oid, st: "hazirlaniyor" }, "Başla", "") : ""}${rmBtn("ready", { oid: x.oid, st: "hazir" }, "✓ Hazır")}</div></div>`;
+            lvl = m > 25 ? "late" : m > 15 ? "warn" : "";
+          return `<div class="kcard rm-k ${lvl}" style="--c:${x.color || "var(--ch-masa)"}"><div class="kh"><h3>${esc(x.title)}${x.code ? ` <small>${esc(x.code)}</small>` : ""}</h3><span class="ktime num">${ago(x.since)}</span></div>
+        <ul>${x.items.map(i => `<li><b>${i.q}×</b><span>${esc(i.n)}${i.late ? ' <small class="rm-chip">sonradan</small>' : ""}</span>${i.mods ? `<small class="kmod">${esc(i.mods)}</small>` : ""}${i.note ? `<small class="kmod">Not: ${esc(i.note)}</small>` : ""}</li>`).join("")}</ul>${x.note ? `<div class="onote" style="margin:0 14px 10px">Not: ${esc(x.note)}</div>` : ""}
+        <div class="kf row">${x.stage === "alindi" ? rmBtn("ready", { oid: x.oid, st: "hazirlaniyor" }, "Başla", "", IC.flame) : ""}${rmBtn("ready", { oid: x.oid, st: "hazir" }, "Hazır", "pri", IC.check)}</div></div>`;
         };
         return (
-          `<div class="rm-sum"><span><b>${items.length}</b> sipariş mutfakta</span><span>15 dk sonra sarı, 25 dk sonra kırmızı</span></div>` +
-          (items.length ? `<div class="kds rm-kds">${items.sort((a, b) => a.since - b.since).map(card).join("")}</div>` : `<div class="empty">Mutfakta bekleyen sipariş yok. Yeni sipariş gelince telefon çalar.</div>`)
+          rmStats([[items.length, "Mutfakta"], [items.filter(x => (now() - x.since) / 60000 > 15).length, "15 dk+ bekleyen"]]) +
+          (items.length ? `<div class="kds rm-kds">${items.sort((a, b) => a.since - b.since).map(card).join("")}</div>` : `<div class="rm-empty">${rmIco(IC.kitchen)}<p>Mutfakta bekleyen sipariş yok.<br><small>Yeni sipariş gelince telefon çalar.</small></p></div>`)
         );
       }
-      function sec(t, list, fn, empty) {
+      const rmStats = list => `<div class="rm-stats">${list.map(([n, t]) => `<div><b>${n}</b><span>${t}</span></div>`).join("")}</div>`;
+      function sec(t, list, fn, empty, ic = "") {
         if (!list.length && !empty) return "";
-        return `<h3 class="rm-h">${t}${list.length ? ` <span class="chip">${list.length}</span>` : ""}</h3>${list.length ? list.map(fn).join("") : `<div class="empty">${empty}</div>`}`;
+        return `<h3 class="rm-h">${ic ? rmIco(ic) : ""}${t}${list.length ? `<span class="rm-count">${list.length}</span>` : ""}</h3>${list.length ? list.map(fn).join("") : `<div class="rm-empty"><p>${empty}</p></div>`}`;
       }
 
       function rmDraw() {
         const st = RM.st,
           me = RM.me || {};
-        const pushBtn =
-          me.push || (typeof Notification !== "undefined" && Notification.permission === "granted" && RM.pushed)
-            ? '<span class="chip ok">🔔 Bildirim açık</span>'
-            : `<button class="btn sm pri" data-act="rmPush">🔔 Bildirimleri aç</button>`;
+        const pushOn = me.push || (typeof Notification !== "undefined" && Notification.permission === "granted" && RM.pushed);
+        const pushBtn = pushOn
+          ? `<span class="rm-pill ok">${rmIco(IC.bell)}Bildirim açık</span>`
+          : `<button class="btn sm pri rm-pushbtn" data-act="rmPush">${rmIco(IC.bell)}Bildirimleri aç</button>`;
         const body = !st
           ? `<div class="empty">${RM.err ? esc(RM.err) : "Yükleniyor…"}</div>`
           : me.role === "kurye"
@@ -17051,12 +17179,12 @@
           setTimeout(() => alertBox("Yapılamadı", esc(lastBad.result)), 50);
         }
         rmEl().innerHTML = `<div class="rm-wrap">
-        <header class="rm-head"><div><b>${esc(st?.rname || "Nazura")}</b><div class="hint">${esc(me.staff || "")} · ${TEAM_ROLES[me.role] || ""}</div></div>${pushBtn}</header>
+        <header class="rm-head"><div class="rm-me"><span class="rm-av">${esc((me.staff || "?").slice(0, 1).toUpperCase())}</span><div><b>${esc(me.staff || "")}</b><small>${TEAM_ROLES[me.role] || ""} · ${esc(st?.rname || "Nazura")}</small></div></div>${pushBtn}</header>
         ${RM.err ? `<p class="notice warn">${esc(RM.err)}</p>` : ""}
         ${st && !st.at ? '<p class="notice warn" style="margin:0">Kasadan henüz bilgi gelmedi: kasadaki Nazura açık ve internete bağlı olmalı.</p>' : ""}
         ${old ? `<p class="notice warn">Kasadaki Nazura ${ago(st.at)} güncellemedi: kasa kapalı veya internetsiz olabilir.</p>` : ""}
         ${IS_TEST ? '<div class="testbar">TEST SÜRÜMÜ</div>' : ""}
-        ${isIOS() && !isStandalone() ? `<details class="rm-card rm-ios"><summary><b>📲 Bildirim için ana ekrana ekleyin ›</b></summary><div class="hint">1) Alttaki <b>Paylaş</b> → <b>Ana Ekrana Ekle</b><br>2) Ana ekrandaki <b>Nazura</b>'yı açın — bağlı açılır<br>3) Orada <b>“🔔 Bildirimleri aç”</b>a basın</div>${RM.relink ? `<div class="hint">Ana ekranda bağlanmazsa: orada <b>“📷 QR okut”</b> ya da bu kod:</div><div class="rm-code num">${esc(RM.relink)}</div>` : ""}</details>` : ""}
+        ${isIOS() && !isStandalone() ? `<details class="rm-card rm-ios"><summary>${rmIco(IC.mobile)}<b>Bildirim için ana ekrana ekleyin</b>${rmIco(IC.chev)}</summary><div class="hint">1) Alttaki <b>Paylaş</b> → <b>Ana Ekrana Ekle</b><br>2) Ana ekrandaki <b>Nazura</b>'yı açın — bağlı açılır<br>3) Orada <b>“Bildirimleri aç”</b>a basın</div>${RM.relink ? `<div class="hint">Ana ekranda bağlanmazsa: orada <b>“QR okut”</b> ya da bu kod:</div><div class="rm-code num">${esc(RM.relink)}</div>` : ""}</details>` : ""}
         ${body}
         <footer class="rm-foot"><button class="linkbtn" data-act="rmHelp">Yardım</button><button class="linkbtn" data-act="rmOut">Bu telefonun bağlantısını kaldır</button></footer></div>`;
       }
@@ -17073,7 +17201,7 @@
           rmDraw();
           return alertBox(
             "iPhone'da bildirim için",
-            `1) Safari'de alttaki <b>Paylaş</b> düğmesine basın<br>2) <b>Ana Ekrana Ekle</b>'yi seçin<br>3) Ana ekrandaki <b>Nazura</b> simgesinden açın<br>4) Açılan ekrana bu kodu yazın: <b class="num">${esc(RM.relink || "—")}</b><br>5) Orada <b>“🔔 Bildirimleri aç”</b>a basın`,
+            `1) Safari'de alttaki <b>Paylaş</b> düğmesine basın<br>2) <b>Ana Ekrana Ekle</b>'yi seçin<br>3) Ana ekrandaki <b>Nazura</b> simgesinden açın<br>4) Açılan ekrana bu kodu yazın: <b class="num">${esc(RM.relink || "—")}</b><br>5) Orada <b>“Bildirimleri aç”</b>a basın`,
           );
         }
         if (!("serviceWorker" in navigator) || !("PushManager" in window)) return alertBox("Bu tarayıcı bildirim desteklemiyor", "Telefonda <b>Chrome</b> (Android) veya ana ekrana eklenmiş <b>Safari</b> (iPhone) kullanın.");
@@ -17102,7 +17230,7 @@
                 Object.assign(RM, { tk: r.token, me: r });
                 history.replaceState(null, "", location.pathname);
                 rmStart();
-                setTimeout(() => alertBox("Telefon bağlandı ✓", `Merhaba ${esc(r.staff)}! Şimdi <b>“🔔 Bildirimleri aç”</b>a basın; sipariş hazır olunca telefonunuza bildirim gelir.`), 300);
+                setTimeout(() => alertBox("Telefon bağlandı ✓", `Merhaba ${esc(r.staff)}! Şimdi <b>“Bildirimleri aç”</b>a basın; sipariş hazır olunca telefonunuza bildirim gelir.`), 300);
               })
               .catch(e => {
                 b.disabled = false;
@@ -17124,6 +17252,20 @@
               });
             return;
           }
+          case "rmDeliver":
+            RM.pay = null;
+            rmDeliverModal(+b.dataset.oid);
+            return;
+          case "rmPaySel":
+            rmDeliverModal(+b.dataset.oid, b.dataset.p);
+            return;
+          case "rmDeliverDo": {
+            modal("");
+            const btn = document.createElement("button");
+            btn.dataset.k = "deliver";
+            btn.dataset.d = JSON.stringify({ oid: +b.dataset.oid, pay: b.dataset.p });
+            return rmActions("rmCmd", btn);
+          }
           case "rmScan":
             rmScan();
             return;
@@ -17133,7 +17275,7 @@
           case "rmCopy":
             navigator.clipboard
               ?.writeText(RM.relink)
-              .then(() => alertBox("Kod kopyalandı ✓", "Şimdi alttaki <b>Paylaş</b> → <b>Ana Ekrana Ekle</b>. Ana ekrandaki Nazura'yı açın; kod sorarsa <b>“📋 Yapıştır ve bağla”</b>ya basın."))
+              .then(() => alertBox("Kod kopyalandı ✓", "Şimdi alttaki <b>Paylaş</b> → <b>Ana Ekrana Ekle</b>. Ana ekrandaki Nazura'yı açın; kod sorarsa <b>“Yapıştır ve bağla”</b>ya basın."))
               .catch(() => alertBox("Kopyalanamadı", "Kodu not alın: <b class='num'>" + esc(RM.relink) + "</b>"));
             return;
           case "rmPaste":
@@ -17269,10 +17411,10 @@
         document.body.classList.add("remote-on");
         rmEl().innerHTML = `<div class="rm-wrap"><div class="rm-card"><h2>Personel telefonunu bağla</h2>
          <p class="hint" style="margin:0">Kasadaki QR'ı bu telefonla okutun — bağlanır.</p>
-         <button class="btn pri rm-scanbtn" data-act="rmScan">📷 QR okut</button>
+         <button class="btn pri rm-scanbtn" data-act="rmScan">${IC.camera}QR okut</button>
          <p class="hint" style="margin:0;text-align:center">Kasadaki Nazura'da yönetici <b>Personel telefonları → Telefon bağla</b> (veya “Yeni kod”) ile QR açar; siz bu düğmeyle okutursunuz.</p>
          <details class="paymore"><summary>QR okutamıyorsanız</summary>
-         ${navigator.clipboard?.readText ? '<button class="btn" data-act="rmPaste">📋 Yapıştır ve bağla</button><div class="hint" style="text-align:center">veya kodu yazın:</div>' : ""}
+         ${navigator.clipboard?.readText ? '<button class="btn" data-act="rmPaste">' + IC.copy + 'Yapıştır ve bağla</button><div class="hint" style="text-align:center">veya kodu yazın:</div>' : ""}
          <input id="rm-code" class="num rm-codein" maxlength="12" autocomplete="one-time-code" autocapitalize="characters" placeholder="ör. 5DC321F0">
          <button class="btn" data-act="rmCode">Bağla</button></details>
          <div class="err" id="rm-err"></div>
@@ -17296,7 +17438,7 @@
                 Object.assign(RM, { tk: r.token, me: r });
                 history.replaceState(null, "", location.pathname);
                 rmStart();
-                setTimeout(() => alertBox("Hazır ✓", `Merhaba ${esc(r.staff)}! Şimdi <b>“🔔 Bildirimleri aç”</b>a basın.`), 300);
+                setTimeout(() => alertBox("Hazır ✓", `Merhaba ${esc(r.staff)}! Şimdi <b>“Bildirimleri aç”</b>a basın.`), 300);
               })
               .catch(() => rmCodeScreen());
             return;
