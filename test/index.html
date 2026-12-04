@@ -4365,6 +4365,12 @@
       .rm-row>span.ci{flex:0 0 auto}.rm-row>span:not(.ci){flex:1 1 auto;min-width:0;display:grid;text-align:left}
       .kcard .ktime{white-space:nowrap;flex:0 0 auto}.kcard .kh h3{min-width:0}
       .rm-k .kf{display:flex;flex-wrap:nowrap}.rm-k .kf .btn{flex:1;width:auto;display:inline-flex;align-items:center;justify-content:center}
+      /* telefonlarda simgeler ve başlıklar yeşil */
+      .rm-wrap .ci,.rm-wrap .rm-row>.ci,.rm-h,.rm-h .ci,.rm-me small,.rm-more summary{color:var(--accent)}
+      .rm-row.rm-due>.ci{color:#9a6a00}.rm-row.rm-warn>.ci{color:var(--bad)}
+      .rm-act .ci,.rm-pushbtn .ci,.rm-icbtn,.rm-payopt:not(.on) .ci{color:inherit}
+      .rm-count{background:var(--accent);color:#fff}
+      .lg{width:min(1280px,94vw)}.lg-brand{padding:40px 44px}
     </style>
   </head>
   <body>
@@ -6345,7 +6351,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612042315";
+      const APP_BUILD = "202612042327";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -16682,7 +16688,7 @@
           TEAM.busy = false;
         }
       }
-      setInterval(teamTick, 3000);
+      setInterval(teamTick, 1500); // telefondan basılan düğme 1–2 sn içinde uygulanır
 
       // Telefondan gelen düğme → ana cihazda işlem (kim yaptıysa İşlem geçmişine onun adıyla yazılır)
       function teamApply(c) {
@@ -17158,8 +17164,25 @@
         return `<h3 class="rm-h">${ic ? rmIco(ic) : ""}${t}${list.length ? `<span class="rm-count">${list.length}</span>` : ""}</h3>${list.length ? list.map(fn).join("") : `<div class="rm-empty"><p>${empty}</p></div>`}`;
       }
 
+      // Basılan düğmenin sonucunu kasa onaylayana kadar ekranda önceden göster (20 sn)
+      function rmOptimistic(items, me) {
+        RM.opt = (RM.opt || []).filter(o => now() - o.t < 20000);
+        let list = items.map(x => ({ ...x }));
+        for (const o of RM.opt) {
+          const id = o.data.oid;
+          if (o.kind === "take") list.forEach(x => x.oid === id && !x.courier && (x.courier = me));
+          if (o.kind === "onway") list.forEach(x => x.oid === id && ((x.stage = "kuryede"), (x.courier = me)));
+          if (o.kind === "deliver") list = list.filter(x => x.oid !== id);
+          if (o.kind === "ready") o.data.st === "hazirlaniyor" ? list.forEach(x => x.oid === id && (x.stage = "hazirlaniyor")) : (list = list.filter(x => x.oid !== id));
+          if (o.kind === "served") list.forEach(x => x.type === "masa" && x.oid === id && ((x.ready = []), (x.stage = "servis")));
+          if (o.kind === "callok") list = list.filter(x => !(x.type === "call" && String(x.table) === String(o.data.table)));
+        }
+        return list;
+      }
+
       function rmDraw() {
-        const st = RM.st,
+        const st0 = RM.st,
+          st = st0 ? { ...st0, items: rmOptimistic(st0.items || [], RM.me?.staff) } : st0,
           me = RM.me || {};
         const pushOn = me.push || (typeof Notification !== "undefined" && Notification.permission === "granted" && RM.pushed);
         const pushBtn = pushOn
@@ -17242,10 +17265,16 @@
             const data = JSON.parse(b.dataset.d),
               k = b.dataset.k + ":" + b.dataset.d;
             RM.sent[k] = now();
+            // ekranda HEMEN göster (kasanın onayı birkaç saniye sonra gelir); kasa başka bir sonuç verirse düzelir
+            (RM.opt = RM.opt || []).push({ t: now(), kind: b.dataset.k, data });
             rmDraw();
             rmRpc("device_cmd", { p_token: RM.tk, p_kind: b.dataset.k, p_data: data })
-              .then(() => setTimeout(rmPoll, 3500))
+              .then(() => {
+                // kasa genelde 1–2 sn'de uygular: kısa aralıklarla birkaç kez yenile
+                [1200, 2500, 4000, 6000, 9000].forEach(ms => setTimeout(rmPoll, ms));
+              })
               .catch(e => {
+                RM.opt = (RM.opt || []).filter(x => x.data !== data);
                 delete RM.sent[k];
                 rmDraw();
                 alertBox("Gönderilemedi", e.message === "too_many" ? "Çok sık basıldı, biraz bekleyin." : "İnternet bağlantısını kontrol edin.");
