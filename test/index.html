@@ -4376,6 +4376,20 @@
       /* Trendyol Go kartı: tam genişlik */
       .devs .dev.tgo{grid-column:1/-1}
       .dev.tgo .row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+
+      /* Ana Sayfa: sipariş alımı aç/kapat */
+      .intake{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px;padding:8px 10px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+      .intake.off{border-color:color-mix(in srgb,var(--bad) 45%,var(--line));background:color-mix(in srgb,var(--bad) 6%,var(--card))}
+      .intake>.lbl{margin:0 6px 0 2px}
+      .intk{display:inline-flex;align-items:center;gap:8px;padding:7px 12px 7px 8px;border:1px solid var(--line);border-radius:999px;background:var(--bg);font:inherit;font-weight:600;cursor:pointer;color:var(--ink)}
+      .intk small{font-weight:600;color:var(--bad)}
+      .intk.on small{color:var(--ok)}
+      .intk .sw{width:30px;height:18px;border-radius:9px;background:#b9b9b4;position:relative;flex:none;transition:background .15s}
+      .intk .sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
+      .intk.on .sw{background:var(--ok)}
+      .intk.on .sw::after{left:14px}
+      .intk[disabled]{opacity:.6;cursor:wait}
+      .alertic.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
     </style>
   </head>
   <body>
@@ -4638,7 +4652,8 @@
 
       // Uyarı penceresi: arka plan kararır, ne olduğu ve ne yapılacağı açıkça yazılır
       function alertBox(title, text, extra = "") {
-        modal(`<div class="alertbox"><div class="alertic" aria-hidden="true">!</div><h2>${esc(title)}</h2>${text ? `<p style="margin:0">${text}</p>` : ""}${extra}<button class="btn ${extra.includes("<button") ? "ghost" : "pri"}" data-act="close">${extra.includes("<button") ? "Vazgeç" : "Tamam"}</button></div>`);
+        const ok = /✓\s*$/.test(title); // başarılı mesajlarda yeşil tik
+        modal(`<div class="alertbox"><div class="alertic ${ok ? "ok" : ""}" aria-hidden="true">${ok ? "✓" : "!"}</div><h2>${esc(title)}</h2>${text ? `<p style="margin:0">${text}</p>` : ""}${extra}<button class="btn ${extra.includes("<button") ? "ghost" : "pri"}" data-act="close">${extra.includes("<button") ? "Vazgeç" : "Tamam"}</button></div>`);
         setTimeout(() => $(".alertbox .btn.pri")?.focus(), 30);
       }
       // "Önce …", "… seçin/yazın", yetki ve silinemez uyarıları kısa yazı yerine pencere olarak gösterilir
@@ -6357,7 +6372,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612060816";
+      const APP_BUILD = "202612061002";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -8226,7 +8241,7 @@
          <button class="btn tblbtn ${S.showTables ? "on" : ""}" data-act="tglTables" aria-expanded="${S.showTables}">${IC.home} Masalar <span class="num">${busy}/${HALLS.Salon.length}</span> ${S.showTables ? "▴" : "▾"}</button>
          ${S.user.role === "garson" ? "" : `<div class="hsact"><button class="btn" data-act="newPaket">${IC.plus} Yeni paket sipariş</button>${S.user.role === "admin" ? `<button class="btn pri" data-act="sim">${IC.plus} Platform siparişi (demo)</button><button class="btn" data-act="qrSim">${IC.plus} QR siparişi (demo)</button>` : ""}</div>`}
         </div>
-        ${connStrip()}${qrPanel(qp)}
+        ${typeof intakeBar === "function" ? intakeBar() : ""}${connStrip()}${qrPanel(qp)}
         <div class="home ${S.showTables ? "" : "notables"}">
         ${S.showTables ? "" : "<!--"}<section class="tables"><div class="sechead"><h2 class="sec">Masalar</h2><div class="legend"><span style="--c:var(--accent)">Dolu</span><span style="--c:var(--ok)">Hazır</span><span style="--c:var(--warn)">40 dk+</span></div></div>
          <div class="floor">${tiles}</div></section>${S.showTables ? "" : "-->"}
@@ -17780,6 +17795,90 @@
         }
       }
       ACTIONS.unshift(tgoActions);
+
+      // ---------- Ana Sayfa: sipariş alımı aç/kapat (QR masa · WhatsApp/Instagram · Trendyol+Getir) ----------
+      // QR ve WhatsApp kendi sitemiz: kapatınca misafir sipariş veremez (sunucu da reddeder).
+      // Trendyol + Getir: restoran Trendyol Go'da gerçekten kapatılır (PUT .../stores/{storeId}/status).
+      // Kapalıyken de sipariş çekmeye devam edilir: yoldaki siparişlerin iptal/değişiklikleri kaçmasın.
+      const INTAKE_N = { qr: "QR masa", wa: "WhatsApp / Instagram", tgo: "Trendyol + Getir" };
+      const intakeOn = k => (k === "qr" ? !!QRORD.on : k === "wa" ? !!ONL.on : tgoCfg().open !== false);
+      function intakeBar() {
+        if (!can("kasa") || S.user.role === "garson") return "";
+        const ks = [srvReady() ? "qr" : "", "wa", tgoCfg().on ? "tgo" : ""].filter(Boolean);
+        const anyOff = ks.some(k => !intakeOn(k));
+        return `<div class="intake ${anyOff ? "off" : ""}" role="group" aria-label="Sipariş alımı"><span class="lbl">Sipariş alımı</span>${ks
+          .map(k => {
+            const on = intakeOn(k),
+              busy = TGO.intake === k;
+            return `<button class="intk ${on ? "on" : ""}" data-act="intake" data-k="${k}" role="switch" aria-checked="${on}" ${busy ? "disabled" : ""}><span class="sw" aria-hidden="true"></span>${INTAKE_N[k]}<small>${busy ? "…" : on ? "Açık" : "Kapalı"}</small></button>`;
+          })
+          .join("")}${anyOff ? '<span class="hint">Kapalı kanaldan yeni sipariş gelmez.</span>' : ""}</div>`;
+      }
+      async function intakeSet(k, v) {
+        if (k === "qr" || k === "wa") {
+          if (k === "qr") QRORD.on = v;
+          else ONL.on = v;
+          act("Sipariş alımı", `${INTAKE_N[k]}: ${v ? "açıldı" : "kapatıldı"}`, "", "Ayarlar");
+          persist();
+          render();
+          srvPushMenu(true);
+          toast(`${INTAKE_N[k]} siparişleri ${v ? "açıldı" : "kapatıldı"}`);
+          return;
+        }
+        const I = tgoCfg();
+        TGO.intake = "tgo";
+        render();
+        try {
+          const r = await tgoFn("storeStatus", { status: v ? "OPEN" : "CLOSED" });
+          I.open = v;
+          act("Sipariş alımı", `Trendyol + Getir: restoran ${v ? "açıldı" : "kapatıldı"} (${r.count || 1} şube)`, "", "Ayarlar");
+          toast(`Trendyol + Getir: restoran ${v ? "açıldı" : "kapatıldı"}`);
+        } catch (e) {
+          const msg = e.message === "bad_action" ? "Sunucudaki nazura-trendyol fonksiyonu eski: yeni kodu yapıştırıp tekrar Deploy edin." : e.message === "no_store" ? "Trendyol Go'da restoran bulunamadı." : tgoErrText(e);
+          alertBox("Trendyol'a iletilemedi", esc(msg) + `<br><br>Şimdilik restoranı Trendyol Go panelinden ${v ? "açın" : "kapatın"}.`);
+        } finally {
+          TGO.intake = "";
+          persist();
+          if (S.user) render();
+        }
+      }
+      // Trendyol'daki gerçek durumu ara ara oku (panelden değiştirildiyse burada da görünsün)
+      async function tgoStoreSync() {
+        const I = tgoCfg();
+        if (!I.on || !srvReady() || TGO.intake) return;
+        try {
+          const r = await tgoFn("store");
+          const st = (r.stores || []).map(x => x.workingStatus);
+          if (!st.length) return;
+          const open = st.some(x => x === "OPEN");
+          if (open !== (I.open !== false)) {
+            I.open = open;
+            persist();
+            if (S.user) render();
+          }
+        } catch (_) {}
+      }
+      setInterval(tgoStoreSync, 5 * 60000);
+      setTimeout(tgoStoreSync, 4000);
+
+      ACTIONS.unshift((a, b) => {
+        if (a === "intake") {
+          const k = b.dataset.k;
+          if (intakeOn(k)) {
+            const why = k === "tgo" ? "Restoran Trendyol ve Getir uygulamalarında <b>kapalı</b> görünür, müşteriler sipariş veremez." : k === "qr" ? "Misafirler masadaki QR'dan sipariş veremez (menüyü görmeye devam eder)." : "WhatsApp / Instagram sipariş linki “şu an sipariş almıyoruz” der.";
+            alertBox(`${INTAKE_N[k]} kapatılsın mı?`, why, `<button class="btn danger" data-act="intakeDo" data-k="${k}" data-v="0">Evet, kapat</button>`);
+            return;
+          }
+          intakeSet(k, true);
+          return;
+        }
+        if (a === "intakeDo") {
+          modal("");
+          intakeSet(b.dataset.k, b.dataset.v === "1");
+          return;
+        }
+        return false;
+      });
     </script>
 
     <!-- ============================== js/main.js ============================== -->
