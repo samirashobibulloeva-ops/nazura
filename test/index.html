@@ -85,6 +85,7 @@
     js/actions/team.js         Personel telefonları — Adım 2, 3, 4 (ana cihaz tarafı).
     js/actions/remote.js       Personel telefonu ekranı (garson / kurye / mutfak).
     js/actions/tgo.js          Uber Eats Trendyol Go (Trendyol Yemek + GetirYemek) — gerçek entegrasyon.
+    js/actions/print.js        Fiş yazıcısı (bu bilgisayar): 80 mm termal yazıcı, bilgisayarın normal yazdırma sistemiyle.
 
   ЗАПУСК
     js/main.js                 Запуск: загрузка сохранённых данных, часы, статус интернета.
@@ -4390,6 +4391,9 @@
       .intk.on .sw::after{left:14px}
       .intk[disabled]{opacity:.6;cursor:wait}
       .alertic.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+      /* Fiş yazıcısı kartı */
+      .prncard label.chk{display:flex;gap:8px;align-items:center;cursor:pointer}
+      .prncard code{background:var(--bg);padding:1px 5px;border-radius:5px;font-size:12px;user-select:all}
     </style>
   </head>
   <body>
@@ -5148,6 +5152,7 @@
 
       function printAd(o, auto) {
         o.prints = (o.prints || 0) + 1;
+        if (typeof prnReady === "function" && prnReady()) printAdisyon(o); // gerçek yazıcı (Ayarlar → Cihazlar)
         return auto ? " · adisyon yazdırıldı" : "";
       }
 
@@ -5164,6 +5169,7 @@
         if (ns.length) {
           act("Mutfağa gönderildi", `${oTitle(o)} · ${ns.map(i => i.qty + "× " + iName(i)).join(", ")}`, "", "Sipariş");
           if (typeof teamKitchen === "function") teamKitchen(o, ns); // mutfak telefonlarına bildirim
+          if (typeof prnReady === "function" && prnReady() && PRN().kit) printKitchen(o, ns); // mutfak fişi
         }
         const rt = {};
         ns.forEach(i => {
@@ -6372,7 +6378,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612061002";
+      const APP_BUILD = "202612061029";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -8606,7 +8612,7 @@
           "-".repeat(W),
           "Bu belge mali fiş değildir.",
         ].join("\n");
-        modal(`<h2>Adisyon</h2><pre class="slip">${esc(t)}</pre><div class="hint">${o.prints ? `Bu adisyon ${o.prints} kez yazdırıldı.` : "Henüz yazdırılmadı."} Yazıcı: Mutfak yazıcısı (demo)</div>
+        modal(`<h2>Adisyon</h2><pre class="slip">${esc(t)}</pre><div class="hint">${o.prints ? `Bu adisyon ${o.prints} kez yazdırıldı.` : "Henüz yazdırılmadı."} Yazıcı: ${typeof prnReady === "function" && prnReady() ? "bu bilgisayarın yazıcısı" : "kapalı (Ayarlar → Cihazlar ve yazıcılar)"}</div>
        <button class="btn pri" data-act="doPrint" data-id="${o.id}">${IC.print} ${o.prints ? "Tekrar yazdır" : "Yazdır"}</button><button class="btn ghost" data-act="close">Kapat</button>`);
       }
 
@@ -10455,7 +10461,7 @@
        <div class="hint">${d.m}</div><div>${d.d}</div>
        ${real ? '<div class="hint">Kurulumda bağlanacak.</div>' : `${testLine(d.id)}<div class="row"><button class="btn ghost" data-act="devToggle" data-d="${d.id}">${d.on ? "Bağlantıyı kes (demo)" : "Bağlan (demo)"}</button></div>`}</div>`,
         ).join("")}</div>
-       <div class="panels" style="margin-top:16px">
+       <div class="panels" style="margin-top:16px">${typeof prnCard === "function" ? prnCard() : ""}
        <section class="panel"><h3>Yazıcı yönlendirme</h3><p class="hint" style="margin:0">Mutfağa gönderilen ürün, kategorisine göre hangi yazıcıdan çıksın. Örneğin içecekler bara, yemekler mutfağa.</p>
         ${CATS.map(
           ([id, n]) =>
@@ -10470,7 +10476,7 @@
               'data-act="proute" data-c="' + id + '" style="flex:0 0 190px" aria-label="' + esc(n) + ' yazıcısı"',
             )}</div>`,
         ).join("")}
-        <div class="row"><button class="btn" data-act="printTest">Test fişi yazdır</button><span class="hint">80 mm termal kağıt</span></div></section>
+        </section>
        <section class="panel"><div class="split"><h3>Bağlı cihazlar</h3>${real ? "" : `<button class="btn" data-act="pairModal">${IC.plus} Cihaz ekle</button>`}</div>
         ${DEVICES.map(d => `<div class="split devrow"><span><b>${esc(d.n)}</b>${d.me ? ' <span class="chip">bu cihaz</span>' : ""}<br><small class="hint">${esc(d.t)}</small></span><span class="dot" style="--c:${d.on ? "var(--ok)" : "var(--muted)"}">${d.on ? "Çevrimiçi" : "Çevrimdışı"}</span></div>`).join("")}
         <p class="hint" style="margin:0">Kasa, garson telefonları ve mutfak tableti aynı anda çalışır; bir cihazda alınan sipariş diğerlerinde anında görünür.</p></section>
@@ -13151,7 +13157,7 @@
             const x = byId();
             printAd(x);
             receiptModal(x);
-            toast("Adisyon yazdırıldı (demo)");
+            toast(typeof prnReady === "function" && prnReady() ? "Adisyon yazdırıldı" : "Yazıcı kapalı: Ayarlar → Cihazlar ve yazıcılar → Fiş yazıcısı");
             render();
             receiptModal(x);
             return;
@@ -17630,7 +17636,7 @@
         x.fee = +pk.totalDeliveryPrice || 0;
         const sum = items.reduce((s, i) => s + i.price * i.qty, 0);
         const tot = +pk.totalPrice || 0;
-        if (tot && sum - tot > 0.009) x.discount = Math.round((sum - tot) * 100) / 100; // kupon/promosyon
+        if (tot && sum > 0 && sum - tot > 0.009) x.discount = Math.round(((sum - tot) / sum) * 10000) / 100; // kupon/promosyon (indirim % olarak tutulur)
         // Online ödemede müşteri her şeyi (ürünler + teslimat ücreti − indirim) uygulamada ödedi: açık bakiye kalmasın
         if (x.pay === "Online") x.paid = [{ m: "Online", a: Math.round(net(x) * 100) / 100 }];
         return x;
@@ -17875,6 +17881,134 @@
         if (a === "intakeDo") {
           modal("");
           intakeSet(b.dataset.k, b.dataset.v === "1");
+          return;
+        }
+        return false;
+      });
+    </script>
+
+    <!-- ============================== js/actions/print.js ============================== -->
+    <script>
+      // Fiş yazıcısı (bu bilgisayar): 80 mm termal yazıcı, bilgisayarın normal yazdırma sistemiyle.
+      // Yazıcı bilgisayara sürücüsüyle kurulur ve "varsayılan yazıcı" yapılır. Chrome "--kiosk-printing" ile
+      // açılırsa yazdırma penceresi çıkmadan fiş direkt basılır.
+      // Mutfak fişi: siparişteki yeni ürünler mutfağa gönderilince. Adisyon: "Yazdır" düğmesi veya otomatik.
+      const PRN = () => {
+        SET.prn = SET.prn || { on: false, kit: true };
+        return SET.prn;
+      };
+      const prnReady = () => PRN().on && !(typeof TEAM !== "undefined" && TEAM.other); // tek kasa basar
+
+      // Aynı anda gelen fişler (mutfak + adisyon) tek yazdırma işinde birleşir
+      const PQ = [];
+      function prnQueue(html) {
+        PQ.push(html);
+        clearTimeout(prnQueue.t);
+        prnQueue.t = setTimeout(prnFlush, 250);
+      }
+      function prnFlush() {
+        if (!PQ.length) return;
+        const pages = PQ.splice(0).map(h => `<section class="pg">${h}</section>`).join("");
+        const f = document.createElement("iframe");
+        f.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0";
+        document.body.appendChild(f);
+        f.contentDocument.write(`<!doctype html><meta charset="utf-8"><title>Fiş</title><style>
+      @page{size:80mm auto;margin:0}
+      html,body{margin:0;padding:0;background:#fff;color:#000}
+      body{width:72mm;padding:2mm 4mm;font-family:"Courier New",ui-monospace,monospace;font-size:12.5px;line-height:1.3}
+      .pg{break-after:page}.pg:last-child{break-after:auto}
+      pre{margin:0;font:inherit;white-space:pre-wrap;word-break:break-word}
+      .k h1{font:800 20px/1.15 system-ui,sans-serif;margin:0 0 2mm;text-align:center}
+      .k .m{font:600 13px system-ui,sans-serif;text-align:center;margin-bottom:2mm}
+      .k .it{font:800 17px/1.25 system-ui,sans-serif;margin:1.5mm 0 0}
+      .k .sub{font:600 13px system-ui,sans-serif;margin-left:6mm}
+      .k .note{font:700 14px system-ui,sans-serif;border:1.5px solid #000;padding:1.5mm;margin-top:2mm}
+      .k hr{border:0;border-top:1.5px dashed #000;margin:2mm 0}
+      </style>${pages}`);
+        f.contentDocument.close();
+        setTimeout(() => {
+          try {
+            f.contentWindow.focus();
+            f.contentWindow.print();
+          } catch (e) {
+            toast("Yazdırma açılamadı");
+          }
+          setTimeout(() => f.remove(), 4000);
+        }, 150);
+      }
+
+      // Adisyon metni (ekrandaki "Adisyon" penceresi ile aynı)
+      function adText(o) {
+        const L = o.items,
+          W = 32;
+        const ln = (a, b) => {
+          a = String(a);
+          b = String(b);
+          return a.slice(0, W - b.length - 1).padEnd(W - b.length, " ") + b;
+        };
+        return [
+          S.rname.toLocaleUpperCase("tr-TR").padStart(Math.min(32, 16 + S.rname.length / 2), " "),
+          "-".repeat(W),
+          ln(o.channel === "masa" ? "MASA " + o.table : CH[o.channel].n.toUpperCase(), o.code || "#" + o.id),
+          ln(new Date(o.createdAt).toLocaleDateString("tr-TR"), new Date(o.createdAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })),
+          ...(o.customer?.name ? [o.customer.name] : []),
+          ...(o.customer?.address ? [o.customer.address] : []),
+          ...(o.customer?.phone ? ["Tel: " + o.customer.phone] : []),
+          "-".repeat(W),
+          ...L.flatMap(i => [ln(i.qty + "x " + iName(i), i.ikram ? "İKRAM" : fmt(i.price * i.qty)), ...(i.mods && i.mods.length ? ["   " + iMods(i)] : []), ...(i.note ? ["   NOT: " + i.note] : [])]),
+          "-".repeat(W),
+          ...(campAmt(o) ? [ln("KAMPANYA", "-" + fmt(campAmt(o)))] : []),
+          ...(o.discount ? [ln("İNDİRİM %" + o.discount, "-" + fmt(((total(o) - campAmt(o)) * o.discount) / 100))] : []),
+          ...(o.fee ? [ln("TESLİMAT", fmt(o.fee))] : []),
+          ln("TOPLAM", fmt(net(o))),
+          ...(o.pay ? ["Ödeme: " + o.pay] : []),
+          ...(o.note ? ["NOT: " + o.note] : []),
+          "-".repeat(W),
+          "Bu belge mali fiş değildir.",
+        ].join("\n");
+      }
+      function printAdisyon(o) {
+        prnQueue(`<pre>${esc(adText(o))}</pre>`);
+      }
+      // Mutfak fişi: büyük yazı, fiyat yok
+      function printKitchen(o, items) {
+        const t = new Date();
+        const title = o.channel === "masa" ? "MASA " + o.table : CH[o.channel].n.toUpperCase();
+        const again = o.items.some(i => i.sent && !items.includes(i));
+        prnQueue(`<div class="k"><h1>${esc(title)}</h1><div class="m">${esc(o.code || "#" + o.id)} · ${t.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}${again ? " · EK SİPARİŞ" : ""}${o.by ? " · " + esc(o.by) : ""}</div><hr>${items
+          .map(i => `<div class="it">${i.qty} × ${esc(iName(i))}</div>${i.mods?.length ? `<div class="sub">${esc(iMods(i))}</div>` : ""}${i.note ? `<div class="sub">NOT: ${esc(i.note)}</div>` : ""}`)
+          .join("")}${o.note && o.channel !== "masa" ? `<div class="note">${esc(o.note)}</div>` : ""}<hr></div>`);
+      }
+
+      // ---------- Ayarlar → Cihazlar ve yazıcılar: kart ----------
+      function prnCard() {
+        const p = PRN();
+        return `<section class="panel prncard"><div class="split"><h3>Fiş yazıcısı (bu bilgisayar)</h3><span class="dot" style="--c:${p.on ? "var(--ok)" : "var(--warn)"}">${p.on ? "Açık" : "Kapalı"}</span></div>
+       <p class="hint" style="margin:0">Fişler bu bilgisayara bağlı yazıcıdan çıkar (80 mm termal). Telefonlardan alınan siparişler de buradan basılır.</p>
+       <div class="row"><label class="tg"><button class="switch ${p.on ? "on" : ""}" role="switch" aria-checked="${!!p.on}" data-act="prnSet" data-k="on" aria-label="Fiş yazıcısını kullan"></button> Yazıcıyı kullan</label>
+        <button class="btn" data-act="prnTest">${IC.print} Test fişi yazdır</button></div>
+       <label class="chk"><input type="checkbox" data-act="prnSet" data-k="kit" ${p.kit ? "checked" : ""}><span>Mutfağa gönderilince <b>mutfak fişi</b> bas</span></label>
+       <label class="chk"><input type="checkbox" data-act="prnSet" data-k="ad" ${S.autoPrint ? "checked" : ""}><span>Sipariş onaylanınca <b>adisyon</b> da bas</span></label>
+       <details class="paymore"><summary>Kurulum (bir kez)</summary><ol class="hint" style="margin:0;padding-left:18px">
+        <li>Yazıcıyı bilgisayara takın ve üreticinin sürücüsünü kurun.</li>
+        <li>Bilgisayar ayarlarında bu yazıcıyı <b>varsayılan yazıcı</b> yapın.</li>
+        <li>“Test fişi yazdır”a basın. Açılan pencerede: Kağıt <b>80 mm</b>, Kenar boşluğu <b>Yok</b>, “Üstbilgi ve altbilgi” <b>kapalı</b> → Yazdır. Chrome bu ayarları hatırlar.</li>
+        <li><b>Pencere çıkmadan direkt basmak için:</b> Chrome'u tamamen kapatın.<br>Windows: masaüstündeki Chrome kısayoluna sağ tık → Özellikler → Hedef satırının sonuna bir boşluk ve <code>--kiosk-printing</code> ekleyin → Tamam. Chrome'u bu kısayoldan açın.<br>Mac: Terminal'de <code>open -a "Google Chrome" --args --kiosk-printing</code></li>
+       </ol></details></section>`;
+      }
+
+      ACTIONS.unshift((a, b) => {
+        if (a === "prnSet") {
+          const k = b.dataset.k;
+          if (k === "ad") S.autoPrint = !S.autoPrint;
+          else PRN()[k] = !PRN()[k];
+          act("Fiş yazıcısı", k === "on" ? (PRN().on ? "açıldı" : "kapatıldı") : k === "kit" ? "Mutfak fişi: " + (PRN().kit ? "açık" : "kapalı") : "Otomatik adisyon: " + (S.autoPrint ? "açık" : "kapalı"), "", "Ayarlar");
+          return;
+        }
+        if (a === "prnTest" || a === "printTest") {
+          if (!PRN().on) return alertBox("Yazıcı kapalı", "Önce “Yazıcıyı kullan”ı açın.");
+          const t = new Date().toLocaleString("tr-TR");
+          prnQueue(`<div class="k"><h1>TEST FİŞİ</h1><div class="m">${esc(S.rname)} · ${esc(t)}</div><hr><div class="it">1 × Örnek ürün</div><div class="sub">Ekstra: peynir</div><hr></div><pre>${"-".repeat(32)}\nTürkçe: ğüşıöç ĞÜŞİÖÇ ₺\nBu satır kağıda sığıyorsa\nboyut doğru (32 karakter).\n${"-".repeat(32)}</pre>`);
           return;
         }
         return false;
