@@ -6378,7 +6378,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612061955";
+      const APP_BUILD = "202612062000";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -10592,7 +10592,7 @@
           kasa: kasaBody,
           dev: vDev,
           ent: entBody,
-          veri: () => authPanel() + srvBackupPanel() + veriBody() + kvkkBody() + resetZone(),
+          veri: () => (IS_TEST ? authPanel() : "") + srvBackupPanel() + veriBody() + kvkkBody() + resetZone(),
         }[S.setTab]();
         return `<div class="tabs settabs">${tabs}</div>${body}`;
       }
@@ -16561,6 +16561,7 @@
 
       // ---------- E-postadaki linkten dönüş (onay / şifre sıfırlama) ----------
       (() => {
+        if (!IS_TEST) return; // e-posta ile giriş canlı sürümde henüz kapalı
         const h = new URLSearchParams(location.hash.replace(/^#/, ""));
         if (!h.get("access_token") && !h.get("error")) return;
         history.replaceState(null, "", location.pathname + location.search);
@@ -16592,6 +16593,7 @@
 
       // ---------- Giriş ekranında: "Yeni cihaz mı?" ----------
       (() => {
+        if (!IS_TEST) return; // e-posta ile giriş canlı sürümde henüz kapalı
         const box = document.createElement("div");
         box.className = "authlogin";
         box.innerHTML = `<button class="linkbtn" data-act="authOpen" data-m="in">Yeni cihaz mı? Yönetici e-postasıyla giriş</button>`;
