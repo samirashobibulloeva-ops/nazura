@@ -14,7 +14,7 @@
     js/core/format.js          Формат денег, экранирование текста, мини-помощники для HTML (поля, списки).
     js/core/icons.js           Иконки меню и кнопок (SVG).
     js/core/state.js           Состояние экрана S: какой раздел открыт, выбранный стол, фильтры, все заказы.
-    js/core/ui.js              Окна (modal), уведомления (toast), звук, скачивание файлов, рисование QR.
+    js/core/ui.js              function alertBox(title, text, extra = "") {
 
   РАСЧЁТЫ — цены, склад, заказы, клиенты, акции, права, журнал, сохранение
     js/logic/menu.js           Блюда: цены по каналам, опции, экстра, комбо, аллергены, копирование.
@@ -81,6 +81,8 @@
     js/actions/settings.js     Кнопки: настройки, мастер, QR, интеграции, резервная копия.
     js/actions/courier.js      Кнопки курьера.
     js/actions/extras.js       Paket 15 düğmeleri: masa bildirimleri, renk, WhatsApp şablonları, numara engelleme, masa QR yazdırma,
+    js/actions/tgo.js          Uber Eats Trendyol Go (Trendyol Yemek + GetirYemek) — gerçek entegrasyon.
+    js/actions/print.js        Fiş yazıcısı (bu bilgisayar): 80 mm termal yazıcı, bilgisayarın normal yazdırma sistemiyle.
 
   ЗАПУСК
     js/main.js                 Запуск: загрузка сохранённых данных, часы, статус интернета.
@@ -4199,6 +4201,28 @@
       .btnopt { cursor: pointer; border: 1.5px solid var(--line); background: var(--surface); }
       .btnopt:hover { border-color: var(--accent); }
       td.nowrap { white-space: nowrap; }
+
+      .alertbox{display:grid;gap:12px;justify-items:stretch;text-align:left}.alertbox h2{margin:0}.alertic{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:22px;background:color-mix(in srgb,var(--warn,#e9b44c) 25%,var(--bg));color:var(--warn,#b07a10)}
+      /* Trendyol Go kartı: tam genişlik */
+      .devs .dev.tgo{grid-column:1/-1}
+      .dev.tgo .row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+
+      /* Ana Sayfa: sipariş alımı aç/kapat */
+      .intake{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px;padding:8px 10px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+      .intake.off{border-color:color-mix(in srgb,var(--bad) 45%,var(--line));background:color-mix(in srgb,var(--bad) 6%,var(--card))}
+      .intake>.lbl{margin:0 6px 0 2px}
+      .intk{display:inline-flex;align-items:center;gap:8px;padding:7px 12px 7px 8px;border:1px solid var(--line);border-radius:999px;background:var(--bg);font:inherit;font-weight:600;cursor:pointer;color:var(--ink)}
+      .intk small{font-weight:600;color:var(--bad)}
+      .intk.on small{color:var(--ok)}
+      .intk .sw{width:30px;height:18px;border-radius:9px;background:#b9b9b4;position:relative;flex:none;transition:background .15s}
+      .intk .sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
+      .intk.on .sw{background:var(--ok)}
+      .intk.on .sw::after{left:14px}
+      .intk[disabled]{opacity:.6;cursor:wait}
+      .alertic.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+      /* Fiş yazıcısı kartı */
+      .prncard label.chk{display:flex;gap:8px;align-items:center;cursor:pointer}
+      .prncard code{background:var(--bg);padding:1px 5px;border-radius:5px;font-size:12px;user-select:all}
     </style>
   </head>
   <body>
@@ -4436,6 +4460,11 @@
 
     <!-- ============================== js/core/ui.js ============================== -->
     <script>
+      function alertBox(title, text, extra = "") {
+        const ok = /✓\s*$/.test(title); // başarılı mesajlarda yeşil tik
+        modal(`<div class="alertbox"><div class="alertic ${ok ? "ok" : ""}" aria-hidden="true">${ok ? "✓" : "!"}</div><h2>${esc(title)}</h2>${text ? `<p style="margin:0">${text}</p>` : ""}${extra}<button class="btn ${extra.includes("<button") ? "ghost" : "pri"}" data-act="close">${extra.includes("<button") ? "Vazgeç" : "Tamam"}</button></div>`);
+        setTimeout(() => $(".alertbox .btn.pri")?.focus(), 30);
+      }
       // Окна (modal), уведомления (toast), звук, скачивание файлов, рисование QR.
 
       function toast(t, undo) {
@@ -4580,7 +4609,7 @@
       const iName = i => {
         const p = P(i.pid);
         return (
-          (p ? p.name : "Silinmiş ürün") +
+          (p ? p.name : i.xname || "Silinmiş ürün") + // xname: platformdan gelen, menüde eşleşmeyen ürün
           (i.parts && i.parts.length
             ? " (" +
               i.parts
@@ -4922,6 +4951,7 @@
 
       function printAd(o, auto) {
         o.prints = (o.prints || 0) + 1;
+        if (typeof prnReady === "function" && prnReady()) printAdisyon(o); // gerçek yazıcı (Ayarlar → Cihazlar)
         return auto ? " · adisyon yazdırıldı" : "";
       }
 
@@ -4935,6 +4965,7 @@
           i.sentAt = now();
         });
         moveStock(ns, -1, reason, o.channel !== "masa");
+        if (ns.length && typeof prnReady === "function" && prnReady() && PRN().kit) printKitchen(o, ns); // mutfak fişi
         if (ns.length)
           act("Mutfağa gönderildi", `${oTitle(o)} · ${ns.map(i => i.qty + "× " + iName(i)).join(", ")}`, "", "Sipariş");
         const rt = {};
@@ -4967,6 +4998,7 @@
           return false;
         }
         o.stage = st;
+        if (typeof tgoStage === "function") tgoStage(o, st); // Trendyol Go / Getir'e bildir
         act("Sipariş durumu", `${oTitle(o)} (${o.code || "#" + o.id}) → ${STL[st]}`, "", "Sipariş");
         if (["hazir", "servis", "kuryede", "teslim"].includes(st))
           o.items.forEach(i => {
@@ -6101,7 +6133,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612032112";
+      const APP_BUILD = "202612061034";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -7893,7 +7925,7 @@
          <button class="btn tblbtn ${S.showTables ? "on" : ""}" data-act="tglTables" aria-expanded="${S.showTables}">${IC.home} Masalar <span class="num">${busy}/${HALLS.Salon.length}</span> ${S.showTables ? "▴" : "▾"}</button>
          ${S.user.role === "garson" ? "" : `<div class="hsact"><button class="btn" data-act="newPaket">${IC.plus} Yeni paket sipariş</button>${S.user.role === "admin" ? `<button class="btn pri" data-act="sim">${IC.plus} Platform siparişi (demo)</button><button class="btn" data-act="qrSim">${IC.plus} QR siparişi (demo)</button>` : ""}</div>`}
         </div>
-        ${connStrip()}${qrPanel(qp)}
+        ${typeof intakeBar === "function" ? intakeBar() : ""}${connStrip()}${qrPanel(qp)}
         <div class="home ${S.showTables ? "" : "notables"}">
         ${S.showTables ? "" : "<!--"}<section class="tables"><div class="sechead"><h2 class="sec">Masalar</h2><div class="legend"><span style="--c:var(--accent)">Dolu</span><span style="--c:var(--ok)">Hazır</span><span style="--c:var(--warn)">40 dk+</span></div></div>
          <div class="floor">${tiles}</div></section>${S.showTables ? "" : "-->"}
@@ -8257,7 +8289,7 @@
           "-".repeat(W),
           "Bu belge mali fiş değildir.",
         ].join("\n");
-        modal(`<h2>Adisyon</h2><pre class="slip">${esc(t)}</pre><div class="hint">${o.prints ? `Bu adisyon ${o.prints} kez yazdırıldı.` : "Henüz yazdırılmadı."} Yazıcı: Mutfak yazıcısı (demo)</div>
+        modal(`<h2>Adisyon</h2><pre class="slip">${esc(t)}</pre><div class="hint">${o.prints ? `Bu adisyon ${o.prints} kez yazdırıldı.` : "Henüz yazdırılmadı."} Yazıcı: ${typeof prnReady === "function" && prnReady() ? "bu bilgisayarın yazıcısı" : "kapalı (Ayarlar → Cihazlar ve yazıcılar)"}</div>
        <button class="btn pri" data-act="doPrint" data-id="${o.id}">${IC.print} ${o.prints ? "Tekrar yazdır" : "Yazdır"}</button><button class="btn ghost" data-act="close">Kapat</button>`);
       }
 
@@ -9879,7 +9911,7 @@
         <section class="panel"><h3>En çok satanlar</h3>${bars(
           top,
           () => "var(--accent)",
-          k => esc(P(k).name),
+          k => esc(P(k)?.name || "Platform ürünü"),
           v => v + " adet",
         )}</section></div>${kMv.length ? `<section class="panel" style="margin-top:14px"><div class="split"><h3>Kasa hareketleri</h3><span class="hint">giriş +${fmt(kMv.filter(m => m.type === "in").reduce((s, m) => s + m.amt, 0))} · çıkış −${fmt(kMv.filter(m => m.type === "out").reduce((s, m) => s + m.amt, 0))}</span></div>${kasaMovesTable(kMv, false)}<p class="hint" style="margin:6px 0 0">Sadece “Diğer gelir” net kazanca eklenir; bozuk para, sermaye ve bankadan çekilen para kazanç değildir.</p></section>` : ""}`;
       }
@@ -9923,7 +9955,7 @@
           .map(([id, r]) => ({ id, ...r, kar: r.c - r.k }))
           .sort((a, b) => b.kar - a.kar);
         const ptab = prs.length
-          ? `<div class="wrapx"><table class="mtable sm"><thead><tr><th>Ürün</th><th class="r">Adet</th><th class="r">Ciro</th><th class="r">Maliyet</th><th class="r">Kâr</th><th class="r">Kâr %</th></tr></thead><tbody>${prs.map((r, i) => `<tr class="${i >= prs.length - 3 && prs.length > 5 ? "rowbad" : ""}"><td>${esc(P(r.id).name)}</td><td class="r num">${r.q}</td><td class="r num">${fmt(r.c)}</td><td class="r num hint">${fmt(r.k)}</td><td class="r num"><b>${fmt(r.kar)}</b></td><td class="r num">%${r.c ? Math.round((r.kar / r.c) * 100) : 0}</td></tr>`).join("")}</tbody></table></div><p class="hint" style="margin:0">Kırmızı satırlar bugün en az kâr bırakan ürünler.</p>`
+          ? `<div class="wrapx"><table class="mtable sm"><thead><tr><th>Ürün</th><th class="r">Adet</th><th class="r">Ciro</th><th class="r">Maliyet</th><th class="r">Kâr</th><th class="r">Kâr %</th></tr></thead><tbody>${prs.map((r, i) => `<tr class="${i >= prs.length - 3 && prs.length > 5 ? "rowbad" : ""}"><td>${esc(P(r.id)?.name || "Platform ürünü")}</td><td class="r num">${r.q}</td><td class="r num">${fmt(r.c)}</td><td class="r num hint">${fmt(r.k)}</td><td class="r num"><b>${fmt(r.kar)}</b></td><td class="r num">%${r.c ? Math.round((r.kar / r.c) * 100) : 0}</td></tr>`).join("")}</tbody></table></div><p class="hint" style="margin:0">Kırmızı satırlar bugün en az kâr bırakan ürünler.</p>`
           : '<div class="hint">Veri yok.</div>';
         const dayW = WASTE.filter(w => iso(new Date(w.t)) === T0),
           dayI = IKRAM.filter(w => iso(new Date(w.t)) === T0),
@@ -10041,7 +10073,7 @@
        <div class="hint">${d.m}</div><div>${d.d}</div>
        ${real ? '<div class="hint">Kurulumda bağlanacak.</div>' : `${testLine(d.id)}<div class="row"><button class="btn ghost" data-act="devToggle" data-d="${d.id}">${d.on ? "Bağlantıyı kes (demo)" : "Bağlan (demo)"}</button></div>`}</div>`,
         ).join("")}</div>
-       <div class="panels" style="margin-top:16px">
+       <div class="panels" style="margin-top:16px">${typeof prnCard === "function" ? prnCard() : ""}
        <section class="panel"><h3>Yazıcı yönlendirme</h3><p class="hint" style="margin:0">Mutfağa gönderilen ürün, kategorisine göre hangi yazıcıdan çıksın. Örneğin içecekler bara, yemekler mutfağa.</p>
         ${CATS.map(
           ([id, n]) =>
@@ -10056,7 +10088,7 @@
               'data-act="proute" data-c="' + id + '" style="flex:0 0 190px" aria-label="' + esc(n) + ' yazıcısı"',
             )}</div>`,
         ).join("")}
-        <div class="row"><button class="btn" data-act="printTest">Test fişi yazdır</button><span class="hint">80 mm termal kağıt</span></div></section>
+        </section>
        <section class="panel"><div class="split"><h3>Bağlı cihazlar</h3>${real ? "" : `<button class="btn" data-act="pairModal">${IC.plus} Cihaz ekle</button>`}</div>
         ${DEVICES.map(d => `<div class="split devrow"><span><b>${esc(d.n)}</b>${d.me ? ' <span class="chip">bu cihaz</span>' : ""}<br><small class="hint">${esc(d.t)}</small></span><span class="dot" style="--c:${d.on ? "var(--ok)" : "var(--muted)"}">${d.on ? "Çevrimiçi" : "Çevrimdışı"}</span></div>`).join("")}
         <p class="hint" style="margin:0">Kasa, garson telefonları ve mutfak tableti aynı anda çalışır; bir cihazda alınan sipariş diğerlerinde anında görünür.</p></section>
@@ -10212,10 +10244,9 @@
         return onlPanel() + `<section class="panel" style="margin-bottom:14px"><h3>Platform komisyonları</h3><p class="hint" style="margin:0">Yemek uygulamaları her siparişten komisyon alır. Sözleşmenizdeki oranı yazın; raporlarda ciro, komisyon ve restorana kalan tutar ayrı görünür. Oran değişirse eski siparişler kendi oranıyla kalır.</p>
         <div class="gform">${APPCH.map(k => `<div class="field"><label class="lbl" for="cm-${k}">${CH[k].n} (%)</label><input id="cm-${k}" class="num" type="number" min="0" max="60" step="0.5" value="${I.comm?.[k] ?? 0}" data-act="commSet" data-k="${k}"></div>`).join("")}</div></section>
         <p class="hint" style="margin:0 0 14px">Her kartta “Test et” bağlantıyı dener ve sonucu yazar: bağlı mı, değilse ne yapmalı. ÖKC ve e-Arşiv “Kasa ve ÖKC” sekmesinde. ${S.clean ? "" : "Demo: bağlantılar taklit edilir. "}Canlı sistemde her platformun resmi API erişimi gerekir; erişim gelince siparişler ana sayfaya otomatik düşer, fiyat ve “ürün kapandı” bilgisi platformlara otomatik gider.</p>
-       <div class="devs"><div class="dev"><div class="split"><h3>Trendyol Yemek</h3>${st(I.trendyol.on)}</div><div class="hint">Partner paneli → Hesap Bilgilerim → Entegrasyon Bilgileri'ndeki bilgileri girin.</div>
-        ${fld("it-sid", "Satıcı ID", inp("it-sid", I.trendyol.sid, 'class="num"'))}${fld("it-key", "API Key", inp("it-key", I.trendyol.key))}${fld("it-sec", "API Secret", `<input id="it-sec" type="password" value="${esc(I.trendyol.sec)}">`)}<button class="btn pri" data-act="intTy">Kaydet ve test et</button>${testLine("trendyol")}</div>
+       <div class="devs">${tgoCard()}
         ${ap("yemeksepeti", "Yemeksepeti", "Entegrasyon için Yemeksepeti iş ortağı (entegratör) programına başvuru yapılır. Onaydan sonra anahtar buraya girilir.")}
-        ${ap("getir", "Getir Yemek", "Getir restoran entegrasyonu başvuruyla açılır. Onaydan sonra siparişler buraya düşer.")}
+        
         ${ap("migros", "Migros Yemek", "Migros Yemek partner ekibinden entegrasyon erişimi istenir.")}
         ${ap("wa", "WhatsApp Business", "WhatsApp'tan sipariş almak ve kampanya mesajı göndermek için Meta onaylı WhatsApp Business API sağlayıcısı gerekir.")}
         <div class="dev"><div class="split"><h3>Menü senkronizasyonu</h3><button class="switch ${I.sync ? "on" : ""}" role="switch" aria-checked="${I.sync}" data-act="intSync" aria-label="Menü senkronizasyonu"></button></div><div class="hint">Fiyat değişince veya ürün satışa kapatılınca bağlı platformlara da gönderilsin.</div></div></div>`;
@@ -11693,6 +11724,11 @@
       document.addEventListener("change", e => {
         const b = e.target;
         const a = b.dataset.act;
+        if (a === "tgoPrep") {
+          tgoCfg().prep = Math.max(1, Math.min(120, Math.round(+b.value || 20)));
+          toast("Hazırlık süresi: " + tgoCfg().prep + " dk");
+          return;
+        }
         if (a === "courier") {
           S.orders.find(x => x.id === +b.dataset.id).courier = b.value;
           toast(b.value ? `Kurye: ${b.value}` : "Kurye kaldırıldı");
@@ -12561,6 +12597,7 @@
             x.stage = "alindi";
             sendItems(x, "Satış: " + CH[x.channel].n + " " + (x.code || "#" + x.id));
             if (x.srv) srvSetStatus(x.srv, "accepted", S.user.n);
+            if (x.tgo) tgoAct(x, "picked"); // Trendyol Go / Getir: kabul + hazırlık süresi
             toast("Onaylandı: sipariş alındı, mutfağa gitti" + autoPrint(x) + S.lastRoute);
             break;
           }
@@ -12571,6 +12608,7 @@
             x.cancelBy = S.user.n;
             x.cancelReason = x.cancelReason || "Reddedildi";
             if (x.srv) srvSetStatus(x.srv, "rejected", S.user.n, x.cancelReason);
+            if (x.tgo) ((x.tgoCancelSent = true), tgoAct(x, "unsupplied", { reasonId: TGO_REASON(x.cancelReason) }));
             toast("Sipariş reddedildi");
             act("Sipariş reddedildi", `${CH[x.channel].n} ${x.code || "#" + x.id}`, "", "Sipariş");
             break;
@@ -12641,7 +12679,7 @@
             const x = byId();
             printAd(x);
             receiptModal(x);
-            toast("Adisyon yazdırıldı (demo)");
+            toast(typeof prnReady === "function" && prnReady() ? "Adisyon yazdırıldı" : "Yazıcı kapalı: Ayarlar → Cihazlar ve yazıcılar → Fiş yazıcısı");
             render();
             receiptModal(x);
             return;
@@ -12682,6 +12720,7 @@
             x.cancelBy = S.user.n;
             if (x.srv) srvSetStatus(x.srv, "rejected", S.user.n, x.cancelReason);
             act("Sipariş iptal", `${x.code || "#" + x.id} · ${x.cancelReason}`);
+            if (x.tgo) ((x.tgoCancelSent = true), tgoAct(x, "unsupplied", { reasonId: TGO_REASON(x.cancelReason) }));
             modal("");
             toast(`Sipariş iptal edildi · ${x.cancelReason}`);
             break;
@@ -15571,6 +15610,493 @@
         render();
       }
       ACTIONS.unshift(extrasActions); // "back" önce burada yakalanır (Siparişe ekle modu)
+    </script>
+
+    <!-- ============================== js/actions/tgo.js ============================== -->
+    <script>
+      // Uber Eats Trendyol Go (Trendyol Yemek + GetirYemek) — gerçek entegrasyon.
+      // Siparişler sunucudaki "nazura-trendyol" fonksiyonu üzerinden 20 sn'de bir çekilir (anahtarlar sadece sunucuda).
+      // Nazura'daki düğmeler Trendyol Go'ya bildirilir:
+      //   Onayla → picked (hazırlık süresi) · Hazır → invoiced · Yola çıktı → manual-shipped · Teslim → manual-delivered
+      //   İptal/Red → unsupplied (neden kodu). Trendyol tarafındaki iptaller Nazura'ya yansır.
+      // appName = "Galaxy" olan siparişler GetirYemek'ten gelir (dokümantasyon) → Getir kanalına yazılır.
+
+      const TGO = { busy: false, last: 0, err: "", errAt: 0, cnt: 0 };
+      const tgoCfg = () => {
+        const I = INTEG.trendyol;
+        // eski sürümde anahtarlar tarayıcıya yazılıyordu: artık sadece sunucuda tutulur
+        delete I.key;
+        delete I.sec;
+        delete I.sid;
+        if (I.prep == null) I.prep = 20;
+        if (!Array.isArray(I.pend)) I.pend = [];
+        return I;
+      };
+
+      async function tgoFn(action, data = {}) {
+        const r = await fetch(SRV.url.replace(/\/$/, "") + "/functions/v1/nazura-trendyol", {
+          method: "POST",
+          headers: { apikey: SRV.key, "Content-Type": "application/json" },
+          body: JSON.stringify({ key: SRV.sync, action, data }),
+        });
+        const b = await r.json().catch(() => null);
+        if (!r.ok || b?.error) {
+          const e = new Error(b?.error || (r.status === 404 ? "no_function" : "HTTP " + r.status));
+          e.tgo = b;
+          throw e;
+        }
+        return b;
+      }
+      const tgoErrText = e =>
+        e.message === "no_function" || /Failed to fetch|Load failed|NetworkError/i.test(e.message)
+          ? "Sunucuda nazura-trendyol fonksiyonu yok ya da “Verify JWT” açık"
+          : e.message === "no_keys"
+            ? "Trendyol anahtarları sunucuya girilmemiş (Supabase → Edge Functions → Secrets)"
+            : e.message === "bad_key"
+              ? "Senkron anahtarı uyuşmuyor"
+              : e.message === "tgo"
+                ? e.tgo?.status === 401
+                  ? "Trendyol anahtarları yanlış (401): Satıcı ID, API Key, API Secret'ı kontrol edin"
+                  : e.tgo?.status === 403
+                    ? "Trendyol erişimi reddetti (403)"
+                    : e.tgo?.status === 429
+                      ? "Trendyol: çok sık istek (429), biraz sonra tekrar denenecek"
+                      : "Trendyol hatası " + (e.tgo?.status || "")
+                : e.message;
+
+      // ---------- Paket → Nazura siparişi ----------
+      const tgoNorm = s => String(s || "").toLocaleLowerCase("tr").replace(/\s+/g, " ").replace(/[()]/g, "").trim();
+      function tgoProduct(name) {
+        const n = tgoNorm(name);
+        return AP().find(p => tgoNorm(p.name) === n) || null;
+      }
+      function tgoPay(pk) {
+        const p = pk.payment || {};
+        if (p.paymentType !== "PAY_WITH_ON_DELIVERY") return "Online";
+        const t = JSON.stringify(p.onDelivery || p).toUpperCase();
+        if (/"CASH"|:\s*"CASH/.test(t) || /CASH/.test(t)) return "Kapıda nakit";
+        return "Kapıda kart"; // kart, yemek kartları (Pluxee, Multinet, Edenred…)
+      }
+      function tgoItems(pk) {
+        const ids = [];
+        const items = (pk.lines || [])
+          .map(l => {
+            const live = (l.items || []).filter(x => !x.isCancelled);
+            live.forEach(x => ids.push(String(x.packageItemId)));
+            if (!live.length) return null;
+            const p = tgoProduct(l.name);
+            const mods = [
+              ...(l.modifierProducts || []).map(m => ({ n: m.name + (m.price ? ` (+${fmt(m.price)})` : "") })),
+              ...(l.extraIngredients || []).map(m => ({ n: "Ekstra: " + (m.name || m) })),
+              ...(l.removedIngredients || []).map(m => ({ n: "Çıkar: " + (m.name || m) })),
+            ];
+            return { pid: p ? p.id : null, xname: p ? "" : l.name, qty: live.length, note: "", mods, price: +(l.unitSellingPrice ?? l.price) || 0, sent: false, by: "Trendyol Go" };
+          })
+          .filter(Boolean);
+        return { items, ids };
+      }
+      function tgoNew(pk) {
+        const getir = pk.userInformation?.appName === "Galaxy";
+        const ch = getir ? "getir" : "trendyol";
+        const { items, ids } = tgoItems(pk);
+        if (!items.length) return null;
+        const a = pk.address || {};
+        const addr = [a.address1, a.neighborhood, a.district, a.addressDescription].filter(x => x && !/TGO Yemek|Trendyol Yemek/.test(x)).join(", ");
+        const phone = pk.callCenterPhone || a.phone || "";
+        const pin = a.pinCode || "";
+        const x = mk({
+          channel: ch,
+          stage: "yeni",
+          code: (CH[ch].pre || "TY") + "-" + (pk.orderCode || pk.orderNumber || ""),
+          customer: { name: [a.firstName || pk.customer?.firstName, a.lastName || pk.customer?.lastName].filter(Boolean).join(" ") || "Müşteri", address: pk.storePickupSelected ? "Gel-al (restorandan alacak)" : addr, phone },
+          pay: tgoPay(pk),
+          note: [pk.storePickupSelected ? "GEL-AL sipariş" : "", pk.customerNote || "", phone && pin ? `Müşteriyi aramak için ${phone} → kod ${pin}` : ""].filter(Boolean).join(" · "),
+          items,
+        });
+        x.tgo = pk.id;
+        x.tgoItems = ids;
+        x.tgoNo = pk.orderNumber || "";
+        x.pickup = !!pk.storePickupSelected;
+        x.fee = +pk.totalDeliveryPrice || 0;
+        const sum = items.reduce((s, i) => s + i.price * i.qty, 0);
+        const tot = +pk.totalPrice || 0;
+        if (tot && sum > 0 && sum - tot > 0.009) x.discount = Math.round(((sum - tot) / sum) * 10000) / 100; // kupon/promosyon (indirim % olarak tutulur)
+        // Online ödemede müşteri her şeyi (ürünler + teslimat ücreti − indirim) uygulamada ödedi: açık bakiye kalmasın
+        if (x.pay === "Online") x.paid = [{ m: "Online", a: Math.round(net(x) * 100) / 100 }];
+        return x;
+      }
+
+      // Trendyol'daki durum → Nazura
+      function tgoApply(pk) {
+        const x = S.orders.find(o => o.tgo === pk.id);
+        const st = pk.packageStatus;
+        if (!x) {
+          if (!["Created", "Picking", "Invoiced"].includes(st)) return false;
+          const n = tgoNew(pk);
+          if (!n) return false;
+          S.orders.push(n);
+          act("Yeni sipariş geldi", `${CH[n.channel].n} ${n.code} · ${fmt(net(n))} · ${n.pay}`, "", "Sipariş", CH[n.channel].n);
+          beep();
+          if (st !== "Created" || S.autoAccept) {
+            // tabletten kabul edilmiş veya otomatik onay: mutfağa gönder
+            n.stage = "alindi";
+            sendItems(n, "Satış: " + CH[n.channel].n + " " + n.code);
+            if (st === "Created") tgoAct(n, "picked");
+            if (st === "Invoiced") setStage(n, "hazir");
+          }
+          if (typeof teamStage === "function") TEAM.lastHash = "";
+          return true;
+        }
+        if (x.status !== "acik") return false;
+        if (st === "Cancelled" || st === "UnSupplied") {
+          if (x.tgoCancelSent) return false;
+          x.status = "iptal";
+          x.closedAt = now();
+          x.cancelBy = CH[x.channel].n;
+          x.cancelReason = "Platform iptal etti" + (pk.cancelInfo?.reasonCode ? ` (kod ${pk.cancelInfo.reasonCode})` : "");
+          act("Sipariş iptal", `${x.code} · ${x.cancelReason}`, "", "Sipariş", CH[x.channel].n);
+          beep();
+          toast(`${x.code}: ${CH[x.channel].n} siparişi iptal etti`);
+          return true;
+        }
+        if (st === "Picking" && x.stage === "yeni") {
+          x.stage = "alindi";
+          sendItems(x, "Satış: " + CH[x.channel].n + " " + x.code);
+          return true;
+        }
+        return false;
+      }
+
+      // Nazura → Trendyol (başarısızsa sıraya alınır, sonra tekrar denenir)
+      function tgoAct(o, action, extra = {}) {
+        if (!o?.tgo) return;
+        const I = tgoCfg();
+        const data = { packageId: o.tgo, ...extra };
+        if (action === "picked") data.preparationTime = I.prep || 20;
+        if (action === "unsupplied") data.itemIdList = o.tgoItems || [];
+        tgoFn(action, data)
+          .then(() => act("Trendyol Go'ya bildirildi", `${o.code} · ${TGO_ACT[action]}`, "", "Sipariş", "Sistem"))
+          .catch(e => {
+            if (e.message === "tgo" && [400, 403, 404, 409].includes(e.tgo?.status)) {
+              act("Trendyol Go bildirimi reddedildi", `${o.code} · ${TGO_ACT[action]} · ${e.tgo.status}`, "", "Sipariş", "Sistem");
+              return; // kalıcı hata: tekrar denemenin anlamı yok
+            }
+            I.pend.push({ action, data, code: o.code, t: now() });
+            persist();
+          });
+      }
+      const TGO_ACT = { picked: "kabul", invoiced: "hazır", shipped: "yola çıktı", delivered: "teslim edildi", unsupplied: "iptal" };
+      // Nazura'daki durum değişikliği → Trendyol (setStage'den çağrılır)
+      function tgoStage(o, st) {
+        if (!o.tgo) return;
+        if (st === "hazir") tgoAct(o, "invoiced");
+        if (st === "kuryede" && !o.pickup) tgoAct(o, "shipped");
+        if (st === "teslim" && !o.pickup) tgoAct(o, "delivered");
+      }
+      const TGO_REASON = r => (/ürün kalmadı|stok|tedarik/i.test(r) ? 621 : /kapalı/i.test(r) ? 622 : /kurye|yoğun/i.test(r) ? 624 : /adres|bölge|alan/i.test(r) ? 626 : /karış/i.test(r) ? 627 : 623);
+
+      async function tgoTick() {
+        const I = tgoCfg();
+        if (!I.on || !srvReady() || TGO.busy || (typeof TEAM !== "undefined" && TEAM.other)) return;
+        if (TGO.errAt && now() - TGO.errAt < 60000 && /429/.test(TGO.err)) return;
+        TGO.busy = true;
+        try {
+          // önce bekleyen bildirimleri tekrar dene
+          for (const p of I.pend.splice(0, 10)) {
+            if (now() - p.t > 3 * 3600_000) continue;
+            await tgoFn(p.action, p.data).catch(() => I.pend.push(p));
+          }
+          const since = I.since ? I.since - 60000 : 0;
+          const r = await tgoFn("poll", { since });
+          let changed = 0;
+          (r.packages || []).sort((a, b) => (a.packageCreationDate || 0) - (b.packageCreationDate || 0)).forEach(pk => (changed += tgoApply(pk) ? 1 : 0));
+          I.since = r.now || now();
+          TGO.last = now();
+          TGO.err = "";
+          TGO.cnt += changed;
+          if (changed) {
+            persist();
+            if (S.user) render();
+          }
+        } catch (e) {
+          TGO.err = tgoErrText(e);
+          TGO.errAt = now();
+        } finally {
+          TGO.busy = false;
+        }
+      }
+      setInterval(tgoTick, 20000);
+
+      // ---------- Ayarlar → Platformlar: Trendyol Go / Getir kartı ----------
+      function tgoCard() {
+        const I = tgoCfg();
+        const state = !I.on
+          ? '<span class="dot" style="--c:var(--warn)">Kapalı</span>'
+          : TGO.err
+            ? '<span class="dot" style="--c:var(--bad)">Hata</span>'
+            : TGO.last
+              ? '<span class="dot" style="--c:var(--ok)">Bağlı</span>'
+              : '<span class="dot" style="--c:var(--warn)">Bekleniyor</span>';
+        return `<div class="dev tgo"><div class="split"><h3>Trendyol Go + GetirYemek <small class="hint">(Uber Eats)</small></h3>${state}</div>
+        <div class="hint">Trendyol Yemek ve GetirYemek siparişleri tek bağlantıyla buraya düşer; Onayla / Hazır / Yola çıktı / Teslim / İptal Trendyol Go'ya otomatik bildirilir. Anahtarlar <b>sadece sunucuda</b> saklanır.</div>
+        ${!srvReady() ? '<p class="notice warn" style="margin:0">Önce Ayarlar → Menü ve QR → Sunucu bağlantısını açın.</p>' : ""}
+        ${I.on && TGO.err ? `<p class="notice warn" style="margin:0">${esc(TGO.err)}</p>` : ""}
+        ${I.on && TGO.last ? `<p class="hint" style="margin:0">Son kontrol: <b>${ago(TGO.last)}</b>${TGO.cnt ? ` · bu oturumda ${TGO.cnt} sipariş/değişiklik` : ""}${I.pend.length ? ` · <b>${I.pend.length}</b> bildirim tekrar denenecek` : ""}</p>` : ""}
+        <div class="row"><label class="tg"><button class="switch ${I.on ? "on" : ""}" role="switch" aria-checked="${!!I.on}" data-act="tgoOn" aria-label="Trendyol Go siparişlerini al"></button> Siparişleri al</label>
+        <div class="field" style="margin:0"><label class="lbl" for="tgo-prep">Hazırlık süresi (dk)</label><input id="tgo-prep" class="num" type="number" min="1" max="120" value="${I.prep}" data-act="tgoPrep" style="width:90px"></div>
+        <button class="btn" data-act="tgoTest">Bağlantıyı test et</button><button class="btn ghost" data-act="tgoNow">Şimdi kontrol et</button></div>
+        <details class="paymore"><summary>Kurulum (bir kez)</summary><ol class="hint" style="margin:0;padding-left:18px">
+         <li>Trendyol Go restoran (satıcı) panelinde → <b>Hesap Bilgilerim → Entegrasyon Bilgileri</b>: “Entegrasyon Süreci” <b>Aktif</b> olmalı. Satıcı ID, API Key, API Secret buradadır.</li>
+         <li>Supabase → <b>Edge Functions → Deploy a new function → Via Editor</b>, adı tam olarak <b>nazura-trendyol</b>; kurulum dosyasındaki kodu yapıştırın → Deploy. Ayarlardan <b>Verify JWT</b> kapalı.</li>
+         <li>Supabase → <b>Edge Functions → Secrets</b>: <b>TGO_SUPPLIER_ID</b>, <b>TGO_API_KEY</b>, <b>TGO_API_SECRET</b>, <b>TGO_EXECUTOR</b> (işlemi yapan kişinin e-postası) ekleyin. Anahtarları kimseyle paylaşmayın.</li>
+         <li>Burada “Bağlantıyı test et” → “Siparişleri al”ı açın.</li></ol>
+         <p class="hint" style="margin:6px 0 0">Menüde adı aynı olan ürünler eşleşir (stoktan düşer); eşleşmeyenler siparişte Trendyol'daki adıyla görünür. Kendi kuryenizle çalışırken “Yola çıktı” ve “Teslim” Trendyol Go'ya bildirilir; müşteriyi aramak için sipariş notundaki numara + kod kullanılır.</p></details></div>`;
+      }
+
+      function tgoActions(a, b) {
+        switch (a) {
+          case "tgoOn": {
+            const I = tgoCfg();
+            I.on = !I.on;
+            if (I.on && !I.since) I.since = now() - 3 * 3600_000;
+            act("Trendyol Go entegrasyonu", I.on ? "açıldı" : "kapatıldı", "", "Ayarlar");
+            if (I.on) setTimeout(tgoTick, 50);
+            break;
+          }
+          case "tgoTest":
+            if (!srvReady()) return alertBox("Sunucu bağlı değil", "Önce sunucu bağlantısını açın.");
+            b.disabled = true;
+            tgoFn("test")
+              .then(() => {
+                TGO.err = "";
+                alertBox("Bağlantı başarılı ✓", "Trendyol Go anahtarları doğru. Şimdi “Siparişleri al”ı açabilirsiniz.");
+              })
+              .catch(e => alertBox("Bağlanamadı", esc(tgoErrText(e))))
+              .finally(() => S.user && render());
+            return;
+          case "tgoNow":
+            tgoTick().then(() => {
+              toast(TGO.err ? "Hata: " + TGO.err : "Kontrol edildi");
+              if (S.user) render();
+            });
+            return;
+          default:
+            return false;
+        }
+      }
+      ACTIONS.unshift(tgoActions);
+
+      // ---------- Ana Sayfa: sipariş alımı aç/kapat (QR masa · WhatsApp/Instagram · Trendyol+Getir) ----------
+      // QR ve WhatsApp kendi sitemiz: kapatınca misafir sipariş veremez (sunucu da reddeder).
+      // Trendyol + Getir: restoran Trendyol Go'da gerçekten kapatılır (PUT .../stores/{storeId}/status).
+      // Kapalıyken de sipariş çekmeye devam edilir: yoldaki siparişlerin iptal/değişiklikleri kaçmasın.
+      const INTAKE_N = { qr: "QR masa", wa: "WhatsApp / Instagram", tgo: "Trendyol + Getir" };
+      const intakeOn = k => (k === "qr" ? !!QRORD.on : k === "wa" ? !!ONL.on : tgoCfg().open !== false);
+      function intakeBar() {
+        if (!can("kasa") || S.user.role === "garson") return "";
+        const ks = [srvReady() ? "qr" : "", "wa", tgoCfg().on ? "tgo" : ""].filter(Boolean);
+        const anyOff = ks.some(k => !intakeOn(k));
+        return `<div class="intake ${anyOff ? "off" : ""}" role="group" aria-label="Sipariş alımı"><span class="lbl">Sipariş alımı</span>${ks
+          .map(k => {
+            const on = intakeOn(k),
+              busy = TGO.intake === k;
+            return `<button class="intk ${on ? "on" : ""}" data-act="intake" data-k="${k}" role="switch" aria-checked="${on}" ${busy ? "disabled" : ""}><span class="sw" aria-hidden="true"></span>${INTAKE_N[k]}<small>${busy ? "…" : on ? "Açık" : "Kapalı"}</small></button>`;
+          })
+          .join("")}${anyOff ? '<span class="hint">Kapalı kanaldan yeni sipariş gelmez.</span>' : ""}</div>`;
+      }
+      async function intakeSet(k, v) {
+        if (k === "qr" || k === "wa") {
+          if (k === "qr") QRORD.on = v;
+          else ONL.on = v;
+          act("Sipariş alımı", `${INTAKE_N[k]}: ${v ? "açıldı" : "kapatıldı"}`, "", "Ayarlar");
+          persist();
+          render();
+          srvPushMenu(true);
+          toast(`${INTAKE_N[k]} siparişleri ${v ? "açıldı" : "kapatıldı"}`);
+          return;
+        }
+        const I = tgoCfg();
+        TGO.intake = "tgo";
+        render();
+        try {
+          const r = await tgoFn("storeStatus", { status: v ? "OPEN" : "CLOSED" });
+          I.open = v;
+          act("Sipariş alımı", `Trendyol + Getir: restoran ${v ? "açıldı" : "kapatıldı"} (${r.count || 1} şube)`, "", "Ayarlar");
+          toast(`Trendyol + Getir: restoran ${v ? "açıldı" : "kapatıldı"}`);
+        } catch (e) {
+          const msg = e.message === "bad_action" ? "Sunucudaki nazura-trendyol fonksiyonu eski: yeni kodu yapıştırıp tekrar Deploy edin." : e.message === "no_store" ? "Trendyol Go'da restoran bulunamadı." : tgoErrText(e);
+          alertBox("Trendyol'a iletilemedi", esc(msg) + `<br><br>Şimdilik restoranı Trendyol Go panelinden ${v ? "açın" : "kapatın"}.`);
+        } finally {
+          TGO.intake = "";
+          persist();
+          if (S.user) render();
+        }
+      }
+      // Trendyol'daki gerçek durumu ara ara oku (panelden değiştirildiyse burada da görünsün)
+      async function tgoStoreSync() {
+        const I = tgoCfg();
+        if (!I.on || !srvReady() || TGO.intake) return;
+        try {
+          const r = await tgoFn("store");
+          const st = (r.stores || []).map(x => x.workingStatus);
+          if (!st.length) return;
+          const open = st.some(x => x === "OPEN");
+          if (open !== (I.open !== false)) {
+            I.open = open;
+            persist();
+            if (S.user) render();
+          }
+        } catch (_) {}
+      }
+      setInterval(tgoStoreSync, 5 * 60000);
+      setTimeout(tgoStoreSync, 4000);
+
+      ACTIONS.unshift((a, b) => {
+        if (a === "intake") {
+          const k = b.dataset.k;
+          if (intakeOn(k)) {
+            const why = k === "tgo" ? "Restoran Trendyol ve Getir uygulamalarında <b>kapalı</b> görünür, müşteriler sipariş veremez." : k === "qr" ? "Misafirler masadaki QR'dan sipariş veremez (menüyü görmeye devam eder)." : "WhatsApp / Instagram sipariş linki “şu an sipariş almıyoruz” der.";
+            alertBox(`${INTAKE_N[k]} kapatılsın mı?`, why, `<button class="btn danger" data-act="intakeDo" data-k="${k}" data-v="0">Evet, kapat</button>`);
+            return;
+          }
+          intakeSet(k, true);
+          return;
+        }
+        if (a === "intakeDo") {
+          modal("");
+          intakeSet(b.dataset.k, b.dataset.v === "1");
+          return;
+        }
+        return false;
+      });
+    </script>
+
+    <!-- ============================== js/actions/print.js ============================== -->
+    <script>
+      // Fiş yazıcısı (bu bilgisayar): 80 mm termal yazıcı, bilgisayarın normal yazdırma sistemiyle.
+      // Yazıcı bilgisayara sürücüsüyle kurulur ve "varsayılan yazıcı" yapılır. Chrome "--kiosk-printing" ile
+      // açılırsa yazdırma penceresi çıkmadan fiş direkt basılır.
+      // Mutfak fişi: siparişteki yeni ürünler mutfağa gönderilince. Adisyon: "Yazdır" düğmesi veya otomatik.
+      const PRN = () => {
+        SET.prn = SET.prn || { on: false, kit: true };
+        return SET.prn;
+      };
+      const prnReady = () => PRN().on && !(typeof TEAM !== "undefined" && TEAM.other); // tek kasa basar
+
+      // Aynı anda gelen fişler (mutfak + adisyon) tek yazdırma işinde birleşir
+      const PQ = [];
+      function prnQueue(html) {
+        PQ.push(html);
+        clearTimeout(prnQueue.t);
+        prnQueue.t = setTimeout(prnFlush, 250);
+      }
+      function prnFlush() {
+        if (!PQ.length) return;
+        const pages = PQ.splice(0).map(h => `<section class="pg">${h}</section>`).join("");
+        const f = document.createElement("iframe");
+        f.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0";
+        document.body.appendChild(f);
+        f.contentDocument.write(`<!doctype html><meta charset="utf-8"><title>Fiş</title><style>
+      @page{size:80mm auto;margin:0}
+      html,body{margin:0;padding:0;background:#fff;color:#000}
+      body{width:72mm;padding:2mm 4mm;font-family:"Courier New",ui-monospace,monospace;font-size:12.5px;line-height:1.3}
+      .pg{break-after:page}.pg:last-child{break-after:auto}
+      pre{margin:0;font:inherit;white-space:pre-wrap;word-break:break-word}
+      .k h1{font:800 20px/1.15 system-ui,sans-serif;margin:0 0 2mm;text-align:center}
+      .k .m{font:600 13px system-ui,sans-serif;text-align:center;margin-bottom:2mm}
+      .k .it{font:800 17px/1.25 system-ui,sans-serif;margin:1.5mm 0 0}
+      .k .sub{font:600 13px system-ui,sans-serif;margin-left:6mm}
+      .k .note{font:700 14px system-ui,sans-serif;border:1.5px solid #000;padding:1.5mm;margin-top:2mm}
+      .k hr{border:0;border-top:1.5px dashed #000;margin:2mm 0}
+      </style>${pages}`);
+        f.contentDocument.close();
+        setTimeout(() => {
+          try {
+            f.contentWindow.focus();
+            f.contentWindow.print();
+          } catch (e) {
+            toast("Yazdırma açılamadı");
+          }
+          setTimeout(() => f.remove(), 4000);
+        }, 150);
+      }
+
+      // Adisyon metni (ekrandaki "Adisyon" penceresi ile aynı)
+      function adText(o) {
+        const L = o.items,
+          W = 32;
+        const ln = (a, b) => {
+          a = String(a);
+          b = String(b);
+          return a.slice(0, W - b.length - 1).padEnd(W - b.length, " ") + b;
+        };
+        return [
+          S.rname.toLocaleUpperCase("tr-TR").padStart(Math.min(32, 16 + S.rname.length / 2), " "),
+          "-".repeat(W),
+          ln(o.channel === "masa" ? "MASA " + o.table : CH[o.channel].n.toUpperCase(), o.code || "#" + o.id),
+          ln(new Date(o.createdAt).toLocaleDateString("tr-TR"), new Date(o.createdAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })),
+          ...(o.customer?.name ? [o.customer.name] : []),
+          ...(o.customer?.address ? [o.customer.address] : []),
+          ...(o.customer?.phone ? ["Tel: " + o.customer.phone] : []),
+          "-".repeat(W),
+          ...L.flatMap(i => [ln(i.qty + "x " + iName(i), i.ikram ? "İKRAM" : fmt(i.price * i.qty)), ...(i.mods && i.mods.length ? ["   " + iMods(i)] : []), ...(i.note ? ["   NOT: " + i.note] : [])]),
+          "-".repeat(W),
+          ...(campAmt(o) ? [ln("KAMPANYA", "-" + fmt(campAmt(o)))] : []),
+          ...(o.discount ? [ln("İNDİRİM %" + o.discount, "-" + fmt(((total(o) - campAmt(o)) * o.discount) / 100))] : []),
+          ...(o.fee ? [ln("TESLİMAT", fmt(o.fee))] : []),
+          ln("TOPLAM", fmt(net(o))),
+          ...(o.pay ? ["Ödeme: " + o.pay] : []),
+          ...(o.note ? ["NOT: " + o.note] : []),
+          "-".repeat(W),
+          "Bu belge mali fiş değildir.",
+        ].join("\n");
+      }
+      function printAdisyon(o) {
+        prnQueue(`<pre>${esc(adText(o))}</pre>`);
+      }
+      // Mutfak fişi: büyük yazı, fiyat yok
+      function printKitchen(o, items) {
+        const t = new Date();
+        const title = o.channel === "masa" ? "MASA " + o.table : CH[o.channel].n.toUpperCase();
+        const again = o.items.some(i => i.sent && !items.includes(i));
+        prnQueue(`<div class="k"><h1>${esc(title)}</h1><div class="m">${esc(o.code || "#" + o.id)} · ${t.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}${again ? " · EK SİPARİŞ" : ""}${o.by ? " · " + esc(o.by) : ""}</div><hr>${items
+          .map(i => `<div class="it">${i.qty} × ${esc(iName(i))}</div>${i.mods?.length ? `<div class="sub">${esc(iMods(i))}</div>` : ""}${i.note ? `<div class="sub">NOT: ${esc(i.note)}</div>` : ""}`)
+          .join("")}${o.note && o.channel !== "masa" ? `<div class="note">${esc(o.note)}</div>` : ""}<hr></div>`);
+      }
+
+      // ---------- Ayarlar → Cihazlar ve yazıcılar: kart ----------
+      function prnCard() {
+        const p = PRN();
+        return `<section class="panel prncard"><div class="split"><h3>Fiş yazıcısı (bu bilgisayar)</h3><span class="dot" style="--c:${p.on ? "var(--ok)" : "var(--warn)"}">${p.on ? "Açık" : "Kapalı"}</span></div>
+       <p class="hint" style="margin:0">Fişler bu bilgisayara bağlı yazıcıdan çıkar (80 mm termal). Telefonlardan alınan siparişler de buradan basılır.</p>
+       <div class="row"><label class="tg"><button class="switch ${p.on ? "on" : ""}" role="switch" aria-checked="${!!p.on}" data-act="prnSet" data-k="on" aria-label="Fiş yazıcısını kullan"></button> Yazıcıyı kullan</label>
+        <button class="btn" data-act="prnTest">${IC.print} Test fişi yazdır</button></div>
+       <label class="chk"><input type="checkbox" data-act="prnSet" data-k="kit" ${p.kit ? "checked" : ""}><span>Mutfağa gönderilince <b>mutfak fişi</b> bas</span></label>
+       <label class="chk"><input type="checkbox" data-act="prnSet" data-k="ad" ${S.autoPrint ? "checked" : ""}><span>Sipariş onaylanınca <b>adisyon</b> da bas</span></label>
+       <details class="paymore"><summary>Kurulum (bir kez)</summary><ol class="hint" style="margin:0;padding-left:18px">
+        <li>Yazıcıyı bilgisayara takın ve üreticinin sürücüsünü kurun.</li>
+        <li>Bilgisayar ayarlarında bu yazıcıyı <b>varsayılan yazıcı</b> yapın.</li>
+        <li>“Test fişi yazdır”a basın. Açılan pencerede: Kağıt <b>80 mm</b>, Kenar boşluğu <b>Yok</b>, “Üstbilgi ve altbilgi” <b>kapalı</b> → Yazdır. Chrome bu ayarları hatırlar.</li>
+        <li><b>Pencere çıkmadan direkt basmak için:</b> Chrome'u tamamen kapatın.<br>Windows: masaüstündeki Chrome kısayoluna sağ tık → Özellikler → Hedef satırının sonuna bir boşluk ve <code>--kiosk-printing</code> ekleyin → Tamam. Chrome'u bu kısayoldan açın.<br>Mac: Terminal'de <code>open -a "Google Chrome" --args --kiosk-printing</code></li>
+       </ol></details></section>`;
+      }
+
+      ACTIONS.unshift((a, b) => {
+        if (a === "prnSet") {
+          const k = b.dataset.k;
+          if (k === "ad") S.autoPrint = !S.autoPrint;
+          else PRN()[k] = !PRN()[k];
+          act("Fiş yazıcısı", k === "on" ? (PRN().on ? "açıldı" : "kapatıldı") : k === "kit" ? "Mutfak fişi: " + (PRN().kit ? "açık" : "kapalı") : "Otomatik adisyon: " + (S.autoPrint ? "açık" : "kapalı"), "", "Ayarlar");
+          return;
+        }
+        if (a === "prnTest" || a === "printTest") {
+          if (!PRN().on) return alertBox("Yazıcı kapalı", "Önce “Yazıcıyı kullan”ı açın.");
+          const t = new Date().toLocaleString("tr-TR");
+          prnQueue(`<div class="k"><h1>TEST FİŞİ</h1><div class="m">${esc(S.rname)} · ${esc(t)}</div><hr><div class="it">1 × Örnek ürün</div><div class="sub">Ekstra: peynir</div><hr></div><pre>${"-".repeat(32)}\nTürkçe: ğüşıöç ĞÜŞİÖÇ ₺\nBu satır kağıda sığıyorsa\nboyut doğru (32 karakter).\n${"-".repeat(32)}</pre>`);
+          return;
+        }
+        return false;
+      });
     </script>
 
     <!-- ============================== js/main.js ============================== -->
