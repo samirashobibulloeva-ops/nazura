@@ -6378,7 +6378,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612091710";
+      const APP_BUILD = "202612091720";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -16916,7 +16916,7 @@
               })
               .catch(e => {
                 b.disabled = false;
-                $("#tm-err").textContent = /function|schema/.test(e.message) ? "Sunucu kurulumu eski: kurulum.sql v6'yı çalıştırın." : e.message === "too_many" ? "En fazla 40 telefon." : "Sunucuya ulaşılamadı.";
+                $("#tm-err").textContent = /function|schema|check constraint|devices_role/.test(e.message) ? "Sunucu kurulumu eski: kurulum-v8.sql'i Supabase'de çalıştırın." : e.message === "too_many" ? "En fazla 40 telefon." : "Sunucuya ulaşılamadı.";
               });
             return;
           }
