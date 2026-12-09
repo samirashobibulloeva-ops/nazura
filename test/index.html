@@ -6378,7 +6378,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612091510";
+      const APP_BUILD = "202612091520";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -18149,18 +18149,29 @@
           unlockAudio();
           alarmLoad();
           if (alarmBuf) {
-            const src = actx.createBufferSource(),
-              g = actx.createGain();
-            src.buffer = alarmBuf;
-            g.gain.value = 1.6; // biraz daha yüksek
-            src.connect(g);
-            g.connect(actx.destination);
+            // uzun ve yüksek: ses art arda 3 kez çalar (~6 sn); sıkıştırıcı ile bozulmadan yükseltilir
+            const g = actx.createGain(),
+              comp = actx.createDynamicsCompressor();
+            g.gain.value = 3;
+            comp.threshold.value = -10;
+            comp.knee.value = 6;
+            comp.ratio.value = 8;
+            g.connect(comp);
+            comp.connect(actx.destination);
             ALM.playing = true;
-            src.onended = () => {
-              ALM.playing = false;
-              ALM.endAt = Date.now();
-            };
-            src.start();
+            const t0 = actx.currentTime + 0.02,
+              REP = 3;
+            for (let k = 0; k < REP; k++) {
+              const src = actx.createBufferSource();
+              src.buffer = alarmBuf;
+              src.connect(g);
+              if (k === REP - 1)
+                src.onended = () => {
+                  ALM.playing = false;
+                  ALM.endAt = Date.now();
+                };
+              src.start(t0 + k * alarmBuf.duration);
+            }
             return;
           }
           ALM.endAt = Date.now() + 1500; // yedek bip ~1,5 sn sürer
