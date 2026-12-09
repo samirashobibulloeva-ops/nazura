@@ -6378,7 +6378,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612091540";
+      const APP_BUILD = "202612091420";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -18196,7 +18196,11 @@
           });
         } catch (e) {}
       }
-      const waiting = () => S.orders.filter(o => o.status === "acik" && o.stage === "yeni" && o.channel !== "masa");
+      // onay bekleyenler: platform / WhatsApp / paket siparişleri + masadaki QR siparişleri
+      const waiting = () => [
+        ...S.orders.filter(o => o.status === "acik" && o.stage === "yeni" && o.channel !== "masa"),
+        ...(typeof qrPending === "function" ? qrPending() : []).map(q => ({ id: "qr:" + (q.id || q.srv || q.t), qr: q })),
+      ];
       function alarmTick() {
         if (!S.user || S.user.role === "garson" || S.user.role === "kurye") return;
         const w = waiting();
@@ -18205,7 +18209,7 @@
         if (fresh.length && "Notification" in window && Notification.permission === "granted" && alarmOn()) {
           const o = fresh[0];
           try {
-            const n = new Notification(`Yeni sipariş · ${CH[o.channel]?.n || ""}`, { body: `${o.code || "#" + o.id} · ${fmt(net(o))}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ""}`, tag: "nazura-yeni", requireInteraction: true, icon: "icon-192.png" });
+            const n = new Notification(o.qr ? `Yeni QR siparişi · Masa ${o.qr.table}` : `Yeni sipariş · ${CH[o.channel]?.n || ""}`, { body: `${o.qr ? fmt(o.qr.total || 0) : `${o.code || "#" + o.id} · ${fmt(net(o))}`}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ""}`, tag: "nazura-yeni", requireInteraction: true, icon: "icon-192.png" });
             n.onclick = () => {
               window.focus();
               S.view = "home";
