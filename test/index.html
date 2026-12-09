@@ -6378,7 +6378,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612091440";
+      const APP_BUILD = "202612091450";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -18155,9 +18155,15 @@
             g.gain.value = 1.6; // biraz daha yüksek
             src.connect(g);
             g.connect(actx.destination);
+            ALM.playing = true;
+            src.onended = () => {
+              ALM.playing = false;
+              ALM.endAt = Date.now();
+            };
             src.start();
             return;
           }
+          ALM.endAt = Date.now() + 1500; // yedek bip ~1,5 sn sürer
           return ringBeep();
         } catch (e) {}
       }
@@ -18198,12 +18204,13 @@
           } catch (e) {}
         }
         if (w.length && alarmOn()) {
-          ring();
+          // ses bitince 1 saniye ara, sonra tekrar
+          if (!ALM.playing && Date.now() - (ALM.endAt || 0) >= 950) ring();
           ALM.flip = !ALM.flip;
           document.title = ALM.flip ? `(${w.length}) YENİ SİPARİŞ` : ALM.title;
         } else if (document.title !== ALM.title) document.title = ALM.title;
       }
-      setInterval(alarmTick, 4000);
+      setInterval(alarmTick, 1000);
       function alarmBtn() {
         const on = alarmOn();
         return `<button class="btn ${on ? "" : "ghost"}" data-act="alarmSet" aria-pressed="${on}" title="Yeni sipariş gelince yüksek sesle uyar">${on ? IC.bell : IC_BELL_OFF} Ses ${on ? "açık" : "kapalı"}</button>`;
