@@ -6378,7 +6378,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612091440";
+      const APP_BUILD = "202612091450";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -8135,7 +8135,7 @@
         };
         const cur = groupOf(S.view);
         $("#rail").innerHTML =
-          `<div class="logo">${esc(IS_TEST ? "Карамелька" : S.rname)}</div>` +
+          `<div class="logo" ${IS_TEST ? 'style="font-size:12.5px;letter-spacing:-.02em"' : ""}>${esc(IS_TEST ? "Карамелька" : S.rname)}</div>` +
           GROUPS.map(g => [g, groupViews(g)])
             .filter(([, vs]) => vs.length)
             .map(([g, vs]) => {
