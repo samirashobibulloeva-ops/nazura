@@ -92,7 +92,7 @@
     -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Karamelka TEST</title>
+    <title>Карамелька TEST</title>
     <script>
       // Uygulama bilgisi (manifest) sayfa açılırken seçilir: bağlı personel telefonunda ana ekran simgesi
       // bu telefonun bağlanma koduyla açılsın (iPhone'da ana ekran Safari'nin hafızasını göremez).
@@ -6378,7 +6378,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612091430";
+      const APP_BUILD = "202612091440";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -6464,10 +6464,10 @@
         const mk = document.querySelector(".lg-mark"),
           tag = document.querySelector(".lg-tag"),
           demo = document.querySelector(".lg-demo");
-        if (mk) mk.innerHTML = esc(IS_TEST ? "Karamelka" : S.rname || "Nazura") + "<b>.</b>";
+        if (mk) mk.innerHTML = esc(IS_TEST ? "Карамелька" : S.rname || "Nazura") + "<b>.</b>";
         if (tag) tag.hidden = !!S.clean;
         if (demo) demo.hidden = !!S.clean;
-        document.title = IS_TEST ? "Karamelka TEST" : S.rname || "Nazura";
+        document.title = IS_TEST ? "Карамелька TEST" : S.rname || "Nazura";
       }
 
       // ---------- Kasa hareketleri: geçmiş, düzenleme, satış dışı gelir ----------
@@ -8135,7 +8135,7 @@
         };
         const cur = groupOf(S.view);
         $("#rail").innerHTML =
-          `<div class="logo">${esc(IS_TEST ? "Karamelka" : S.rname)}</div>` +
+          `<div class="logo">${esc(IS_TEST ? "Карамелька" : S.rname)}</div>` +
           GROUPS.map(g => [g, groupViews(g)])
             .filter(([, vs]) => vs.length)
             .map(([g, vs]) => {

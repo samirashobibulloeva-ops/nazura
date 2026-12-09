@@ -1,6 +1,6 @@
 {
- "name": "Karamelka TEST",
- "short_name": "Karamelka TEST",
+ "name": "Карамелька TEST",
+ "short_name": "Карамелька TEST",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
