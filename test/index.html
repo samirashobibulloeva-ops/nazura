@@ -6378,7 +6378,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612091450";
+      const APP_BUILD = "202612091710";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -16612,7 +16612,8 @@
       //   * sipariş hazır olunca / masa garson çağırınca ilgili telefona bildirim gönderir.
       // Telefonlar menüye, kasaya, raporlara erişemez; sadece kendi işlerini görür.
 
-      const TEAM_ROLES = { garson: "Garson", kurye: "Kurye", mutfak: "Mutfak" };
+      const TEAM_ROLES = { garson: "Garson", kurye: "Kurye", mutfak: "Mutfak", yonetici: "Yönetici" };
+      const teamRoleOf = r => (r === "admin" ? "yonetici" : r); // personel rolü → telefon rolü
       const TEAM = { devs: null, err: "", busy: false, lastHash: "", pushOk: null, other: false, force: false };
       // Bu cihazın kimliği (tek ana kasa kuralı için) ve telefonlarda görünen adı
       const TEAM_SRC = (() => {
@@ -16679,7 +16680,7 @@
           note: q.o.note || "",
           items: q.items.map(i => ({ q: i.qty, n: iName(i), mods: i.mods?.length ? iMods(i) : "", note: i.note || "", late: !!i.late })),
         }));
-        return { rname: S.rname || "Nazura", kurye, garson, mutfak };
+        return { rname: S.rname || "Nazura", kurye, garson, mutfak, yonetici: typeof yonLive === "function" ? yonLive() : {} };
       }
 
       async function teamTick() {
@@ -16746,6 +16747,7 @@
           act("Garson çağrısı karşılandı", "Masa " + c.data?.table, "", "Sipariş", who);
           return "ok";
         }
+        if (c.role === "yonetici") return typeof yonApply === "function" ? yonApply(c, asUser, who) : "Bu işlem için yetki yok";
         if (!o || o.status !== "acik") return "Sipariş bulunamadı veya kapandı";
         if (c.role === "kurye") {
           if (!online(o)) return "Paket sipariş değil";
@@ -16894,10 +16896,10 @@
             teamLoad();
             return;
           case "teamAdd": {
-            const ss = STAFF.filter(s => s.active !== false && TEAM_ROLES[s.role]);
+            const ss = STAFF.filter(s => s.active !== false && TEAM_ROLES[teamRoleOf(s.role)]);
             if (!ss.length) return alertBox("Personel yok", "Önce Personel bölümünden garson, kurye veya mutfak çalışanı ekleyin.");
             modal(`<h2>Telefon bağla</h2><p class="hint" style="margin:0">Kimin telefonu? Telefon bu kişinin rolüyle çalışır.</p>
-       ${fld("tm-s", "Çalışan", `<select id="tm-s" class="sel">${ss.map(s => `<option value="${s.id}">${esc(s.n)} · ${TEAM_ROLES[s.role]}</option>`).join("")}</select>`)}
+       ${fld("tm-s", "Çalışan", `<select id="tm-s" class="sel">${ss.map(s => `<option value="${s.id}">${esc(s.n)} · ${TEAM_ROLES[teamRoleOf(s.role)]}</option>`).join("")}</select>`)}
        ${fld("tm-n", "Telefon adı (isteğe bağlı)", `<input id="tm-n" placeholder="Örn. Emre'nin telefonu">`)}
        <div class="err" id="tm-err"></div><button class="btn pri" data-act="teamAddDo">QR kodu oluştur</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
             return;
@@ -16906,9 +16908,9 @@
             const s = STAFF.find(x => x.id === +$("#tm-s").value);
             if (!s) return;
             b.disabled = true;
-            srvRpc("nazura_device_add", { p_key: SRV.sync, p_name: $("#tm-n").value.trim() || s.n + " telefonu", p_staff: s.n, p_role: s.role })
+            srvRpc("nazura_device_add", { p_key: SRV.sync, p_name: $("#tm-n").value.trim() || s.n + " telefonu", p_staff: s.n, p_role: teamRoleOf(s.role) })
               .then(r => {
-                act("Personel telefonu eklendi", `${s.n} · ${TEAM_ROLES[s.role]}`, "", "Personel");
+                act("Personel telefonu eklendi", `${s.n} · ${TEAM_ROLES[teamRoleOf(s.role)]}`, "", "Personel");
                 teamPairModal(r.code, s.n);
                 teamLoad();
               })
@@ -17073,7 +17075,7 @@
           RM.err = "";
           // yeni "hazır" iş geldiyse ses + titreşim (uygulama açıkken)
           const key = x => (x.type === "call" ? "c" + x.table + x.t : x.type === "qr" ? "q" + x.code : (x.oid || "") + ":" + (x.stage || "") + ":" + (x.ready || []).length + ":" + (x.items || []).length);
-          const hot = (st.items || []).filter(x => (st.me.role === "kurye" && x.stage === "hazir") || (st.me.role === "garson" && (x.type === "call" || x.type === "qr" || x.ready?.length)) || st.me.role === "mutfak");
+          const hot = (Array.isArray(st.items) ? st.items : (st.items?.wait || []).map(w => ({ type: "qr", code: w.k }))).filter(x => (st.me.role === "kurye" && x.stage === "hazir") || (st.me.role === "garson" && (x.type === "call" || x.type === "qr" || x.ready?.length)) || st.me.role === "mutfak" || st.me.role === "yonetici");
           const fresh = hot.filter(x => !RM.seen.has(key(x)));
           hot.forEach(x => RM.seen.add(key(x)));
           if (fresh.length && !RM.first) {
@@ -17220,7 +17222,7 @@
 
       function rmDraw() {
         const st0 = RM.st,
-          st = st0 ? { ...st0, items: rmOptimistic(st0.items || [], RM.me?.staff) } : st0,
+          st = st0 ? (Array.isArray(st0.items) ? { ...st0, items: rmOptimistic(st0.items || [], RM.me?.staff) } : st0) : st0,
           me = RM.me || {};
         const pushOn = me.push || (typeof Notification !== "undefined" && Notification.permission === "granted" && RM.pushed);
         const pushBtn = pushOn
@@ -17232,7 +17234,9 @@
             ? rmKurye(st.items || [])
             : me.role === "garson"
               ? rmGarson(st.items || [])
-              : rmMutfak(st.items || []);
+              : me.role === "yonetici"
+                ? rmYon(st.items || {})
+                : rmMutfak(st.items || []);
         const old = st?.at && now() - st.at > 90000;
         const lastBad = (st?.cmds || []).find(c => c.done && c.result && c.result !== "ok" && !RM.shown?.has(c.id));
         if (lastBad) {
@@ -18218,6 +18222,11 @@
             };
           } catch (e) {}
         }
+        // yöneticinin telefonuna bildirim (personel telefonları açıksa)
+        if (fresh.length && typeof teamNotify === "function") {
+          const o = fresh[0];
+          teamNotify("yonetici", "", o.qr ? `Yeni QR siparişi · Masa ${o.qr.table}` : `Yeni sipariş · ${CH[o.channel]?.n || ""}`, o.qr ? fmt(o.qr.total || 0) : `${o.code || "#" + o.id} · ${fmt(net(o))}`, "yeni-" + o.id);
+        }
         if (w.length && alarmOn()) {
           // ses bitince 1 saniye ara, sonra tekrar
           if (!ALM.playing && Date.now() - (ALM.endAt || 0) >= 950) ring();
@@ -18438,6 +18447,320 @@ ${qr}</div>
         return false;
       });
 
+
+      // ================= Yönetici telefonu =================
+      // Kasa (ana cihaz) yöneticinin telefonuna özet + siparişler + menü gönderir; telefondan gelen komutları uygular.
+      const STG_N = { alindi: "Alındı", hazirlaniyor: "Hazırlanıyor", hazir: "Hazır", kuryede: "Yolda", servis: "Serviste", teslim: "Teslim" };
+      function yonLive() {
+        const open = S.orders.filter(o => o.status === "acik");
+        const sum = (() => {
+          try {
+            const d = dayMoney(todayR());
+            return { ciro: Math.round(d.ciro), n: d.cl.length };
+          } catch (e) {
+            return { ciro: 0, n: 0 };
+          }
+        })();
+        let cash = null;
+        try {
+          if (KASA.open) cash = Math.round(kasaCalc().exp);
+        } catch (e) {}
+        const tables = Object.values(HALLS).flat();
+        const busy = new Set(open.filter(o => o.channel === "masa" && o.items.length).map(o => String(o.table)));
+        const wait = [
+          ...open
+            .filter(o => o.stage === "yeni" && o.channel !== "masa")
+            .map(o => ({ k: "o:" + o.id, ch: CH[o.channel]?.n || "", c: CH[o.channel]?.c || "", title: o.code || "#" + o.id, total: Math.round(net(o)), t: o.createdAt, items: o.items.map(i => i.qty + "× " + iName(i)), addr: o.customer?.address || "", pay: o.pay || "" })),
+          ...(typeof qrPending === "function" ? qrPending() : []).map(q => ({ k: "q:" + q.id, ch: "QR masa", c: "", title: "Masa " + q.table, total: Math.round(q.total || 0), t: q.t, items: q.items.map(i => i.qty + "× " + (P(i.pid)?.name || i.name || "?")), addr: "", pay: q.paid ? "Online ödendi" : "" })),
+        ];
+        const active = open
+          .filter(o => o.stage && o.stage !== "yeni" && (o.channel !== "masa" || o.items.length))
+          .sort((a, b) => b.createdAt - a.createdAt)
+          .slice(0, 40)
+          .map(o => ({ oid: o.id, ch: o.channel === "masa" ? "Masa" : CH[o.channel]?.n || "", c: o.channel === "masa" ? "" : CH[o.channel]?.c || "", title: o.channel === "masa" ? "Masa " + o.table : o.code || "#" + o.id, st: STG_N[o.stage] || o.stage, total: Math.round(net(o)), t: o.createdAt, courier: o.courier || "", items: o.items.map(i => i.qty + "× " + iName(i)) }));
+        const I = typeof tgoCfg === "function" ? tgoCfg() : {};
+        return {
+          sum: { ...sum, open: active.length, cash, kasa: !!KASA.open, busy: busy.size, tables: tables.length, wait: wait.length },
+          intake: { qr: !!QRORD.on, wa: !!ONL.on, tgo: I.on ? I.open !== false : null },
+          wait,
+          active,
+          menu: { cats: CATS.map(([id, n]) => [id, n]), p: AP().filter(p => !p.stop).map(p => [p.id, p.name, p.cat, p.price]) },
+          tables: tables.map(t => [String(t), busy.has(String(t))]),
+        };
+      }
+      // Ana cihazda bir eylemi düğmeye basılmış gibi çalıştır (ekranda açık işi bozmadan)
+      function runAct(a, ds, o) {
+        const keep = { view: S.view, activeId: S.activeId, otab: S.otab };
+        const b = { dataset: ds, value: "", disabled: false, closest: () => null };
+        const byId = () => S.orders.find(x => x.id === +ds.id);
+        try {
+          for (const h of ACTIONS) if (h(a, b, o || null, byId, null) !== false) break;
+        } finally {
+          Object.assign(S, keep);
+        }
+      }
+      function yonApply(c, asUser, who) {
+        const d = c.data || {};
+        if (c.kind === "approve" || c.kind === "reject") {
+          const [t, id] = String(d.k || "").split(":");
+          if (t === "o") {
+            const x = S.orders.find(o => o.id === +id);
+            if (!x || x.status !== "acik" || x.stage !== "yeni") return "Sipariş zaten işlendi";
+            if (c.kind === "reject") x.cancelReason = d.why || "Reddedildi";
+            asUser(() => runAct(c.kind === "approve" ? "accept" : "reject", { id: String(x.id) }));
+            return "ok";
+          }
+          if (t === "q") {
+            const q = QRQ.find(x => x.id === +id);
+            if (!q || q.status !== "bekliyor") return "QR siparişi zaten işlendi";
+            if (c.kind === "approve") asUser(() => runAct("qrOk", { id: String(q.id) }));
+            else {
+              const tmp = document.createElement("input");
+              tmp.id = "qr-why";
+              tmp.value = d.why || "Diğer";
+              tmp.hidden = true;
+              document.body.appendChild(tmp);
+              try {
+                asUser(() => runAct("qrNoDo", { id: String(q.id) }));
+              } finally {
+                tmp.remove();
+                modal("");
+              }
+            }
+            return "ok";
+          }
+          return "Sipariş bulunamadı";
+        }
+        if (c.kind === "intake") {
+          if (!["qr", "wa", "tgo"].includes(d.k)) return "Bilinmeyen kanal";
+          if (typeof intakeSet === "function") intakeSet(d.k, !!d.v);
+          act("Sipariş alımı (telefondan)", `${INTAKE_N[d.k]}: ${d.v ? "açıldı" : "kapatıldı"}`, "", "Ayarlar", who);
+          return "ok";
+        }
+        if (c.kind === "neworder") {
+          const items = (Array.isArray(d.items) ? d.items : []).filter(i => P(i.pid) && !P(i.pid).stop && +i.q > 0).slice(0, 60);
+          if (!items.length) return "Ürün seçilmedi";
+          if (d.type === "masa") {
+            const tbl = String(d.table || "");
+            if (!Object.values(HALLS).flat().map(String).includes(tbl)) return "Masa bulunamadı";
+            return asUser(() => {
+              let t = tableOrder(tbl);
+              if (!t) {
+                t = mk({ channel: "masa", table: tbl });
+                S.orders.push(t);
+              }
+              if (!t.by) t.by = c.staff;
+              items.forEach(i => {
+                for (let k = 0; k < Math.min(+i.q, 30); k++) addLine(t, { pid: i.pid, note: i.note || "", by: c.staff });
+              });
+              sendItems(t, "Satış: Masa " + tbl);
+              t.stage = "alindi";
+              act("Masa siparişi (telefondan)", `Masa ${tbl} · ${items.reduce((s, i) => s + +i.q, 0)} ürün`, "", "Sipariş", who);
+              return "ok";
+            });
+          }
+          if (d.type === "paket") {
+            const cu = d.cust || {};
+            if (!String(cu.address || "").trim()) return "Teslimat adresi yazılmadı";
+            return asUser(() => {
+              const n = telOrder(String(cu.phone || "").trim());
+              n.customer = { name: String(cu.name || n.customer.name || "").slice(0, 60), phone: String(cu.phone || "").slice(0, 20), address: String(cu.address).slice(0, 200) };
+              n.pay = ["Kapıda nakit", "Kapıda kart", "Online"].includes(d.pay) ? d.pay : "Kapıda nakit";
+              if (d.note) n.note = String(d.note).slice(0, 200);
+              S.orders.push(n);
+              items.forEach(i => {
+                for (let k = 0; k < Math.min(+i.q, 30); k++) addLine(n, { pid: i.pid, note: i.note || "", by: c.staff });
+              });
+              runAct("confirmTel", {}, n);
+              if (n.status !== "acik") {
+                S.orders.splice(S.orders.indexOf(n), 1);
+                return "Sipariş oluşturulamadı";
+              }
+              act("Paket sipariş (telefondan)", `${n.code || "#" + n.id} · ${fmt(net(n))}`, "", "Sipariş", who);
+              return "ok";
+            });
+          }
+          return "Sipariş türü yok";
+        }
+        return "Bu işlem için yetki yok";
+      }
+
+      // ---------- Telefon ekranı (yönetici) ----------
+      const YN = { tab: "ozet" };
+      function yonSend(kind, data, okMsg) {
+        RM.sent[kind + ":" + JSON.stringify(data)] = now();
+        return rmRpc("device_cmd", { p_token: RM.tk, p_kind: kind, p_data: data })
+          .then(() => {
+            if (okMsg) toast(okMsg);
+            [1200, 2500, 4000, 7000].forEach(ms => setTimeout(rmPoll, ms));
+          })
+          .catch(e => alertBox("Gönderilemedi", e.message === "too_many" ? "Çok sık basıldı, biraz bekleyin." : /bad_kind/.test(e.message) ? "Sunucu kurulumu eski: kurulum-v8.sql çalıştırılmalı." : "İnternet bağlantısını kontrol edin."));
+      }
+      const ynAgo = t => (t ? ago(t) : "");
+      function ynCard(x, btns) {
+        return `<article class="rm-card yn-o" style="${x.c ? `--c:${x.c}` : ""}"><div class="split"><b>${x.c ? `<span class="yn-ch">${esc(x.ch)}</span> ` : x.ch && x.ch !== "Masa" ? `<span class="yn-ch">${esc(x.ch)}</span> ` : ""}${esc(x.title)}</b><b class="num">${fmt(x.total)}</b></div>
+          <div class="hint">${[x.st, ynAgo(x.t), x.courier ? "Kurye: " + x.courier : "", x.pay].filter(Boolean).map(esc).join(" · ")}</div>
+          <div class="yn-items">${x.items.map(esc).join(", ")}</div>${x.addr ? `<div class="hint">${esc(x.addr)}</div>` : ""}${btns || ""}</article>`;
+      }
+      function rmYon(y) {
+        const s = y.sum || {},
+          w = y.wait || [],
+          a = y.active || [];
+        const tabs = [
+          ["ozet", "Özet"],
+          ["sip", `Siparişler${w.length + a.length ? " (" + (w.length + a.length) + ")" : ""}`],
+          ["yeni", "Yeni sipariş"],
+        ];
+        const waitHtml = w.length
+          ? `<h3 class="yn-h">Onay bekliyor (${w.length})</h3>` +
+            w
+              .map(x =>
+                ynCard(
+                  x,
+                  `<div class="row yn-btns"><button class="btn pri" data-act="ynCmd" data-k="approve" data-d='${esc(JSON.stringify({ k: x.k }))}'>Onayla</button><button class="btn ghost danger" data-act="ynRej" data-key="${esc(x.k)}" data-qr="${x.k.startsWith("q:") ? 1 : 0}">Reddet</button></div>`,
+                ),
+              )
+              .join("")
+          : "";
+        const it = y.intake || {};
+        const sw = (k, n, on) => (on === null || on === undefined ? "" : `<button class="yn-sw ${on ? "on" : ""}" data-act="ynIntake" data-k="${k}" data-v="${on ? 0 : 1}"><span class="sw"></span>${n}<small>${on ? "Açık" : "Kapalı"}</small></button>`);
+        let body = "";
+        if (YN.tab === "ozet")
+          body = `<div class="yn-tiles">
+            <div class="rm-card"><span class="lbl">Bugün ciro</span><b class="num">${fmt(s.ciro || 0)}</b><small class="hint">${s.n || 0} kapanan sipariş</small></div>
+            <div class="rm-card"><span class="lbl">Açık sipariş</span><b class="num">${s.open || 0}</b><small class="hint">${s.wait ? s.wait + " onay bekliyor" : "bekleyen yok"}</small></div>
+            <div class="rm-card"><span class="lbl">Kasada nakit</span><b class="num">${s.kasa ? fmt(s.cash || 0) : "—"}</b><small class="hint">${s.kasa ? "olması gereken" : "kasa kapalı"}</small></div>
+            <div class="rm-card"><span class="lbl">Dolu masa</span><b class="num">${s.busy || 0} / ${s.tables || 0}</b></div></div>
+            <h3 class="yn-h">Sipariş alımı</h3><div class="yn-sws">${sw("qr", "QR masa", it.qr)}${sw("wa", "WhatsApp / Instagram", it.wa)}${sw("tgo", "Trendyol + Getir", it.tgo)}</div>
+            ${waitHtml}`;
+        if (YN.tab === "sip") body = waitHtml + (a.length ? `<h3 class="yn-h">Aktif siparişler (${a.length})</h3>` + a.map(x => ynCard(x)).join("") : !w.length ? '<div class="empty">Açık sipariş yok</div>' : "");
+        if (YN.tab === "yeni")
+          body = `<div class="yn-new"><button class="btn pri" data-act="ynNew" data-t="masa">${IC.plus} Masaya sipariş</button><button class="btn pri" data-act="ynNew" data-t="paket">${IC.plus} Paket sipariş</button></div>
+            <p class="hint">Sipariş kasaya gider, mutfağa iletilir ve yazıcı açıksa fişi basılır.</p>`;
+        return `<div class="yn-tabs" role="tablist">${tabs.map(([k, n]) => `<button role="tab" class="${YN.tab === k ? "on" : ""}" data-act="ynTab" data-t="${k}">${n}</button>`).join("")}</div>${body}`;
+      }
+
+      // Yeni sipariş penceresi: telefonda ekran yenilense de kaybolmaz (ayrı katman)
+      function ynSheet() {
+        const y = RM.st?.items || {},
+          m = y.menu || { cats: [], p: [] },
+          D = YN.draft;
+        let el = document.getElementById("yn-sheet");
+        if (!el) {
+          el = document.createElement("div");
+          el.id = "yn-sheet";
+          document.body.appendChild(el);
+        }
+        const q = pid => D.items[pid] || 0;
+        const tot = Object.entries(D.items).reduce((s, [pid, n]) => s + (m.p.find(p => p[0] === pid || p[0] === +pid)?.[3] || 0) * n, 0);
+        const cnt = Object.values(D.items).reduce((s, n) => s + n, 0);
+        const cat = D.cat || m.cats[0]?.[0];
+        const head =
+          D.type === "masa"
+            ? `<div class="yn-tbls">${(y.tables || []).map(([t, b]) => `<button class="${D.table === t ? "on" : ""} ${b ? "busy" : ""}" data-act="ynT" data-t="${esc(t)}">${esc(t)}${b ? "<small>dolu</small>" : ""}</button>`).join("")}</div>`
+            : `<div class="yn-f"><input id="yn-n" placeholder="Müşteri adı" value="${esc(D.cust.name)}"><input id="yn-p" type="tel" placeholder="Telefon" value="${esc(D.cust.phone)}"><textarea id="yn-a" rows="2" placeholder="Teslimat adresi (zorunlu)">${esc(D.cust.address)}</textarea>
+               <select id="yn-pay" class="sel">${["Kapıda nakit", "Kapıda kart", "Online"].map(x => `<option ${D.pay === x ? "selected" : ""}>${x}</option>`).join("")}</select><input id="yn-note" placeholder="Sipariş notu (isteğe bağlı)" value="${esc(D.note)}"></div>`;
+        el.innerHTML = `<div class="yn-scrim"><div class="yn-sh" role="dialog" aria-label="Yeni sipariş">
+          <div class="split"><h2>${D.type === "masa" ? "Masaya sipariş" : "Paket sipariş"}</h2><button class="btn ghost sm" data-act="ynClose">Kapat</button></div>
+          ${head}
+          <div class="yn-cats">${m.cats.map(([id, n]) => `<button class="${cat === id ? "on" : ""}" data-act="ynCat" data-c="${esc(id)}">${esc(n)}</button>`).join("")}</div>
+          <div class="yn-list">${m.p
+            .filter(p => p[2] === cat)
+            .map(([id, n, , pr]) => `<div class="yn-p"><span>${esc(n)}<small class="hint"> ${fmt(pr)}</small></span><span class="yn-q"><button data-act="ynQ" data-p="${id}" data-d="-1" ${q(id) ? "" : "disabled"}>−</button><b class="num">${q(id)}</b><button data-act="ynQ" data-p="${id}" data-d="1">+</button></span></div>`)
+            .join("")}</div>
+          <div class="yn-bar"><span>${cnt} ürün · <b class="num">${fmt(tot)}</b></span><button class="btn pri" data-act="ynSend" ${cnt && (D.type !== "masa" || D.table) ? "" : "disabled"}>Gönder</button></div></div></div>`;
+      }
+      function ynKeep() {
+        const D = YN.draft;
+        if (!D || D.type !== "paket") return;
+        D.cust.name = $("#yn-n")?.value ?? D.cust.name;
+        D.cust.phone = $("#yn-p")?.value ?? D.cust.phone;
+        D.cust.address = $("#yn-a")?.value ?? D.cust.address;
+        D.pay = $("#yn-pay")?.value ?? D.pay;
+        D.note = $("#yn-note")?.value ?? D.note;
+      }
+      ACTIONS.unshift((a, b) => {
+        switch (a) {
+          case "ynTab":
+            YN.tab = b.dataset.t;
+            rmDraw();
+            return;
+          case "ynCmd":
+            yonSend(b.dataset.k, JSON.parse(b.dataset.d), "Gönderildi");
+            b.disabled = true;
+            b.textContent = "Gönderildi…";
+            return;
+          case "ynRej": {
+            const qr = b.dataset.qr === "1",
+              whys = qr ? ["Masada kimse yok", "Yanlış masa", "Ürün kalmadı", "Misafir vazgeçti", "Diğer"] : ["Ürün kalmadı", "Restoran çok yoğun", "Adres hizmet dışı", "Restoran kapalı", "Diğer"];
+            alertBox("Sipariş reddedilsin mi?", "Neden seçin:", whys.map(w => `<button class="btn ghost danger" data-act="ynRejDo" data-key="${esc(b.dataset.key)}" data-why="${esc(w)}">${esc(w)}</button>`).join(""));
+            return;
+          }
+          case "ynRejDo":
+            modal("");
+            yonSend("reject", { k: b.dataset.key, why: b.dataset.why }, "Reddedildi");
+            return;
+          case "ynIntake": {
+            const v = b.dataset.v === "1",
+              k = b.dataset.k,
+              n = { qr: "QR masa", wa: "WhatsApp / Instagram", tgo: "Trendyol + Getir" }[k];
+            if (!v) return alertBox(`${n} kapatılsın mı?`, "Bu kanaldan yeni sipariş gelmez.", `<button class="btn danger" data-act="ynIntakeDo" data-k="${k}" data-v="0">Evet, kapat</button>`);
+            yonSend("intake", { k, v: true }, `${n} açılıyor…`);
+            return;
+          }
+          case "ynIntakeDo":
+            modal("");
+            yonSend("intake", { k: b.dataset.k, v: false }, "Kapatılıyor…");
+            return;
+          case "ynNew": {
+            const m = RM.st?.items?.menu;
+            if (!m || !m.p.length) return alertBox("Menü gelmedi", "Kasadaki program açık ve internete bağlı olmalı.");
+            YN.draft = { type: b.dataset.t, table: "", items: {}, cust: { name: "", phone: "", address: "" }, pay: "Kapıda nakit", note: "", cat: m.cats[0]?.[0] };
+            ynSheet();
+            return;
+          }
+          case "ynClose":
+            YN.draft = null;
+            document.getElementById("yn-sheet")?.remove();
+            return;
+          case "ynT":
+            YN.draft.table = b.dataset.t;
+            ynSheet();
+            return;
+          case "ynCat":
+            ynKeep();
+            YN.draft.cat = b.dataset.c;
+            ynSheet();
+            return;
+          case "ynQ": {
+            ynKeep();
+            const D = YN.draft,
+              p = b.dataset.p;
+            D.items[p] = Math.max(0, (D.items[p] || 0) + +b.dataset.d);
+            if (!D.items[p]) delete D.items[p];
+            const sc = document.querySelector(".yn-list")?.scrollTop;
+            ynSheet();
+            if (sc) document.querySelector(".yn-list").scrollTop = sc;
+            return;
+          }
+          case "ynSend": {
+            ynKeep();
+            const D = YN.draft;
+            if (D.type === "paket" && !D.cust.address.trim()) return alertBox("Adres eksik", "Teslimat adresini yazın.");
+            const data = { type: D.type, table: D.table, items: Object.entries(D.items).map(([pid, q]) => ({ pid: isNaN(+pid) ? pid : +pid, q })), cust: D.cust, pay: D.pay, note: D.note };
+            b.disabled = true;
+            yonSend("neworder", data, D.type === "masa" ? `Masa ${D.table}: sipariş gönderildi` : "Paket sipariş gönderildi").then(() => {
+              YN.draft = null;
+              document.getElementById("yn-sheet")?.remove();
+              YN.tab = "sip";
+              rmDraw();
+            });
+            return;
+          }
+        }
+        return false;
+      });
+
       // ---------- Ana Sayfa: Yenile + 15 sn'de bir otomatik ----------
       async function refreshNow(manual) {
         try {
@@ -18490,6 +18813,39 @@ ${qr}</div>
       .mcat[hidden], tr[hidden] { display: none !important; }
       .slip.slipty { background: #fff; color: #000; padding: 14px 16px; max-width: 330px; margin: 0 auto; white-space: normal; }
       .ovbox { gap: 6px; }
+
+      /* Yönetici telefonu */
+      .yn-tabs { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px; margin: 4px 0 12px; position: sticky; top: 0; z-index: 3; }
+      .yn-tabs button { flex: 1; border: 0; background: transparent; padding: 10px 6px; border-radius: 10px; font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; }
+      .yn-tabs button.on { background: #0d4f40; color: #fff; }
+      .yn-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .yn-tiles .rm-card { display: grid; gap: 2px; padding: 12px; }
+      .yn-tiles b { font-size: 20px; }
+      .yn-h { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #0d4f40; margin: 16px 0 8px; }
+      .yn-o { border-left: 4px solid var(--c, var(--line)); display: grid; gap: 4px; }
+      .yn-ch { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--c, #e8ecea); color: #fff; }
+      .yn-items { font-size: 14px; }
+      .yn-btns { gap: 8px; margin-top: 6px; } .yn-btns .btn { flex: 1; }
+      .yn-sws { display: grid; gap: 8px; }
+      .yn-sw { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); font: inherit; font-weight: 600; color: var(--ink); text-align: left; }
+      .yn-sw small { margin-left: auto; color: var(--bad); } .yn-sw.on small { color: var(--ok); }
+      .yn-sw .sw { width: 34px; height: 20px; border-radius: 10px; background: #b9b9b4; position: relative; flex: none; }
+      .yn-sw .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+      .yn-sw.on .sw { background: var(--ok); } .yn-sw.on .sw::after { left: 16px; }
+      .yn-new { display: grid; gap: 10px; } .yn-new .btn { padding: 16px; font-size: 16px; }
+      .yn-scrim { position: fixed; inset: 0; z-index: 900; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; }
+      .yn-sh { background: #fff; color: #1b1f1d; width: 100%; max-height: 94vh; border-radius: 20px 20px 0 0; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+      .yn-sh h2 { margin: 0; font-size: 18px; }
+      .yn-tbls { display: flex; flex-wrap: wrap; gap: 6px; } .yn-tbls button { min-width: 56px; padding: 9px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font: inherit; font-weight: 700; display: grid; }
+      .yn-tbls button small { font-size: 10px; color: var(--warn); font-weight: 600; } .yn-tbls button.on { background: #0d4f40; color: #fff; border-color: #0d4f40; }
+      .yn-f { display: grid; gap: 6px; } .yn-f input, .yn-f textarea, .yn-f select { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: var(--bg); color: var(--ink); }
+      .yn-cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; } .yn-cats button { flex: none; border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 7px 12px; font: inherit; font-weight: 600; color: var(--ink); }
+      .yn-cats button.on { background: #0d4f40; color: #fff; border-color: #0d4f40; }
+      .yn-list { overflow: auto; flex: 1; min-height: 120px; }
+      .yn-p { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 2px; border-bottom: 1px solid var(--line); }
+      .yn-q { display: flex; align-items: center; gap: 8px; } .yn-q button { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); font-size: 20px; font-weight: 700; color: var(--ink); }
+      .yn-q b { min-width: 18px; text-align: center; }
+      .yn-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 6px; border-top: 1px solid var(--line); } .yn-bar .btn { padding: 12px 22px; }
     </style>
 
     <!-- ============================== js/main.js ============================== -->
