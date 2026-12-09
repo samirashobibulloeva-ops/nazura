@@ -6378,7 +6378,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612091300";
+      const APP_BUILD = "202612091340";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -17640,6 +17640,7 @@
         });
         x.tgo = pk.id;
         x.tgoItems = ids;
+        x.tgoR = tgoReceiptData(pk);
         x.tgoNo = pk.orderNumber || "";
         x.pickup = !!pk.storePickupSelected;
         x.fee = +pk.totalDeliveryPrice || 0;
@@ -17990,6 +17991,7 @@
         ].join("\n");
       }
       function printAdisyon(o) {
+        if (o.tgoR && typeof tgoReceiptHtml === "function") return prnQueue(tgoReceiptHtml(o)); // platformun orijinal fiş biçimi
         prnQueue(`<pre>${esc(adText(o))}</pre>`);
       }
       // Mutfak fişi: büyük yazı, fiyat yok
@@ -18203,6 +18205,84 @@
           const msg = e.message === "bad_action" ? "Sunucudaki nazura-trendyol fonksiyonu eski: yeni kodu yapıştırıp tekrar Deploy edin." : tgoErrText(e);
           alertBox("Trendyol'a iletilemedi", esc(msg) + `<br><br>Şimdilik ürünü Trendyol Go panelinden ${p.stop ? "kapatın" : "açın"}.`);
         }
+      }
+
+
+      // ---------- Trendyol Go / GetirYemek: orijinal fiş biçimi ----------
+      // Örnek: Trendyol Go'nun kendi yazıcısının bastığı fiş (Sipariş Kodu, adres, ürün/adet/tutar, iletişim, adres QR'ı)
+      function tgoReceiptData(pk) {
+        const a = pk.address || {};
+        const bad = x => !x || /TGO Yemek|Trendyol Yemek/.test(String(x));
+        return {
+          app: pk.userInformation?.appName || "",
+          code: pk.orderCode || "",
+          no: pk.orderNumber || "",
+          pin: a.pinCode || pk.orderNumber || "",
+          sup: pk.supplierId || "",
+          created: pk.packageCreationDate || Date.now(),
+          name: [a.firstName || pk.customer?.firstName, a.lastName || pk.customer?.lastName].filter(Boolean).join(" "),
+          addr: pk.storePickupSelected ? "" : [a.address1, bad(a.neighborhood) ? "" : a.neighborhood, bad(a.district) ? "" : a.district].filter(Boolean).join(", "),
+          desc: pk.storePickupSelected || bad(a.addressDescription) ? "" : a.addressDescription,
+          pickup: !!pk.storePickupSelected,
+          note: pk.customerNote || "",
+          phone: pk.callCenterPhone || "",
+          lat: a.latitude || "",
+          lng: a.longitude || "",
+          total: +pk.totalPrice || 0,
+          fee: +pk.totalDeliveryPrice || 0,
+          lines: (pk.lines || [])
+            .map(l => {
+              const q = (l.items || []).filter(x => !x.isCancelled).length;
+              const sub = [...(l.modifierProducts || []).map(m => ({ n: m.name, p: +m.price || 0 })), ...(l.extraIngredients || []).map(m => ({ n: m.name || m, p: +m.price || 0 })), ...(l.removedIngredients || []).map(m => ({ n: "Çıkar: " + (m.name || m), p: 0 }))];
+              return { n: l.name, d: l.description || "", q, t: (+(l.unitSellingPrice ?? l.price) || 0) * q, sub };
+            })
+            .filter(l => l.q > 0),
+        };
+      }
+      const tl2 = n => (+n || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "₺";
+      function tgoReceiptHtml(o) {
+        const r = o.tgoR,
+          d = new Date(r.created),
+          p2 = n => String(n).padStart(2, "0");
+        const getir = r.app === "Galaxy";
+        let qr = "";
+        if (r.lat && r.lng && typeof qrcode === "function") {
+          try {
+            const q = qrcode(0, "M");
+            q.addData(`https://www.google.com/maps?q=${r.lat},${r.lng}`);
+            q.make();
+            qr = `<div class="ty-qr">${q.createSvgTag({ cellSize: 3, margin: 0 })}</div><div class="ty-s c">Müşteri adresine erişim için QR kodu okutabilirsiniz.</div>`;
+          } catch (e) {}
+        }
+        const row = (n, q, t, cls = "") => `<tr class="${cls}"><td>${n}</td><td class="q">${q}</td><td class="t">${t}</td></tr>`;
+        return `<div class="ty">
+<div class="ty-h">${getir ? "GetirYemek" : "Uber Eats"}<br><span>${getir ? "Uber Eats · Trendyol Go" : "trendyol go"}</span></div>
+<div class="ty-d"></div><div class="ty-code">Sipariş Kodu: <b>${esc(r.code)}</b></div><div class="ty-d"></div>
+<p>${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}</p>
+<p>${esc(r.name)}${r.pickup ? "<br><b>GEL-AL SİPARİŞ</b>" : ""}${r.addr ? "<br>" + esc(r.addr) : ""}${r.desc ? "<br>Açıklama: " + esc(r.desc) : ""}</p>
+${r.note ? `<p>Sipariş Notu: ${esc(r.note)}</p>` : ""}
+<div class="ty-l"></div>
+<table class="ty-t"><tr class="hd"><td>Ürün</td><td class="q">Adet</td><td class="t">Tutar</td></tr>
+${r.lines.map(l => row(esc(l.n) + (l.d ? `<br>(${esc(l.d)})` : ""), l.q, tl2(l.t)) + l.sub.map(m => row(esc(m.n), l.q, tl2(m.p * l.q), "sub")).join("")).join("")}
+</table>
+<div class="ty-l"></div>
+${r.fee ? `<table class="ty-t">${row("Teslimat ücreti", "", tl2(r.fee))}</table>` : ""}
+<table class="ty-t tot">${row("Toplam:", "", tl2(r.total))}</table>
+<div class="ty-s">Restoran Destek Hattı: +90 850 210 7555${r.sup ? " / " + esc(r.sup) : ""}</div>
+${r.phone ? `<div class="ty-s">Müşteri İletişim: ${esc(r.phone)}${r.pin ? " / " + esc(r.pin) : ""}</div>
+<div class="ty-s">Siparişle ilgili kullanıcıyla iletişime geçmek için ${esc(r.phone)} numarasını arayarak${r.pin ? ` ${esc(r.pin)} no'lu sipariş numarasını tuşlayabilirsiniz.` : "."}</div>` : ""}
+${qr}</div>
+<style>
+.ty{font:13px/1.35 Arial,Helvetica,sans-serif;color:#000}
+.ty p{margin:0 0 2.5mm;font-size:13.5px}
+.ty-h{text-align:center;font:700 22px/1.05 Arial,sans-serif;margin:1mm 0 2mm}.ty-h span{font-weight:400;font-size:17px}
+.ty-d{border-top:1.5px dashed #000;margin:1.5mm 0}.ty-l{border-top:1.5px solid #000;margin:1.5mm 0}
+.ty-code{text-align:center;font:700 17px Arial,sans-serif}.ty-code b{font-size:26px}
+.ty-t{width:100%;border-collapse:collapse}.ty-t td{vertical-align:top;padding:0.6mm 0}.ty-t .q{width:11mm;text-align:center;vertical-align:middle}.ty-t .t{width:19mm;text-align:right;vertical-align:middle;white-space:nowrap}
+.ty-t .sub td:first-child{padding-left:3mm}.ty-t.tot td{font-size:15px;padding-top:1mm}
+.ty-s{font-size:10.5px;margin:1.5mm 0}.ty-s.c{text-align:center}
+.ty-qr{display:flex;justify-content:center;margin:3mm 0 1mm}.ty-qr svg{width:32mm;height:32mm}
+</style>`;
       }
 
       // ---------- Ana Sayfa: Yenile + 15 sn'de bir otomatik ----------
