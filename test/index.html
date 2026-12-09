@@ -6378,7 +6378,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612091340";
+      const APP_BUILD = "202612091350";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -8245,7 +8245,7 @@
           <div class="hs"><span class="lbl">Rezervasyon</span><b class="num">${resToday().length}</b></div>
          </div>
          <button class="btn tblbtn ${S.showTables ? "on" : ""}" data-act="tglTables" aria-expanded="${S.showTables}">${IC.home} Masalar <span class="num">${busy}/${HALLS.Salon.length}</span> ${S.showTables ? "▴" : "▾"}</button>
-         ${S.user.role === "garson" ? "" : `<div class="hsact">${alarmBtn()}<button class="btn" data-act="refreshNow" title="Siparişleri hemen kontrol et">${IC_REF} Yenile</button><button class="btn pri" data-act="newPaket">${IC.plus} Yeni paket sipariş</button></div>`}
+         ${S.user.role === "garson" ? "" : `<div class="hsact">${alarmBtn()}<button class="btn" data-act="refreshNow" title="Siparişleri hemen kontrol et">${IC_REF} Yenile</button><button class="btn pri" data-act="newPaket">${IC.plus} Yeni paket sipariş</button>${IS_TEST && S.user.role === "admin" ? `<button class="btn" data-act="sim">${IC.plus} Platform siparişi (demo)</button><button class="btn" data-act="qrSim">${IC.plus} QR siparişi (demo)</button>` : ""}</div>`}
         </div>
         ${typeof intakeBar === "function" ? intakeBar() : ""}${connStrip()}${qrPanel(qp)}
         <div class="home ${S.showTables ? "" : "notables"}">
