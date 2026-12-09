@@ -6378,7 +6378,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612091520";
+      const APP_BUILD = "202612091540";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -18276,7 +18276,7 @@
           desc: pk.storePickupSelected || bad(a.addressDescription) ? "" : a.addressDescription,
           pickup: !!pk.storePickupSelected,
           note: pk.customerNote || "",
-          phone: pk.callCenterPhone || "",
+          phone: pk.callCenterPhone || TGO_CC,
           lat: a.latitude || "",
           lng: a.longitude || "",
           total: +pk.totalPrice || 0,
@@ -18292,6 +18292,7 @@
       }
       const tl2 = n => (+n || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "₺";
       // Fiş bilgisi: gerçek Trendyol/Getir siparişinde gelen veriden; eski/deneme siparişlerinde siparişin kendisinden
+      const TGO_CC = "0212 365 34 03";
       function platRcpt(o) {
         if (o.tgoR) return o.tgoR;
         if (!["trendyol", "getir"].includes(o.channel)) return null;
@@ -18300,7 +18301,6 @@
           app: o.channel === "getir" ? "Galaxy" : "Trendyol",
           code: String(o.code || o.id).replace(/^[A-Z]+-/, ""),
           no: o.tgoNo || "",
-          pin: "",
           sup: "",
           created: o.createdAt,
           name: o.customer?.name || "",
@@ -18308,7 +18308,8 @@
           desc: "",
           pickup: !!o.pickup,
           note: String(o.note || "").replace(/ ?· ?Müşteriyi aramak için.*$/, ""),
-          phone: o.customer?.phone || "",
+          phone: TGO_CC, // Trendyol Go müşteri iletişim hattı (müşterinin numarası gizli, sipariş numarasıyla bağlanır)
+          pin: o.tgoNo || String(o.code || o.id).replace(/\D/g, ""),
           lat: "",
           lng: "",
           total: Math.max(0, net(o) - fee),
@@ -18322,10 +18323,11 @@
           p2 = n => String(n).padStart(2, "0");
         const getir = r.app === "Galaxy";
         let qr = "";
-        if (r.lat && r.lng && typeof qrcode === "function") {
+        const mapUrl = r.lat && r.lng ? `https://www.google.com/maps?q=${r.lat},${r.lng}` : r.addr ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(r.addr + ", Kırşehir") : "";
+        if (mapUrl && typeof qrcode === "function") {
           try {
             const q = qrcode(0, "M");
-            q.addData(`https://www.google.com/maps?q=${r.lat},${r.lng}`);
+            q.addData(mapUrl);
             q.make();
             qr = `<div class="ty-qr">${q.createSvgTag({ cellSize: 3, margin: 0 })}</div><div class="ty-s c">Müşteri adresine erişim için QR kodu okutabilirsiniz.</div>`;
           } catch (e) {}
