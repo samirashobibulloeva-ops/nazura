@@ -6293,6 +6293,7 @@
       S.calls = [];
       async function srvPullEvents() {
         if (!srvReady()) return;
+        if (typeof syncSlave === "function" && syncSlave()) return; // sadece ana kasa çeker
         try {
           const list = await srvRpc("nazura_events", { p_key: SRV.sync, p_since: SRV.evId || 0 });
           if (!list?.length) return;
@@ -6352,6 +6353,7 @@
       // Saatte bir ve değişiklik varsa (gün sonu Z raporunda da)
       async function srvBackup(force) {
         if (!srvReady() || S.bkBusy) return false;
+        if (typeof syncSlave === "function" && syncSlave()) return false; // yedeği ana kasa alır
         if (!force && now() - (SRV.lastBk || 0) < 3600e3) return false;
         S.bkBusy = true;
         try {
@@ -6378,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612091745";
+      const APP_BUILD = "202612092130";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -10595,7 +10597,7 @@
           kasa: kasaBody,
           dev: vDev,
           ent: entBody,
-          veri: () => authPanel() + srvBackupPanel() + veriBody() + kvkkBody() + resetZone(),
+          veri: () => authPanel() + (typeof syncPanel === "function" ? syncPanel() : "") + srvBackupPanel() + veriBody() + kvkkBody() + resetZone(),
         }[S.setTab]();
         return `<div class="tabs settabs">${tabs}</div>${body}`;
       }
@@ -16685,6 +16687,7 @@
 
       async function teamTick() {
         if (!srvReady() || TEAM.busy) return;
+        if (typeof syncSlave === "function" && syncSlave()) return; // telefonlara sadece ana kasa yazar
         TEAM.busy = true;
         try {
           const d = teamLive(),
@@ -17742,6 +17745,7 @@
       async function tgoTick() {
         const I = tgoCfg();
         if (!I.on || !srvReady() || TGO.busy || (typeof TEAM !== "undefined" && TEAM.other)) return;
+        if (typeof syncSlave === "function" && syncSlave()) return; // sadece ana kasa çeker
         if (TGO.errAt && now() - TGO.errAt < 60000 && /429/.test(TGO.err)) return;
         TGO.busy = true;
         try {
@@ -17930,6 +17934,7 @@
       // Aynı anda gelen fişler (mutfak + adisyon) tek yazdırma işinde birleşir
       const PQ = [];
       function prnQueue(html) {
+        if (typeof syncSlave === "function" && syncSlave()) return syPrint(html); // fiş ana kasanın yazıcısından çıksın
         PQ.push(html);
         clearTimeout(prnQueue.t);
         prnQueue.t = setTimeout(prnFlush, 250);
@@ -18845,6 +18850,365 @@ ${qr}</div>
             });
             return;
           }
+        }
+        return false;
+      });
+
+
+      // ================= Cihazlar arası tam senkron =================
+      // Tüm program verisi sunucuda tek, şifreli belge (sync_doc). Her cihaz 3 sn'de bir sürüme bakar:
+      //  · sunucuda yeni sürüm varsa alır ve kendi değişiklikleriyle BİRLEŞTİRİR (üç yollu birleştirme: son ortak sürüm,
+      //    bu cihaz, sunucu) — iki cihaz aynı anda farklı şeyler değiştirse de ikisi de kalır;
+      //  · bu cihazda değişiklik varsa sürüm numarasıyla yazar (arada başkası yazdıysa önce birleştirir).
+      // Platform siparişlerini çekme, QR olayları, telefonlar ve yedek sadece ANA KASA cihazında çalışır (çift sipariş olmasın).
+      // Diğer cihazda basılan fişler ana kasaya gider ve orada yazdırılır.
+      const SYK = SKEY + "-sync";
+      const SY = (() => {
+        let d = {};
+        try {
+          d = JSON.parse(localStorage.getItem(SYK) || "{}");
+        } catch (e) {}
+        return { on: !!d.on, dev: d.dev || TEAM_SRC, name: d.name || teamSrcName(), baseVer: d.baseVer || 0, busy: false, err: "", last: 0, peer: null, base: null, printed: new Set(d.printed || []) };
+      })();
+      try {
+        SY.base = JSON.parse(localStorage.getItem(SYK + "-base") || "null");
+      } catch (e) {}
+      const PRQ = []; // ana kasada basılacak fişler (diğer cihazlardan)
+      function sySave() {
+        try {
+          localStorage.setItem(SYK, JSON.stringify({ on: SY.on, dev: SY.dev, name: SY.name, baseVer: SY.baseVer, printed: [...SY.printed].slice(-200) }));
+          localStorage.setItem(SYK + "-base", JSON.stringify(SY.base));
+        } catch (e) {}
+      }
+      const syMaster = () => (EXTRA.syncMaster ? EXTRA.syncMaster.dev : "");
+      const syncSlave = () => SY.on && !!syMaster() && syMaster() !== SY.dev;
+      const J = x => JSON.stringify(x);
+
+      // Paylaşılan belge = program verisi; bu cihaza özel olanlar (sunucu anahtarı, yazıcı, ses, Trendyol imleci) hariç
+      function docOf(sn0) {
+        const sn = JSON.parse(J(sn0)); // derin kopya: canlı nesnelere dokunma
+        const d = { ...sn };
+        delete d.at;
+        delete d.v;
+        delete d.SRV;
+        delete d.DEV;
+        delete d.cnt;
+        d.SET = { ...sn.SET };
+        delete d.SET.prn;
+        delete d.SET.alarm;
+        if (sn.INTEG?.trendyol) {
+          d.INTEG = { ...sn.INTEG, trendyol: { ...sn.INTEG.trendyol } };
+          delete d.INTEG.trendyol.since;
+          delete d.INTEG.trendyol.pend;
+        }
+        d.PRQ = PRQ.slice();
+        d.CNT = sn.cnt;
+        return d;
+      }
+
+      // ---- üç yollu birleştirme ----
+      const isObj = x => x && typeof x === "object" && !Array.isArray(x);
+      const idArr = a => Array.isArray(a) && a.length > 0 && a.every(x => isObj(x) && x.id != null);
+      function m3(b, l, r) {
+        const sl = J(l),
+          sr = J(r);
+        if (sl === sr) return l;
+        const sb = J(b);
+        if (sl === sb) return r;
+        if (sr === sb) return l;
+        // iki taraf da değiştirmiş
+        if (Array.isArray(l) && Array.isArray(r)) return (idArr(l) || idArr(r) || idArr(b)) && [...l, ...r].every(x => isObj(x) && x.id != null) ? mArr(Array.isArray(b) ? b : [], l, r) : mBag(Array.isArray(b) ? b : [], l, r);
+        if (isObj(l) && isObj(r)) {
+          const out = {},
+            B = isObj(b) ? b : {};
+          new Set([...Object.keys(r), ...Object.keys(l)]).forEach(k => {
+            const v = m3(B[k], l[k], r[k]);
+            if (v !== undefined) out[k] = v;
+          });
+          return out;
+        }
+        return l === undefined ? r : r === undefined ? l : l; // aynı değeri ikisi de farklı değiştirdiyse son yapan (bu cihaz) kazanır
+      }
+      // id'li listeler (siparişler, müşteriler, giderler…)
+      function mArr(b, l, r) {
+        const B = new Map(b.map(x => [String(x.id), x])),
+          L = new Map(l.map(x => [String(x.id), x])),
+          R = new Map(r.map(x => [String(x.id), x]));
+        const out = [],
+          seen = new Set(),
+          clash = [];
+        const put = id => {
+          if (seen.has(id)) return;
+          seen.add(id);
+          const bi = B.get(id),
+            li = L.get(id),
+            ri = R.get(id);
+          if (li && ri) {
+            if (!bi && J(li) !== J(ri)) {
+              out.push(ri); // iki cihaz aynı numarayla farklı kayıt açmış: ikisi de kalsın
+              clash.push(li);
+            } else out.push(m3(bi, li, ri));
+          } else if (li) {
+            if (!(bi && J(bi) === J(li))) out.push(li); // sunucuda silinmişse ve burada değişmemişse: sil
+          } else if (ri) {
+            if (!(bi && J(bi) === J(ri))) out.push(ri);
+          }
+        };
+        r.forEach(x => put(String(x.id)));
+        l.forEach(x => put(String(x.id)));
+        if (clash.length) {
+          let mx = Math.max(0, ...out.map(x => +x.id || 0));
+          clash.forEach(x => out.push({ ...x, id: typeof x.id === "number" ? ++mx : x.id + "-" + SY.dev.slice(0, 4) }));
+        }
+        return out;
+      }
+      // id'siz listeler: eklenenler iki taraftan da gelir, silinenler silinir
+      function mBag(b, l, r) {
+        const cnt = a => a.reduce((m, x) => m.set(J(x), (m.get(J(x)) || 0) + 1), new Map());
+        const Bc = cnt(b),
+          Lc = cnt(l);
+        const out = r.slice();
+        // bu cihazda silinenleri çıkar
+        Bc.forEach((n, k) => {
+          let del = n - (Lc.get(k) || 0);
+          for (let i = out.length - 1; i >= 0 && del > 0; i--) if (J(out[i]) === k) (out.splice(i, 1), del--);
+        });
+        // bu cihazda eklenenleri ekle
+        const add = new Map();
+        l.forEach(x => {
+          const k = J(x),
+            extra = (Lc.get(k) || 0) - (Bc.get(k) || 0);
+          if (extra > 0 && (add.get(k) || 0) < extra) {
+            add.set(k, (add.get(k) || 0) + 1);
+            out.push(x);
+          }
+        });
+        return out;
+      }
+      function mDoc(b, l, r) {
+        const out = m3(b || {}, l, r);
+        // sayaçlar: her zaman en büyüğü (yeni kayıt numaraları çakışmasın)
+        const c = {},
+          lc = l.CNT || {},
+          rc = r.CNT || {};
+        new Set([...Object.keys(lc), ...Object.keys(rc)]).forEach(k => (c[k] = Math.max(+lc[k] || 0, +rc[k] || 0)));
+        const mx = a => Math.max(0, ...(a || []).map(x => +x.id || 0));
+        c.NEXT = Math.max(c.NEXT || 0, mx(out.S?.orders) + 1);
+        c.CID = Math.max(c.CID || 0, mx(out.CUSTOMERS));
+        c.GID = Math.max(c.GID || 0, mx(out.GIDER));
+        c.SID = Math.max(c.SID || 0, mx(out.STAFF));
+        c.QRID = Math.max(c.QRID || 0, mx(out.QRQ));
+        out.CNT = c;
+        return out;
+      }
+
+      // Birleşmiş belgeyi bu cihaza uygula (cihaza özel ayarlar korunur)
+      function syApply(doc) {
+        const keep = { SRV: { ...SRV }, DEV: J(DEV), prn: SET.prn, alarm: SET.alarm, since: INTEG.trendyol?.since, pend: INTEG.trendyol?.pend, view: S.view, activeId: S.activeId };
+        const full = { ...doc, v: SVER, at: now(), SRV: keep.SRV, DEV: JSON.parse(keep.DEV), cnt: doc.CNT || {} };
+        restore(full);
+        Object.assign(SRV, keep.SRV);
+        if (keep.prn !== undefined) SET.prn = keep.prn;
+        if (keep.alarm !== undefined) SET.alarm = keep.alarm;
+        if (INTEG.trendyol) {
+          if (keep.since !== undefined) INTEG.trendyol.since = keep.since;
+          if (keep.pend !== undefined) INTEG.trendyol.pend = keep.pend;
+        }
+        PRQ.splice(0, PRQ.length, ...(doc.PRQ || []));
+        S.view = keep.view;
+        S.activeId = keep.activeId;
+        if (!S.orders.some(o => o.id === S.activeId) && S.view === "pos") S.view = "home";
+        localStorage.setItem(SKEY, J(snapshot()));
+        syRender();
+      }
+      // Ekranı yenile ama açık pencereyi / yazılan yazıyı bozma
+      function syRender() {
+        if (!S.user) return;
+        const a = document.activeElement;
+        if ($("#modal")?.innerHTML || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return (SY.needRender = true);
+        render();
+      }
+      setInterval(() => {
+        if (SY.needRender && !$("#modal")?.innerHTML && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) {
+          SY.needRender = false;
+          if (S.user) render();
+        }
+      }, 1000);
+
+      async function syPush(doc) {
+        const r = await srvRpc("nazura_sync_put", { p_key: SRV.sync, p_base: SY.baseVer, p_data: await bkPack(doc, SRV.sync), p_src: SY.name + "|" + SY.dev });
+        if (r?.ok) {
+          SY.base = doc;
+          SY.baseVer = r.ver;
+          sySave();
+          return true;
+        }
+        return false; // arada başka cihaz yazmış: bir sonraki turda birleştirilir
+      }
+      async function syTick() {
+        if (!SY.on || !srvReady() || SY.busy) return;
+        SY.busy = true;
+        try {
+          const v = await srvRpc("nazura_sync_ver", { p_key: SRV.sync });
+          SY.peer = v;
+          const mine = docOf(snapshot());
+          if (v.ver !== SY.baseVer) {
+            const g = await srvRpc("nazura_sync_get", { p_key: SRV.sync });
+            if (g?.data) {
+              const remote = await bkUnpack(g.data, SRV.sync);
+              const merged = SY.base ? mDoc(SY.base, mine, remote) : remote;
+              syApply(merged);
+              syPrintJobs();
+              SY.base = remote;
+              SY.baseVer = g.ver;
+              sySave();
+              const now2 = docOf(snapshot());
+              if (J(now2) !== J(remote)) await syPush(now2);
+            } else {
+              SY.baseVer = g?.ver || 0; // sunucu boş: ilk cihaz
+              SY.base = null;
+              await syPush(mine);
+            }
+          } else if (J(mine) !== J(SY.base)) await syPush(mine);
+          if (!syMaster() && SY.on) {
+            // hiç ana kasa seçilmemişse ilk açan cihaz ana kasa olur
+            EXTRA.syncMaster = { dev: SY.dev, name: SY.name };
+            persist();
+          }
+          SY.err = "";
+          SY.last = now();
+        } catch (e) {
+          console.warn("senkron", e);
+          SY.errRaw = e.message;
+          SY.err = /bad_key/.test(e.message) ? "Senkron anahtarı yanlış" : /function|schema/.test(e.message) ? "Sunucu kurulumu eski: kurulum-v9.sql'i çalıştırın" : /too_big/.test(e.message) ? "Veri çok büyük" : "Sunucuya ulaşılamadı";
+        } finally {
+          SY.busy = false;
+        }
+      }
+      SY.on = false; // TEST 2: senkron yok
+      // değişiklik olur olmaz da gönder (3 sn beklemeden)
+      const _persist = persist;
+      persist = function () {
+        _persist();
+        if (SY.on) {
+          clearTimeout(SY.pt);
+          SY.pt = setTimeout(syTick, 900);
+        }
+      };
+
+      // ---- yazdırma: ana kasa olmayan cihazdan basılan fiş ana kasada çıkar ----
+      function syPrint(html) {
+        PRQ.push({ id: SY.dev.slice(0, 4) + "-" + now() + "-" + Math.random().toString(36).slice(2, 6), html, by: SY.name, t: now() });
+        persist();
+        toast("Fiş ana kasaya gönderildi");
+      }
+      function syPrintJobs() {
+        if (syncSlave() || !PRQ.length) return;
+        const jobs = PRQ.filter(j => !SY.printed.has(j.id));
+        jobs.forEach(j => {
+          SY.printed.add(j.id);
+          if (typeof prnReady === "function" && prnReady()) prnQueue(j.html);
+        });
+        if (PRQ.length) {
+          PRQ.length = 0; // basıldı: kuyruğu boşalt
+          persist();
+        }
+      }
+
+      // ---- Ayarlar → Veri: senkron paneli ----
+      function syncPanel() {
+        return ""; // TEST 2: senkron yok (ayrı kasa denemesi)
+        const ok = srvReady(),
+          m = EXTRA.syncMaster,
+          me = m && m.dev === SY.dev;
+        const st = !SY.on ? '<span class="chip">Kapalı</span>' : SY.err ? `<span class="chip bad">${esc(SY.err)}</span>` : SY.last ? '<span class="chip ok">Açık · güncel</span>' : '<span class="chip warn">Bağlanıyor…</span>';
+        const peer = SY.peer?.src ? SY.peer.src.split("|")[0] : "";
+        return `<section class="panel sync"><div class="split"><h3>Cihazlar arası senkron</h3>${st}</div>
+          <p class="hint" style="margin:0">Açıkken bu programın <b>tüm verileri</b> (siparişler, kasa, menü, stok, müşteriler, ayarlar) senkronu açık diğer cihazlarla <b>3 saniyede bir</b> eşitlenir. İki cihazda da çalışılabilir; aynı anda yapılan farklı değişikliklerin ikisi de kalır.</p>
+          ${!ok ? '<p class="notice warn" style="margin:0">Önce sunucu bağlantısını açın (Ayarlar → Menü ve QR → Sunucu).</p>' : ""}
+          <div class="row"><label class="tg"><button class="switch ${SY.on ? "on" : ""}" role="switch" aria-checked="${SY.on}" data-act="syOn" ${ok ? "" : "disabled"} aria-label="Senkronu aç"></button> Senkron ${SY.on ? "açık" : "kapalı"}</label>
+          <div class="field" style="margin:0"><label class="lbl" for="sy-name">Bu cihazın adı</label><input id="sy-name" value="${esc(SY.name)}" style="width:200px"></div><button class="btn" data-act="syName">Kaydet</button></div>
+          ${SY.on ? `<p class="hint" style="margin:0">Ana kasa: <b>${m ? esc(m.name) + (me ? " (bu cihaz)" : "") : "—"}</b>. Trendyol/Getir ve QR siparişlerini sadece ana kasa çeker; diğer cihazlarda basılan fişler ana kasanın yazıcısından çıkar.${SY.last ? ` Son eşitleme: <b>${ago(SY.last)}</b>` : ""}${peer ? ` · son yazan: ${esc(peer)}` : ""}</p>
+          ${me ? "" : `<div class="row"><button class="btn" data-act="syMaster">Bu cihazı ana kasa yap</button></div>`}` : ""}</section>`;
+      }
+      ACTIONS.unshift((a, b) => {
+        if (a === "syName") {
+          SY.name = ($("#sy-name").value || "").trim().slice(0, 40) || teamSrcName();
+          if (EXTRA.syncMaster?.dev === SY.dev) EXTRA.syncMaster.name = SY.name;
+          sySave();
+          persist();
+          toast("Cihaz adı kaydedildi");
+          render();
+          return;
+        }
+        if (a === "syOn") {
+          if (SY.on) {
+            SY.on = false;
+            sySave();
+            act("Cihazlar arası senkron", "kapatıldı", "", "Ayarlar");
+            render();
+            return;
+          }
+          // açarken: sunucuda veri var mı?
+          b.disabled = true;
+          srvRpc("nazura_sync_ver", { p_key: SRV.sync })
+            .then(v => {
+              if (!v || !v.ver) {
+                SY.on = true;
+                SY.base = null;
+                SY.baseVer = 0;
+                EXTRA.syncMaster = { dev: SY.dev, name: SY.name };
+                sySave();
+                persist();
+                act("Cihazlar arası senkron", "açıldı (ilk cihaz, ana kasa)", "", "Ayarlar");
+                toast("Senkron açıldı. Bu cihaz ana kasa.");
+                syTick().then(render);
+                return;
+              }
+              alertBox(
+                "Sunucuda başka cihazın verileri var",
+                `Son yazan: <b>${esc((v.src || "").split("|")[0] || "bilinmiyor")}</b>.<br>Bu cihaz senkrona katılınca <b>bu cihazdaki veriler silinir</b> ve sunucudaki verilerle değiştirilir. Önce bu cihazdaki veriler dosya olarak indirilir.`,
+                '<button class="btn pri" data-act="syJoin">Sunucudaki verileri al ve katıl</button>',
+              );
+            })
+            .catch(e => alertBox("Senkron açılamadı", /function|schema/.test(e.message) ? "Sunucu kurulumu eski: kurulum-v9.sql'i Supabase'de çalıştırın." : "Sunucuya ulaşılamadı."))
+            .finally(() => S.user && render());
+          return;
+        }
+        if (a === "syJoin") {
+          b.disabled = true;
+          try {
+            const blob = new Blob([J(snapshot())], { type: "application/json" }),
+              u = URL.createObjectURL(blob),
+              x = document.createElement("a");
+            x.href = u;
+            x.download = `onceki-veriler-${new Date().toISOString().slice(0, 10)}.json`;
+            x.click();
+            setTimeout(() => URL.revokeObjectURL(u), 3000);
+          } catch (e) {}
+          srvRpc("nazura_sync_get", { p_key: SRV.sync })
+            .then(async g => {
+              const remote = await bkUnpack(g.data, SRV.sync);
+              syApply(remote);
+              SY.on = true;
+              SY.base = remote;
+              SY.baseVer = g.ver;
+              sySave();
+              modal("");
+              act("Cihazlar arası senkron", "açıldı (sunucudaki veriler alındı)", "", "Ayarlar");
+              toast("Senkron açıldı");
+              render();
+            })
+            .catch(() => alertBox("Veriler alınamadı", "Senkron anahtarı aynı mı? İnternet bağlantısını kontrol edin."));
+          return;
+        }
+        if (a === "syMaster") {
+          EXTRA.syncMaster = { dev: SY.dev, name: SY.name };
+          act("Ana kasa değişti", SY.name, "", "Ayarlar");
+          persist();
+          toast("Bu cihaz artık ana kasa");
+          render();
+          return;
         }
         return false;
       });
