@@ -6378,7 +6378,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612091720";
+      const APP_BUILD = "202612091745";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -18551,7 +18551,7 @@ ${qr}</div>
               }
               if (!t.by) t.by = c.staff;
               items.forEach(i => {
-                for (let k = 0; k < Math.min(+i.q, 30); k++) addLine(t, { pid: i.pid, note: i.note || "", by: c.staff });
+                for (let k = 0; k < Math.min(+i.q, 30); k++) addLine(t, { pid: i.pid, note: i.note || String(d.note || "").slice(0, 120), by: c.staff });
               });
               sendItems(t, "Satış: Masa " + tbl);
               t.stage = "alindi";
@@ -18640,45 +18640,109 @@ ${qr}</div>
         return `<div class="yn-tabs" role="tablist">${tabs.map(([k, n]) => `<button role="tab" class="${YN.tab === k ? "on" : ""}" data-act="ynTab" data-t="${k}">${n}</button>`).join("")}</div>${body}`;
       }
 
-      // Yeni sipariş penceresi: telefonda ekran yenilense de kaybolmaz (ayrı katman)
-      function ynSheet() {
-        const y = RM.st?.items || {},
-          m = y.menu || { cats: [], p: [] },
-          D = YN.draft;
+      // Yeni sipariş: tam ekran, 3 adım (1: masa / müşteri · 2: ürünler · 3: sepet ve gönder).
+      // Ayrı katmanda durur: telefon ekranı arkada yenilense de yazılanlar kaybolmaz.
+      const ynMenu = () => RM.st?.items?.menu || { cats: [], p: [] };
+      const ynP = id => ynMenu().p.find(p => String(p[0]) === String(id));
+      const ynCnt = () => Object.values(YN.draft.items).reduce((s, n) => s + n, 0);
+      const ynTot = () => Object.entries(YN.draft.items).reduce((s, [id, n]) => s + (ynP(id)?.[3] || 0) * n, 0);
+      function ynEl() {
         let el = document.getElementById("yn-sheet");
         if (!el) {
           el = document.createElement("div");
           el.id = "yn-sheet";
           document.body.appendChild(el);
         }
-        const q = pid => D.items[pid] || 0;
-        const tot = Object.entries(D.items).reduce((s, [pid, n]) => s + (m.p.find(p => p[0] === pid || p[0] === +pid)?.[3] || 0) * n, 0);
-        const cnt = Object.values(D.items).reduce((s, n) => s + n, 0);
-        const cat = D.cat || m.cats[0]?.[0];
-        const head =
-          D.type === "masa"
-            ? `<div class="yn-tbls">${(y.tables || []).map(([t, b]) => `<button class="${D.table === t ? "on" : ""} ${b ? "busy" : ""}" data-act="ynT" data-t="${esc(t)}">${esc(t)}${b ? "<small>dolu</small>" : ""}</button>`).join("")}</div>`
-            : `<div class="yn-f"><input id="yn-n" placeholder="Müşteri adı" value="${esc(D.cust.name)}"><input id="yn-p" type="tel" placeholder="Telefon" value="${esc(D.cust.phone)}"><textarea id="yn-a" rows="2" placeholder="Teslimat adresi (zorunlu)">${esc(D.cust.address)}</textarea>
-               <select id="yn-pay" class="sel">${["Kapıda nakit", "Kapıda kart", "Online"].map(x => `<option ${D.pay === x ? "selected" : ""}>${x}</option>`).join("")}</select><input id="yn-note" placeholder="Sipariş notu (isteğe bağlı)" value="${esc(D.note)}"></div>`;
-        el.innerHTML = `<div class="yn-scrim"><div class="yn-sh" role="dialog" aria-label="Yeni sipariş">
-          <div class="split"><h2>${D.type === "masa" ? "Masaya sipariş" : "Paket sipariş"}</h2><button class="btn ghost sm" data-act="ynClose">Kapat</button></div>
-          ${head}
-          <div class="yn-cats">${m.cats.map(([id, n]) => `<button class="${cat === id ? "on" : ""}" data-act="ynCat" data-c="${esc(id)}">${esc(n)}</button>`).join("")}</div>
-          <div class="yn-list">${m.p
-            .filter(p => p[2] === cat)
-            .map(([id, n, , pr]) => `<div class="yn-p"><span>${esc(n)}<small class="hint"> ${fmt(pr)}</small></span><span class="yn-q"><button data-act="ynQ" data-p="${id}" data-d="-1" ${q(id) ? "" : "disabled"}>−</button><b class="num">${q(id)}</b><button data-act="ynQ" data-p="${id}" data-d="1">+</button></span></div>`)
+        return el;
+      }
+      function ynRow(p) {
+        const n = YN.draft.items[p[0]] || 0;
+        return `<div class="yn-p ${n ? "in" : ""}" data-act="ynQ" data-p="${p[0]}" data-d="1"><div class="yn-pn"><b>${esc(p[1])}</b><span class="num">${fmt(p[3])}</span></div>
+          ${n ? `<div class="yn-q"><button data-act="ynQ" data-p="${p[0]}" data-d="-1" aria-label="Azalt">−</button><b class="num">${n}</b><button data-act="ynQ" data-p="${p[0]}" data-d="1" aria-label="Arttır">+</button></div>` : `<button class="yn-add" data-act="ynQ" data-p="${p[0]}" data-d="1" aria-label="Ekle">+</button>`}</div>`;
+      }
+      function ynList() {
+        const D = YN.draft,
+          m = ynMenu(),
+          q = tgoNorm(D.q || "");
+        const ps = q ? m.p.filter(p => tgoNorm(p[1]).includes(q)) : m.p.filter(p => p[2] === D.cat);
+        return ps.length ? ps.map(ynRow).join("") : '<div class="empty">Ürün bulunamadı</div>';
+      }
+      function ynBar() {
+        const D = YN.draft,
+          c = ynCnt();
+        if (D.step === 1) {
+          const ok = D.type === "masa" ? !!D.table : !!D.cust.address.trim();
+          return `<button class="btn pri yn-big" data-act="ynStep" data-s="2" ${ok ? "" : "disabled"}>${D.type === "masa" ? (D.table ? `Masa ${esc(D.table)} · ürünleri seç` : "Masa seçin") : ok ? "Ürünleri seç" : "Adres yazın"}</button>`;
+        }
+        if (D.step === 2) return `<button class="btn pri yn-big" data-act="ynStep" data-s="3" ${c ? "" : "disabled"}>${c ? `<span>Sepet · ${c} ürün</span><span class="num">${fmt(ynTot())}</span>` : "Ürün ekleyin"}</button>`;
+        return `<button class="btn pri yn-big" data-act="ynSend" ${c ? "" : "disabled"}><span>Siparişi gönder</span><span class="num">${fmt(ynTot())}</span></button>`;
+      }
+      function ynSheet() {
+        const D = YN.draft,
+          m = ynMenu(),
+          y = RM.st?.items || {};
+        const ctx = D.type === "masa" ? (D.table ? "Masa " + D.table : "Masaya sipariş") : D.cust.name ? "Paket · " + D.cust.name : "Paket sipariş";
+        const steps = ["Masa", "Ürünler", "Sepet"];
+        if (D.type === "paket") steps[0] = "Müşteri";
+        let body = "";
+        if (D.step === 1 && D.type === "masa")
+          body = `<p class="yn-lead">Hangi masa?</p><div class="yn-tbls">${(y.tables || []).map(([t, b]) => `<button class="${D.table === t ? "on" : ""} ${b ? "busy" : ""}" data-act="ynT" data-t="${esc(t)}"><b>${esc(t)}</b><small>${b ? "dolu" : "boş"}</small></button>`).join("")}</div>`;
+        if (D.step === 1 && D.type === "paket")
+          body = `<div class="yn-f">
+            <label>Telefon<input id="yn-p" type="tel" inputmode="tel" placeholder="05xx xxx xx xx" value="${esc(D.cust.phone)}"></label>
+            <label>Ad soyad<input id="yn-n" placeholder="Müşteri adı" value="${esc(D.cust.name)}"></label>
+            <label>Teslimat adresi *<textarea id="yn-a" rows="3" placeholder="Mahalle, sokak, no, kat, daire">${esc(D.cust.address)}</textarea></label>
+            <label>Ödeme<div class="yn-seg">${["Kapıda nakit", "Kapıda kart", "Online"].map(x => `<button class="${D.pay === x ? "on" : ""}" data-act="ynPay" data-v="${x}">${{ "Kapıda nakit": "Nakit", "Kapıda kart": "Kart", Online: "Online" }[x]}</button>`).join("")}</div></label></div>`;
+        if (D.step === 2)
+          body = `<div class="yn-sticky"><input id="yn-q" type="search" placeholder="Ürün ara…" value="${esc(D.q || "")}" autocomplete="off">
+            <div class="yn-cats" ${D.q ? "hidden" : ""}>${m.cats.filter(([id]) => m.p.some(p => p[2] === id)).map(([id, n]) => `<button class="${D.cat === id ? "on" : ""}" data-act="ynCat" data-c="${esc(id)}">${esc(n)}</button>`).join("")}</div></div>
+            <div class="yn-list">${ynList()}</div>`;
+        if (D.step === 3)
+          body = `<div class="yn-cart">${Object.entries(D.items)
+            .map(([id, n]) => {
+              const p = ynP(id);
+              return p ? `<div class="yn-p in"><div class="yn-pn"><b>${esc(p[1])}</b><span class="num">${fmt(p[3] * n)}</span></div><div class="yn-q"><button data-act="ynQ" data-p="${p[0]}" data-d="-1">−</button><b class="num">${n}</b><button data-act="ynQ" data-p="${p[0]}" data-d="1">+</button></div></div>` : "";
+            })
             .join("")}</div>
-          <div class="yn-bar"><span>${cnt} ürün · <b class="num">${fmt(tot)}</b></span><button class="btn pri" data-act="ynSend" ${cnt && (D.type !== "masa" || D.table) ? "" : "disabled"}>Gönder</button></div></div></div>`;
+            <button class="linkbtn" data-act="ynStep" data-s="2">+ Ürün ekle</button>
+            <label class="yn-f"><span>Sipariş notu</span><input id="yn-note" placeholder="Örn. acısız, zil çalmasın" value="${esc(D.note)}"></label>
+            ${D.type === "paket" ? `<div class="yn-sum"><span>${esc(D.cust.name || "Müşteri")} · ${esc(D.cust.phone || "")}</span><span>${esc(D.cust.address)}</span><span>${esc(D.pay)}</span></div>` : ""}`;
+        ynEl().innerHTML = `<div class="yn-full" role="dialog" aria-label="Yeni sipariş">
+          <header class="yn-top"><button class="yn-back" data-act="${D.step > 1 ? "ynStep" : "ynClose"}" data-s="${D.step - 1}" aria-label="Geri">‹</button><div><b>${esc(ctx)}</b><div class="yn-steps">${steps.map((n, i) => `<span class="${i + 1 === D.step ? "on" : i + 1 < D.step ? "ok" : ""}">${i + 1}. ${n}</span>`).join("")}</div></div><button class="yn-x" data-act="ynClose" aria-label="Kapat">×</button></header>
+          <main class="yn-body">${body}</main>
+          <footer class="yn-foot">${ynBar()}</footer></div>`;
+        document.body.classList.add("yn-lock");
       }
       function ynKeep() {
         const D = YN.draft;
-        if (!D || D.type !== "paket") return;
-        D.cust.name = $("#yn-n")?.value ?? D.cust.name;
-        D.cust.phone = $("#yn-p")?.value ?? D.cust.phone;
-        D.cust.address = $("#yn-a")?.value ?? D.cust.address;
-        D.pay = $("#yn-pay")?.value ?? D.pay;
-        D.note = $("#yn-note")?.value ?? D.note;
+        if (!D) return;
+        if ($("#yn-n")) D.cust.name = $("#yn-n").value;
+        if ($("#yn-p")) D.cust.phone = $("#yn-p").value;
+        if ($("#yn-a")) D.cust.address = $("#yn-a").value;
+        if ($("#yn-note")) D.note = $("#yn-note").value;
       }
+      // yazarken sadece gerekli parçalar güncellenir (klavye kapanmasın)
+      document.addEventListener("input", e => {
+        const D = YN.draft;
+        if (!D) return;
+        if (e.target.id === "yn-q") {
+          D.q = e.target.value;
+          $(".yn-list").innerHTML = ynList();
+          const c = $(".yn-cats");
+          if (c) c.hidden = !!D.q;
+          return;
+        }
+        if (["yn-n", "yn-p", "yn-a", "yn-note"].includes(e.target.id)) {
+          ynKeep();
+          $(".yn-foot").innerHTML = ynBar();
+        }
+      });
+      function ynClose() {
+        YN.draft = null;
+        document.getElementById("yn-sheet")?.remove();
+        document.body.classList.remove("yn-lock");
+      }
+
       ACTIONS.unshift((a, b) => {
         switch (a) {
           case "ynTab":
@@ -18715,22 +18779,40 @@ ${qr}</div>
           case "ynNew": {
             const m = RM.st?.items?.menu;
             if (!m || !m.p.length) return alertBox("Menü gelmedi", "Kasadaki program açık ve internete bağlı olmalı.");
-            YN.draft = { type: b.dataset.t, table: "", items: {}, cust: { name: "", phone: "", address: "" }, pay: "Kapıda nakit", note: "", cat: m.cats[0]?.[0] };
+            const cats = m.cats.filter(([id]) => m.p.some(p => p[2] === id));
+            YN.draft = { type: b.dataset.t, step: 1, table: "", items: {}, cust: { name: "", phone: "", address: "" }, pay: "Kapıda nakit", note: "", cat: cats[0]?.[0], q: "" };
             ynSheet();
             return;
           }
           case "ynClose":
-            YN.draft = null;
-            document.getElementById("yn-sheet")?.remove();
+            if (YN.draft && ynCnt() && !b.dataset.sure) return alertBox("Sipariş iptal edilsin mi?", "Seçilen ürünler silinecek.", '<button class="btn danger" data-act="ynClose" data-sure="1">Evet, kapat</button>');
+            modal("");
+            ynClose();
             return;
+          case "ynStep": {
+            ynKeep();
+            const s2 = +b.dataset.s;
+            if (s2 < 1) return ynClose();
+            YN.draft.step = s2;
+            ynSheet();
+            $(".yn-body")?.scrollTo(0, 0);
+            return;
+          }
           case "ynT":
             YN.draft.table = b.dataset.t;
+            YN.draft.step = 2; // masa seçilince doğrudan ürünlere geç
+            ynSheet();
+            return;
+          case "ynPay":
+            ynKeep();
+            YN.draft.pay = b.dataset.v;
             ynSheet();
             return;
           case "ynCat":
-            ynKeep();
             YN.draft.cat = b.dataset.c;
-            ynSheet();
+            $(".yn-cats").querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.c === b.dataset.c));
+            $(".yn-list").innerHTML = ynList();
+            $(".yn-body").scrollTo(0, 0);
             return;
           case "ynQ": {
             ynKeep();
@@ -18738,9 +18820,16 @@ ${qr}</div>
               p = b.dataset.p;
             D.items[p] = Math.max(0, (D.items[p] || 0) + +b.dataset.d);
             if (!D.items[p]) delete D.items[p];
-            const sc = document.querySelector(".yn-list")?.scrollTop;
-            ynSheet();
-            if (sc) document.querySelector(".yn-list").scrollTop = sc;
+            if (D.step === 2) {
+              const row = b.closest(".yn-p"),
+                pr = ynP(p);
+              if (row && pr) row.outerHTML = ynRow(pr);
+              $(".yn-foot").innerHTML = ynBar();
+              navigator.vibrate?.(15);
+            } else {
+              if (!ynCnt()) D.step = 2;
+              ynSheet();
+            }
             return;
           }
           case "ynSend": {
@@ -18750,8 +18839,7 @@ ${qr}</div>
             const data = { type: D.type, table: D.table, items: Object.entries(D.items).map(([pid, q]) => ({ pid: isNaN(+pid) ? pid : +pid, q })), cust: D.cust, pay: D.pay, note: D.note };
             b.disabled = true;
             yonSend("neworder", data, D.type === "masa" ? `Masa ${D.table}: sipariş gönderildi` : "Paket sipariş gönderildi").then(() => {
-              YN.draft = null;
-              document.getElementById("yn-sheet")?.remove();
+              ynClose();
               YN.tab = "sip";
               rmDraw();
             });
@@ -18833,19 +18921,39 @@ ${qr}</div>
       .yn-sw .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
       .yn-sw.on .sw { background: var(--ok); } .yn-sw.on .sw::after { left: 16px; }
       .yn-new { display: grid; gap: 10px; } .yn-new .btn { padding: 16px; font-size: 16px; }
-      .yn-scrim { position: fixed; inset: 0; z-index: 900; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; }
-      .yn-sh { background: #fff; color: #1b1f1d; width: 100%; max-height: 94vh; border-radius: 20px 20px 0 0; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-      .yn-sh h2 { margin: 0; font-size: 18px; }
-      .yn-tbls { display: flex; flex-wrap: wrap; gap: 6px; } .yn-tbls button { min-width: 56px; padding: 9px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font: inherit; font-weight: 700; display: grid; }
-      .yn-tbls button small { font-size: 10px; color: var(--warn); font-weight: 600; } .yn-tbls button.on { background: #0d4f40; color: #fff; border-color: #0d4f40; }
-      .yn-f { display: grid; gap: 6px; } .yn-f input, .yn-f textarea, .yn-f select { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: var(--bg); color: var(--ink); }
-      .yn-cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; } .yn-cats button { flex: none; border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 7px 12px; font: inherit; font-weight: 600; color: var(--ink); }
+      body.yn-lock { overflow: hidden; }
+      .yn-full { position: fixed; inset: 0; z-index: 900; background: #f4f6f5; color: #1b1f1d; display: flex; flex-direction: column; }
+      .yn-top { display: flex; align-items: center; gap: 10px; padding: 12px 12px 10px; background: #0d4f40; color: #fff; }
+      .yn-top > div { flex: 1; min-width: 0; } .yn-top b { font-size: 17px; }
+      .yn-back, .yn-x { width: 40px; height: 40px; border: 0; border-radius: 12px; background: rgba(255,255,255,.14); color: #fff; font-size: 26px; line-height: 1; flex: none; }
+      .yn-steps { display: flex; gap: 10px; font-size: 12px; opacity: .75; margin-top: 2px; } .yn-steps .on { opacity: 1; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; } .yn-steps .ok { opacity: .9; }
+      .yn-body { flex: 1; overflow: auto; padding: 14px 12px 20px; -webkit-overflow-scrolling: touch; }
+      .yn-foot { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #e3e6e3; }
+      .yn-big { width: 100%; min-height: 54px; font-size: 17px; display: flex; justify-content: space-between; align-items: center; padding: 0 18px; border-radius: 14px; }
+      .yn-big:disabled { justify-content: center; opacity: .55; }
+      .yn-lead { font-weight: 700; margin: 0 0 10px; }
+      .yn-tbls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+      .yn-tbls button { min-height: 74px; border: 2px solid #dfe4e1; border-radius: 16px; background: #fff; display: grid; place-content: center; gap: 2px; font: inherit; color: #1b1f1d; }
+      .yn-tbls button b { font-size: 20px; } .yn-tbls button small { font-size: 12px; color: #2e7d5b; } .yn-tbls button.busy small { color: #b26b00; font-weight: 700; }
+      .yn-tbls button.on { border-color: #0d4f40; background: #e3f1ec; }
+      .yn-f { display: grid; gap: 12px; } .yn-f label { display: grid; gap: 5px; font-size: 13px; font-weight: 700; color: #4a524d; }
+      .yn-f input, .yn-f textarea { width: 100%; padding: 13px 12px; border: 1px solid #d5dbd7; border-radius: 12px; font: 16px/1.3 inherit; font-family: inherit; background: #fff; color: #1b1f1d; }
+      .yn-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .yn-seg button { padding: 12px 6px; border: 1px solid #d5dbd7; border-radius: 12px; background: #fff; font: inherit; font-weight: 700; color: #1b1f1d; }
+      .yn-seg button.on { background: #0d4f40; border-color: #0d4f40; color: #fff; }
+      .yn-sticky { position: sticky; top: -14px; z-index: 2; background: #f4f6f5; padding: 0 0 8px; margin-top: -2px; display: grid; gap: 8px; }
+      #yn-q { width: 100%; padding: 12px 14px; border: 1px solid #d5dbd7; border-radius: 12px; font: 16px inherit; font-family: inherit; background: #fff; }
+      .yn-cats { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; } .yn-cats::-webkit-scrollbar { display: none; }
+      .yn-cats button { flex: none; border: 1px solid #d5dbd7; background: #fff; border-radius: 999px; padding: 9px 14px; font: inherit; font-weight: 700; color: #1b1f1d; }
       .yn-cats button.on { background: #0d4f40; color: #fff; border-color: #0d4f40; }
-      .yn-list { overflow: auto; flex: 1; min-height: 120px; }
-      .yn-p { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 2px; border-bottom: 1px solid var(--line); }
-      .yn-q { display: flex; align-items: center; gap: 8px; } .yn-q button { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); font-size: 20px; font-weight: 700; color: var(--ink); }
-      .yn-q b { min-width: 18px; text-align: center; }
-      .yn-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 6px; border-top: 1px solid var(--line); } .yn-bar .btn { padding: 12px 22px; }
+      .yn-list, .yn-cart { display: grid; gap: 8px; }
+      .yn-p { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 12px 12px 14px; background: #fff; border: 1px solid #e3e6e3; border-radius: 14px; cursor: pointer; }
+      .yn-p.in { border-color: #0d4f40; box-shadow: inset 4px 0 0 #0d4f40; }
+      .yn-pn { display: grid; gap: 2px; min-width: 0; } .yn-pn b { font-size: 15px; } .yn-pn span { color: #5d645f; font-size: 14px; }
+      .yn-add { width: 42px; height: 42px; flex: none; border-radius: 12px; border: 0; background: #e3f1ec; color: #0d4f40; font-size: 24px; font-weight: 700; }
+      .yn-q { display: flex; align-items: center; gap: 6px; flex: none; } .yn-q button { width: 40px; height: 40px; border-radius: 12px; border: 0; background: #0d4f40; color: #fff; font-size: 22px; font-weight: 700; }
+      .yn-q button:first-child { background: #e8ecea; color: #1b1f1d; } .yn-q b { min-width: 22px; text-align: center; font-size: 17px; }
+      .yn-cart + .linkbtn { margin: 10px 0 14px; font-weight: 700; color: #0d4f40; }
+      .yn-sum { display: grid; gap: 3px; margin-top: 12px; padding: 12px; background: #fff; border-radius: 12px; border: 1px solid #e3e6e3; font-size: 14px; }
     </style>
 
     <!-- ============================== js/main.js ============================== -->
