@@ -6378,7 +6378,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612091450";
+      const APP_BUILD = "202612091510";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -8613,7 +8613,7 @@
           "-".repeat(W),
           "Bu belge mali fiş değildir.",
         ].join("\n");
-        modal(`<h2>Adisyon</h2><pre class="slip">${esc(t)}</pre><div class="hint">${o.prints ? `Bu adisyon ${o.prints} kez yazdırıldı.` : "Henüz yazdırılmadı."} Yazıcı: ${typeof prnReady === "function" && prnReady() ? "bu bilgisayarın yazıcısı" : "kapalı (Ayarlar → Cihazlar ve yazıcılar)"}</div>
+        modal(`<h2>Adisyon</h2>${typeof platRcpt === "function" && platRcpt(o) ? `<div class="slip slipty">${tgoReceiptHtml(o)}</div>` : `<pre class="slip">${esc(t)}</pre>`}<div class="hint">${o.prints ? `Bu adisyon ${o.prints} kez yazdırıldı.` : "Henüz yazdırılmadı."} Yazıcı: ${typeof prnReady === "function" && prnReady() ? "bu bilgisayarın yazıcısı" : "kapalı (Ayarlar → Cihazlar ve yazıcılar)"}</div>
        <button class="btn pri" data-act="doPrint" data-id="${o.id}">${IC.print} ${o.prints ? "Tekrar yazdır" : "Yazdır"}</button><button class="btn ghost" data-act="close">Kapat</button>`);
       }
 
@@ -17992,7 +17992,7 @@
         ].join("\n");
       }
       function printAdisyon(o) {
-        if (o.tgoR && typeof tgoReceiptHtml === "function") return prnQueue(tgoReceiptHtml(o)); // platformun orijinal fiş biçimi
+        if (typeof platRcpt === "function" && platRcpt(o)) return prnQueue(tgoReceiptHtml(o)); // platformun orijinal fiş biçimi
         prnQueue(`<pre>${esc(adText(o))}</pre>`);
       }
       // Mutfak fişi: büyük yazı, fiyat yok
@@ -18280,8 +18280,33 @@
         };
       }
       const tl2 = n => (+n || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "₺";
+      // Fiş bilgisi: gerçek Trendyol/Getir siparişinde gelen veriden; eski/deneme siparişlerinde siparişin kendisinden
+      function platRcpt(o) {
+        if (o.tgoR) return o.tgoR;
+        if (!["trendyol", "getir"].includes(o.channel)) return null;
+        const fee = +o.fee || 0;
+        return {
+          app: o.channel === "getir" ? "Galaxy" : "Trendyol",
+          code: String(o.code || o.id).replace(/^[A-Z]+-/, ""),
+          no: o.tgoNo || "",
+          pin: "",
+          sup: "",
+          created: o.createdAt,
+          name: o.customer?.name || "",
+          addr: o.pickup ? "" : o.customer?.address || "",
+          desc: "",
+          pickup: !!o.pickup,
+          note: String(o.note || "").replace(/ ?· ?Müşteriyi aramak için.*$/, ""),
+          phone: o.customer?.phone || "",
+          lat: "",
+          lng: "",
+          total: Math.max(0, net(o) - fee),
+          fee,
+          lines: o.items.map(i => ({ n: iName(i), d: "", q: i.qty, t: i.ikram ? 0 : i.price * i.qty, sub: (i.mods || []).map(m => ({ n: m.n || String(m), p: 0 })).concat(i.note ? [{ n: "Not: " + i.note, p: 0 }] : []) })),
+        };
+      }
       function tgoReceiptHtml(o) {
-        const r = o.tgoR,
+        const r = platRcpt(o),
           d = new Date(r.created),
           p2 = n => String(n).padStart(2, "0");
         const getir = r.app === "Galaxy";
@@ -18446,6 +18471,7 @@ ${qr}</div>
       .mfbar .seg button.on { background: var(--card); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
       .mfbar .seg .num { color: var(--mut, #777); font-weight: 500; }
       .mcat[hidden], tr[hidden] { display: none !important; }
+      .slip.slipty { background: #fff; color: #000; padding: 14px 16px; max-width: 330px; margin: 0 auto; white-space: normal; }
       .ovbox { gap: 6px; }
     </style>
 
