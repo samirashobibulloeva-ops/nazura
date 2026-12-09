@@ -6378,7 +6378,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612061029";
+      const APP_BUILD = "202612091300";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -8245,7 +8245,7 @@
           <div class="hs"><span class="lbl">Rezervasyon</span><b class="num">${resToday().length}</b></div>
          </div>
          <button class="btn tblbtn ${S.showTables ? "on" : ""}" data-act="tglTables" aria-expanded="${S.showTables}">${IC.home} Masalar <span class="num">${busy}/${HALLS.Salon.length}</span> ${S.showTables ? "▴" : "▾"}</button>
-         ${S.user.role === "garson" ? "" : `<div class="hsact"><button class="btn" data-act="newPaket">${IC.plus} Yeni paket sipariş</button>${S.user.role === "admin" ? `<button class="btn pri" data-act="sim">${IC.plus} Platform siparişi (demo)</button><button class="btn" data-act="qrSim">${IC.plus} QR siparişi (demo)</button>` : ""}</div>`}
+         ${S.user.role === "garson" ? "" : `<div class="hsact">${alarmBtn()}<button class="btn" data-act="refreshNow" title="Siparişleri hemen kontrol et">${IC_REF} Yenile</button><button class="btn pri" data-act="newPaket">${IC.plus} Yeni paket sipariş</button></div>`}
         </div>
         ${typeof intakeBar === "function" ? intakeBar() : ""}${connStrip()}${qrPanel(qp)}
         <div class="home ${S.showTables ? "" : "notables"}">
@@ -9369,25 +9369,27 @@
         <button class="btn ${diff ? "pri" : ""}" data-act="applyRule" style="align-self:end" ${diff ? "" : "disabled"}>${diff ? `${diff} ürünü kurala göre güncelle` : "Tüm fiyatlar kurala uygun"}</button></div>
         <div class="row" style="justify-content:flex-end"><button class="btn pri" data-act="prodModal">${IC.plus} Ürün ekle</button></div>
         <p class="hint" style="margin:0">Salon fiyatı = maliyet ÷ hedef food cost, yukarı yuvarlanır. Uygulama fiyatı = salon fiyatı + ek oran. Her uygulamanın fiyatını ayrıca elle değiştirebilirsiniz. Kâr, platform komisyonu düşülmeden hesaplanır. <b>Paket WhatsApp</b> boşsa salon fiyatı kullanılır. Ürünü sadece masada veya sadece pakette satmak için: ürünü “Düzenle” → <b>Satış kanalları</b>.</p></section>` +
+          menuFilterBar() +
           CATS.map(
             ([
               id,
               n,
-            ]) => `<h3 style="font-size:18px;margin:18px 0 10px">${n}</h3><div class="wrapx"><table class="mtable menu"><thead><tr><th>Ürün</th><th class="r">Maliyet</th><th class="r">Salon (₺)</th><th class="r">Paket WhatsApp (₺)</th>${PLATS.map(([k, l]) => `<th class="r">${l} (₺)</th>`).join("")}<th class="r">Yapılabilir</th><th>Satışta</th><th></th></tr></thead><tbody>
+            ]) => `<div class="mcat" data-cat="${id}" ${menuCatHidden(id) ? "hidden" : ""}><h3 style="font-size:18px;margin:18px 0 10px">${n}</h3><div class="wrapx"><table class="mtable menu"><thead><tr><th>Ürün</th><th class="r">Maliyet</th><th class="r">Salon (₺)</th><th class="r">Paket WhatsApp (₺)</th>${PLATS.map(([k, l]) => `<th class="r">${l} (₺)</th>`).join("")}<th class="r">Yapılabilir</th><th>Satışta</th><th></th></tr></thead><tbody>
         ${AP()
           .filter(p => p.cat === id)
           .map(p => {
             const cm = canMake(p.id),
               co = costOf(p.id);
-            return `<tr><td>${esc(p.name)}${p.stop ? ' <span class="chip bad">Kapalı</span>' : ""}</td>
+            return `<tr data-mq="${esc(tgoNorm(p.name))}" data-st="${p.stop ? "off" : cm === 0 ? "none" : "on"}" ${menuRowHidden(p, cm) ? "hidden" : ""}><td>${esc(p.name)}${p.stop ? ' <span class="chip bad">Kapalı</span>' : ""}</td>
         <td class="r num hint">${fmt2(co)}</td>${cell(p, "price", co, "salon")}<td class="r"><input class="price num" id="ppk-${p.id}" data-act="price" data-k="pk" data-p="${p.id}" type="number" min="0" value="${p.pk || ""}" placeholder="${p.price}" aria-label="${esc(p.name)} WhatsApp paket fiyatı"><br><small class="kar">${p.noPaket ? '<span style="color:var(--bad)">pakette yok</span>' : p.pk ? "kâr " + fmt(p.pk - co) : "salonla aynı"}</small></td>${PLATS.map(([k, l]) => cell(p, k, co, l)).join("")}
         <td class="r num ${cm === 0 ? "" : "hint"}" style="${cm === 0 ? "color:var(--bad)" : ""}">${cm + " porsiyon"}</td>
         <td><div class="row" style="flex-wrap:nowrap"><button class="switch ${p.stop ? "" : "on"}" role="switch" aria-checked="${!p.stop}" aria-label="${esc(p.name)} satışta" data-act="stop" data-p="${p.id}"></button></div></td>
         <td><div class="row" style="flex-wrap:nowrap;gap:4px"><button class="btn sm ghost" data-act="prodEdit" data-p="${p.id}">Düzenle</button><button class="btn sm ghost iconbtn" data-act="prodDelAsk" data-p="${p.id}" aria-label="${esc(p.name)} sil">${IC.trash}</button></div></td></tr>`;
           })
           .join("")}
-        </tbody></table></div>`,
-          ).join("")
+        </tbody></table></div></div>`,
+          ).join("") +
+          `<p class="hint mnone" ${menuAnyVisible() ? "hidden" : ""}>Aramaya uygun ürün yok.</p>`
         );
       }
 
@@ -14296,6 +14298,7 @@
             const p = P(b.dataset.p);
             p.stop = !p.stop;
             toast(p.stop ? `${p.name} tüm kanallarda kapatıldı` : `${p.name} tekrar satışta`);
+            if (typeof tgoProductSync === "function") tgoProductSync(p);
             break;
           }
           case "modMulti": {
@@ -17601,6 +17604,12 @@
             live.forEach(x => ids.push(String(x.packageItemId)));
             if (!live.length) return null;
             const p = tgoProduct(l.name);
+            if (p && l.productId && pk.storeId) {
+              const I = tgoCfg();
+              I.pmap = I.pmap || {};
+              const L = (I.pmap[p.id] = I.pmap[p.id] || []);
+              if (!L.some(x => x.id === l.productId && x.store === pk.storeId)) L.push({ store: pk.storeId, id: l.productId });
+            }
             const mods = [
               ...(l.modifierProducts || []).map(m => ({ n: m.name + (m.price ? ` (+${fmt(m.price)})` : "") })),
               ...(l.extraIngredients || []).map(m => ({ n: "Ekstra: " + (m.name || m) })),
@@ -17690,24 +17699,37 @@
         const data = { packageId: o.tgo, ...extra };
         if (action === "picked") data.preparationTime = I.prep || 20;
         if (action === "unsupplied") data.itemIdList = o.tgoItems || [];
-        tgoFn(action, data)
-          .then(() => act("Trendyol Go'ya bildirildi", `${o.code} · ${TGO_ACT[action]}`, "", "Sipariş", "Sistem"))
+        return tgoFn(action, data)
+          .then(() => {
+            act("Trendyol Go'ya bildirildi", `${o.code} · ${TGO_ACT[action]}`, "", "Sipariş", "Sistem");
+            return true;
+          })
           .catch(e => {
             if (e.message === "tgo" && [400, 403, 404, 409].includes(e.tgo?.status)) {
-              act("Trendyol Go bildirimi reddedildi", `${o.code} · ${TGO_ACT[action]} · ${e.tgo.status}`, "", "Sipariş", "Sistem");
-              return; // kalıcı hata: tekrar denemenin anlamı yok
+              act("Trendyol Go bildirimi reddedildi", `${o.code} · ${TGO_ACT[action]} · ${e.tgo.status}${e.tgo?.body ? " · " + String(JSON.stringify(e.tgo.body)).slice(0, 120) : ""}`, "", "Sipariş", "Sistem");
+              return false; // kalıcı hata: tekrar denemenin anlamı yok
             }
             I.pend.push({ action, data, code: o.code, t: now() });
             persist();
+            return false;
           });
       }
       const TGO_ACT = { picked: "kabul", invoiced: "hazır", shipped: "yola çıktı", delivered: "teslim edildi", unsupplied: "iptal" };
       // Nazura'daki durum değişikliği → Trendyol (setStage'den çağrılır)
       function tgoStage(o, st) {
         if (!o.tgo) return;
-        if (st === "hazir") tgoAct(o, "invoiced");
-        if (st === "kuryede" && !o.pickup) tgoAct(o, "shipped");
-        if (st === "teslim" && !o.pickup) tgoAct(o, "delivered");
+        const need = st === "hazir" ? ["invoiced"] : st === "kuryede" ? ["invoiced", "shipped"] : st === "teslim" ? ["invoiced", "shipped", "delivered"] : [];
+        if (o.pickup) need.splice(1); // gel-al: sadece "hazır"
+        o.tgoDone = o.tgoDone || {};
+        const todo = need.filter(a => !o.tgoDone[a] || a === need[need.length - 1]);
+        (async () => {
+          for (const a of todo) {
+            const ok = await tgoAct(o, a);
+            if (ok) o.tgoDone[a] = true;
+            else if (a !== "invoiced") break; // "hazır" Uber tarafından otomatik verilmiş olabilir: devam et
+          }
+          persist();
+        })();
       }
       const TGO_REASON = r => (/ürün kalmadı|stok|tedarik/i.test(r) ? 621 : /kapalı/i.test(r) ? 622 : /kurye|yoğun/i.test(r) ? 624 : /adres|bölge|alan/i.test(r) ? 626 : /karış/i.test(r) ? 627 : 623);
 
@@ -17741,7 +17763,7 @@
           TGO.busy = false;
         }
       }
-      setInterval(tgoTick, 20000);
+      setInterval(tgoTick, 15000);
 
       // ---------- Ayarlar → Platformlar: Trendyol Go / Getir kartı ----------
       function tgoCard() {
@@ -18014,6 +18036,222 @@
         return false;
       });
     </script>
+
+    <!-- ============================== js/actions/fix1209.js ============================== -->
+    <script>
+      // 2026-12-09: Yenile düğmesi, 15 sn otomatik yenileme, yeni sipariş alarmı, menü arama/filtre,
+      // menüde satışa kapatılan ürünü Trendyol Go'da da kapatma.
+      const IC_REF = SV('<path d="M20 11a8 8 0 1 0-2.4 5.7"/><path d="M20 4v7h-7"/>');
+      const IC_BELL_OFF = SV('<path d="M6 8a6 6 0 0 1 9.5-4.9M18 8c0 7 3 9 3 9H7"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/><path d="M3 3l18 18"/>');
+
+      // ---------- Menü: arama ve filtre ----------
+      S.mf = S.mf || { q: "", st: "all", cat: "" };
+      const mfMatch = (name, st, cat) => {
+        const f = S.mf,
+          q = tgoNorm(f.q);
+        if (q && !tgoNorm(name).includes(q)) return false;
+        if (f.st !== "all" && f.st !== st) return false;
+        if (f.cat && f.cat !== cat) return false;
+        return true;
+      };
+      const mfState = (p, cm) => (p.stop ? "off" : cm === 0 ? "none" : "on");
+      function menuRowHidden(p, cm) {
+        return !mfMatch(p.name, mfState(p, cm), p.cat);
+      }
+      function menuCatHidden(id) {
+        return !AP().some(p => p.cat === id && !menuRowHidden(p, canMake(p.id)));
+      }
+      function menuAnyVisible() {
+        return CATS.some(([id]) => !menuCatHidden(id));
+      }
+      function menuFilterBar() {
+        const f = S.mf,
+          cnt = st => AP().filter(p => !p.combo && (st === "all" || mfState(p, canMake(p.id)) === st)).length;
+        const seg = [
+          ["all", "Tümü"],
+          ["on", "Satışta"],
+          ["off", "Kapalı"],
+          ["none", "Stok yok"],
+        ];
+        return `<section class="panel mfbar"><div class="row" style="gap:10px;align-items:center">
+          <input id="mf-q" class="search" type="search" placeholder="Ürün ara… (örn. burger, cola)" value="${esc(f.q)}" aria-label="Menüde ürün ara" autocomplete="off" style="flex:1;min-width:220px">
+          <select id="mf-cat" class="sel" aria-label="Kategori" style="width:auto"><option value="">Tüm kategoriler</option>${CATS.map(([id, n]) => `<option value="${id}" ${f.cat === id ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
+          <div class="seg" role="group" aria-label="Durum">${seg.map(([k, n]) => `<button class="${f.st === k ? "on" : ""}" data-mfst="${k}">${n} <span class="num">${cnt(k)}</span></button>`).join("")}</div>
+          ${f.q || f.cat || f.st !== "all" ? '<button class="btn ghost sm" data-mfclear="1">Temizle</button>' : ""}</div></section>`;
+      }
+      function mfApply() {
+        let any = false;
+        document.querySelectorAll(".mcat").forEach(sec => {
+          let vis = 0;
+          sec.querySelectorAll("tr[data-mq]").forEach(tr => {
+            const ok = mfMatch(tr.dataset.mq, tr.dataset.st, sec.dataset.cat);
+            tr.hidden = !ok;
+            if (ok) vis++;
+          });
+          sec.hidden = !vis;
+          if (vis) any = true;
+        });
+        const n = document.querySelector(".mnone");
+        if (n) n.hidden = any;
+      }
+      document.addEventListener("input", e => {
+        if (e.target.id !== "mf-q") return;
+        S.mf.q = e.target.value;
+        mfApply();
+      });
+      document.addEventListener("change", e => {
+        if (e.target.id !== "mf-cat") return;
+        S.mf.cat = e.target.value;
+        mfApply();
+      });
+      document.addEventListener("click", e => {
+        const b = e.target.closest("[data-mfst],[data-mfclear]");
+        if (!b) return;
+        if (b.dataset.mfclear) S.mf = { q: "", st: "all", cat: "" };
+        else S.mf.st = b.dataset.mfst;
+        render();
+        if (b.dataset.mfclear) $("#mf-q")?.focus();
+      });
+
+      // ---------- Yeni sipariş alarmı (yüksek ses + tarayıcı bildirimi) ----------
+      // Onay bekleyen sipariş olduğu sürece birkaç saniyede bir çalar; "Onayla" ya da "Reddet" ile susar.
+      if (SET.alarm === undefined) SET.alarm = true;
+      const ALM = { seen: new Set(), title: document.title, flip: false };
+      const unlockAudio = () => {
+        try {
+          actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+          if (actx.state === "suspended") actx.resume();
+        } catch (e) {}
+      };
+      document.addEventListener("pointerdown", unlockAudio);
+      document.addEventListener("keydown", unlockAudio);
+      function ring() {
+        try {
+          unlockAudio();
+          const t = actx.currentTime;
+          [0, 0.22, 0.44, 0.9, 1.12, 1.34].forEach((d, i) => {
+            const o = actx.createOscillator(),
+              g = actx.createGain();
+            o.type = "square";
+            o.frequency.value = [988, 1319, 1568][i % 3];
+            o.connect(g);
+            g.connect(actx.destination);
+            g.gain.setValueAtTime(0.0001, t + d);
+            g.gain.exponentialRampToValueAtTime(0.55, t + d + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.19);
+            o.start(t + d);
+            o.stop(t + d + 0.21);
+          });
+        } catch (e) {}
+      }
+      const waiting = () => S.orders.filter(o => o.status === "acik" && o.stage === "yeni" && o.channel !== "masa");
+      function alarmTick() {
+        if (!S.user || S.user.role === "garson" || S.user.role === "kurye") return;
+        const w = waiting();
+        const fresh = w.filter(o => !ALM.seen.has(o.id));
+        fresh.forEach(o => ALM.seen.add(o.id));
+        if (fresh.length && "Notification" in window && Notification.permission === "granted" && SET.alarm !== false) {
+          const o = fresh[0];
+          try {
+            const n = new Notification(`Yeni sipariş · ${CH[o.channel]?.n || ""}`, { body: `${o.code || "#" + o.id} · ${fmt(net(o))}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ""}`, tag: "nazura-yeni", requireInteraction: true, icon: "icon-192.png" });
+            n.onclick = () => {
+              window.focus();
+              S.view = "home";
+              render();
+              n.close();
+            };
+          } catch (e) {}
+        }
+        if (w.length && SET.alarm !== false) {
+          ring();
+          ALM.flip = !ALM.flip;
+          document.title = ALM.flip ? `(${w.length}) YENİ SİPARİŞ` : ALM.title;
+        } else if (document.title !== ALM.title) document.title = ALM.title;
+      }
+      setInterval(alarmTick, 4000);
+      function alarmBtn() {
+        const on = SET.alarm !== false;
+        return `<button class="btn ${on ? "" : "ghost"}" data-act="alarmSet" aria-pressed="${on}" title="Yeni sipariş gelince yüksek sesle uyar">${on ? IC.bell : IC_BELL_OFF} Ses ${on ? "açık" : "kapalı"}</button>`;
+      }
+
+      // ---------- Trendyol Go: menüde satışa kapat/aç ----------
+      async function tgoMenu(force) {
+        const I = tgoCfg();
+        if (!force && I.menu && now() - (I.menuAt || 0) < 3600_000) return I.menu;
+        const r = await tgoFn("menu");
+        I.menu = (r.products || []).map(x => ({ store: x.store, id: x.id, n: tgoNorm(x.name), name: x.name, status: x.status }));
+        I.menuAt = now();
+        persist();
+        return I.menu;
+      }
+      async function tgoProductSync(p) {
+        const I = tgoCfg();
+        if (!I.on || !srvReady()) return;
+        const status = p.stop ? "PASSIVE" : "ACTIVE";
+        try {
+          const menu = await tgoMenu(false).catch(() => []);
+          const n = tgoNorm(p.name);
+          const items = [...(I.pmap?.[p.id] || []), ...menu.filter(x => x.n === n).map(x => ({ store: x.store, id: x.id }))].filter((x, i, a) => a.findIndex(y => y.id === x.id && y.store === x.store) === i);
+          if (!items.length) {
+            alertBox("Trendyol'da bulunamadı", `<b>${esc(p.name)}</b> Trendyol Go menüsünde aynı adla bulunamadı. Trendyol'da ${p.stop ? "kapatmak" : "açmak"} için panelden elle yapın (ya da iki menüde adı aynı yazın).`);
+            return;
+          }
+          await tgoFn("productStatus", { status, items });
+          act("Trendyol Go menü", `${p.name}: ${p.stop ? "satışa kapatıldı" : "satışa açıldı"}`, "", "Menü", "Sistem");
+          toast(`${p.name}: Trendyol + Getir'de de ${p.stop ? "kapatıldı" : "açıldı"}`);
+        } catch (e) {
+          const msg = e.message === "bad_action" ? "Sunucudaki nazura-trendyol fonksiyonu eski: yeni kodu yapıştırıp tekrar Deploy edin." : tgoErrText(e);
+          alertBox("Trendyol'a iletilemedi", esc(msg) + `<br><br>Şimdilik ürünü Trendyol Go panelinden ${p.stop ? "kapatın" : "açın"}.`);
+        }
+      }
+
+      // ---------- Ana Sayfa: Yenile + 15 sn'de bir otomatik ----------
+      async function refreshNow(manual) {
+        try {
+          if (typeof srvPullEvents === "function") await srvPullEvents();
+        } catch (e) {}
+        try {
+          if (typeof tgoTick === "function") await tgoTick();
+        } catch (e) {}
+        if (manual) toast(typeof TGO !== "undefined" && TGO.err ? "Trendyol: " + TGO.err : "Güncellendi");
+        if (S.user) render();
+      }
+      setInterval(() => {
+        if (!S.user || S.view !== "home") return;
+        if ($("#modal")?.innerHTML) return; // açık pencere varken ekranı yenileme
+        const a = document.activeElement;
+        if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return; // yazı yazılırken yenileme
+        render();
+      }, 15000);
+
+      ACTIONS.unshift((a, b) => {
+        if (a === "refreshNow") {
+          b.disabled = true;
+          refreshNow(true);
+          return;
+        }
+        if (a === "alarmSet") {
+          SET.alarm = SET.alarm === false;
+          if (SET.alarm) {
+            unlockAudio();
+            ring();
+            if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().then(() => S.user && render());
+          }
+          act("Yeni sipariş sesi", SET.alarm ? "açıldı" : "kapatıldı", "", "Ayarlar");
+          return;
+        }
+        return false;
+      });
+    </script>
+
+    <style>
+      .mfbar { margin-bottom: 6px; }
+      .mfbar .seg { display: inline-flex; gap: 4px; background: var(--bg); padding: 3px; border-radius: 12px; border: 1px solid var(--line); }
+      .mfbar .seg button { border: 0; background: transparent; padding: 7px 11px; border-radius: 9px; font: inherit; font-weight: 600; cursor: pointer; color: var(--ink); }
+      .mfbar .seg button.on { background: var(--card); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+      .mfbar .seg .num { color: var(--mut, #777); font-weight: 500; }
+      .mcat[hidden], tr[hidden] { display: none !important; }
+    </style>
 
     <!-- ============================== js/main.js ============================== -->
     <script>
