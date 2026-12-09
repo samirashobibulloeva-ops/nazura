@@ -6378,7 +6378,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612091350";
+      const APP_BUILD = "202612091400";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -18117,7 +18117,10 @@
 
       // ---------- Yeni sipariş alarmı (yüksek ses + tarayıcı bildirimi) ----------
       // Onay bekleyen sipariş olduğu sürece birkaç saniyede bir çalar; "Onayla" ya da "Reddet" ile susar.
-      if (SET.alarm === undefined) SET.alarm = true;
+      // ses açık/kapalı bu bilgisayarda ayrıca saklanır (veri kaydı kapalı olsa da hatırlansın)
+      const ALARM_KEY = (IS_TEST ? "nazura-test" : "nazura") + "-alarm";
+      const alarmOn = () => localStorage.getItem(ALARM_KEY) !== "0";
+      SET.alarm = alarmOn();
       const ALM = { seen: new Set(), title: document.title, flip: false };
       const unlockAudio = () => {
         try {
@@ -18152,7 +18155,7 @@
         const w = waiting();
         const fresh = w.filter(o => !ALM.seen.has(o.id));
         fresh.forEach(o => ALM.seen.add(o.id));
-        if (fresh.length && "Notification" in window && Notification.permission === "granted" && SET.alarm !== false) {
+        if (fresh.length && "Notification" in window && Notification.permission === "granted" && alarmOn()) {
           const o = fresh[0];
           try {
             const n = new Notification(`Yeni sipariş · ${CH[o.channel]?.n || ""}`, { body: `${o.code || "#" + o.id} · ${fmt(net(o))}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ""}`, tag: "nazura-yeni", requireInteraction: true, icon: "icon-192.png" });
@@ -18164,7 +18167,7 @@
             };
           } catch (e) {}
         }
-        if (w.length && SET.alarm !== false) {
+        if (w.length && alarmOn()) {
           ring();
           ALM.flip = !ALM.flip;
           document.title = ALM.flip ? `(${w.length}) YENİ SİPARİŞ` : ALM.title;
@@ -18172,7 +18175,7 @@
       }
       setInterval(alarmTick, 4000);
       function alarmBtn() {
-        const on = SET.alarm !== false;
+        const on = alarmOn();
         return `<button class="btn ${on ? "" : "ghost"}" data-act="alarmSet" aria-pressed="${on}" title="Yeni sipariş gelince yüksek sesle uyar">${on ? IC.bell : IC_BELL_OFF} Ses ${on ? "açık" : "kapalı"}</button>`;
       }
 
@@ -18311,13 +18314,17 @@ ${qr}</div>
           return;
         }
         if (a === "alarmSet") {
-          SET.alarm = SET.alarm === false;
+          SET.alarm = !alarmOn();
+          localStorage.setItem(ALARM_KEY, SET.alarm ? "1" : "0");
           if (SET.alarm) {
             unlockAudio();
             ring();
             if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().then(() => S.user && render());
           }
           act("Yeni sipariş sesi", SET.alarm ? "açıldı" : "kapatıldı", "", "Ayarlar");
+          toast(SET.alarm ? "Yeni sipariş sesi açık" : "Yeni sipariş sesi kapalı");
+          persist();
+          render();
           return;
         }
         return false;
