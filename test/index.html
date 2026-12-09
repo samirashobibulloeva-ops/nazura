@@ -6378,7 +6378,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612091400";
+      const APP_BUILD = "202612091430";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -8364,7 +8364,7 @@
               .join("")}</select></div>`;
           if (on) ctrl += addToLinks(o);
           if (on)
-            ctrl += `<div class="row lnks"><button class="lnk danger" data-act="cancelAsk" data-id="${o.id}">Siparişi iptal et</button></div>`;
+            ctrl += `<div class="row lnks">${o.channel === "telefon" && ["alindi", "hazirlaniyor", "hazir"].includes(o.stage) ? `<button class="lnk" data-act="ovAsk" data-id="${o.id}">Tutarı değiştir</button>` : ""}<button class="lnk danger" data-act="cancelAsk" data-id="${o.id}">Siparişi iptal et</button></div>`;
           if (on && o.stage === "kuryede")
             ctrl += `<div class="hint">Kurye: <b>${esc(o.courier)}</b> · ${esc(o.pay || "")}</div>`;
           const pr = "";
@@ -8519,6 +8519,7 @@
          ${saved.length ? `<div class="addrchips"><span class="hint">Kayıtlı:</span>${saved.map((a, i) => `<button class="chipbtn" data-act="useAddr" data-i="${i}">${esc(a)}</button>`).join("")}</div>` : ""}
          <label class="check"><input type="checkbox" id="tf-save" data-act="tfsave" ${o.saveAddr !== false ? "checked" : ""}> Adresi müşteri kartına kaydet</label>
          <div class="field"><label class="lbl" for="tf-note">Sipariş notu (mutfak ve kurye görür)</label><textarea id="tf-note" data-act="tf" data-f="note" placeholder="Örn. acısız, zile basmayın">${esc(o.note)}</textarea></div>
+         ${typeof ovField === "function" ? ovField(o) : ""}
          <div class="field"><label class="lbl" for="tf-pay">Ödeme</label><select id="tf-pay" class="sel" data-act="tfpay">${["Kapıda nakit", "Kapıda kart"].map(x => `<option ${o.pay === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>`;
           acts = `<button class="btn pri wide" data-act="confirmTel" ${o.items.length ? "" : "disabled"}>Siparişi onayla ve mutfağa gönder</button><button class="btn danger wide" data-act="cancelTel">Vazgeç</button>`;
         }
@@ -18288,6 +18289,77 @@ ${qr}</div>
 </style>`;
       }
 
+
+      // ---------- Elle girilen paket sipariş: müşterinin ödeyeceği toplamı değiştir ----------
+      const calcNet = o => Math.max(0, total(o) - campAmt(o)) * (1 - (o.discount || 0) / 100) + (o.fee || 0);
+      function ovField(o) {
+        const on = o.override != null;
+        return `<div class="field ovbox"><label class="check"><input type="checkbox" id="tf-ovc" ${on ? "checked" : ""}> Müşterinin ödeyeceği tutar farklı</label>
+          ${on ? `<label class="lbl" for="tf-ovv">Yeni toplam (₺) · hesaplanan ${fmt(calcNet(o))}</label><input id="tf-ovv" class="num" type="number" min="0" step="1" value="${Math.round(o.override)}">` : ""}</div>`;
+      }
+      function ovSet(o, v, why) {
+        if (v == null) {
+          delete o.override;
+          act("Paket sipariş tutarı", `${o.code || "#" + o.id} · hesaplanan fiyata döndü (${fmt(calcNet(o))})`, "", "Sipariş");
+        } else {
+          o.override = Math.max(0, Math.round(+v || 0));
+          act("Paket sipariş tutarı değiştirildi", `${o.code || "#" + o.id} · ${fmt(calcNet(o))} → ${fmt(o.override)}${why ? " · " + why : ""}`, "", "Sipariş");
+        }
+        persist();
+      }
+      const withDiscPerm = (label, fn) => (can("discount") ? fn("") : need("discount", label, ok => fn(ok)));
+      document.addEventListener("change", e => {
+        const o = S.view === "pos" && S.orders.find(x => x.id === S.activeId);
+        if (!o) return;
+        if (e.target.id === "tf-ovc") {
+          const want = e.target.checked;
+          e.target.checked = !want;
+          if (!want) return (ovSet(o, null), render());
+          withDiscPerm("Fiyatı elle değiştirme", () => {
+            ovSet(o, calcNet(o));
+            render();
+            setTimeout(() => $("#tf-ovv")?.select(), 30);
+          });
+        }
+        if (e.target.id === "tf-ovv") {
+          ovSet(o, e.target.value);
+          toast(`Müşteri ${fmt(o.override)} ödeyecek`);
+          render();
+        }
+      });
+      ACTIONS.unshift((a, b) => {
+        if (a === "ovAsk") {
+          const o = S.orders.find(x => x.id === +b.dataset.id || x.id === b.dataset.id);
+          if (!o) return;
+          withDiscPerm("Fiyatı elle değiştirme", () =>
+            alertBox(
+              "Tutarı değiştir",
+              `<b>${esc(o.code || "#" + o.id)}</b> · hesaplanan toplam <b>${fmt(calcNet(o))}</b>${o.override != null ? ` · şu an <b>${fmt(o.override)}</b>` : ""}`,
+              `<div class="field"><label class="lbl" for="ov-v">Müşterinin ödeyeceği toplam (₺)</label><input id="ov-v" class="num" type="number" min="0" value="${Math.round(net(o))}"></div>
+               <div class="field"><label class="lbl" for="ov-w">Neden (isteğe bağlı)</label><input id="ov-w" placeholder="Örn. müşteriyle anlaşıldı"></div>
+               <button class="btn pri" data-act="ovSave" data-id="${o.id}">Kaydet</button>${o.override != null ? `<button class="btn" data-act="ovReset" data-id="${o.id}">Hesaplanan fiyata dön</button>` : ""}`,
+            ),
+          );
+          setTimeout(() => $("#ov-v")?.select(), 50);
+          return;
+        }
+        if (a === "ovSave" || a === "ovReset") {
+          const o = S.orders.find(x => x.id === +b.dataset.id || x.id === b.dataset.id);
+          if (!o) return;
+          if (a === "ovReset") ovSet(o, null);
+          else {
+            const v = $("#ov-v").value;
+            if (v === "" || +v < 0) return toast("Tutarı yazın");
+            ovSet(o, v, $("#ov-w").value.trim());
+          }
+          modal("");
+          toast(a === "ovReset" ? "Hesaplanan fiyata dönüldü" : `Yeni toplam: ${fmt(o.override)}`);
+          render();
+          return;
+        }
+        return false;
+      });
+
       // ---------- Ana Sayfa: Yenile + 15 sn'de bir otomatik ----------
       async function refreshNow(manual) {
         try {
@@ -18338,6 +18410,7 @@ ${qr}</div>
       .mfbar .seg button.on { background: var(--card); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
       .mfbar .seg .num { color: var(--mut, #777); font-weight: 500; }
       .mcat[hidden], tr[hidden] { display: none !important; }
+      .ovbox { gap: 6px; }
     </style>
 
     <!-- ============================== js/main.js ============================== -->
