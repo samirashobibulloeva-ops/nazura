@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612092130";
+      const APP_BUILD = "202612112110";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -8163,7 +8163,7 @@
           cust: vCust,
           menu: vMenu,
           gider: vGider,
-          report: vReport,
+          report: () => vReport() + (typeof chanProfitPanel === "function" ? `<div style="height:14px"></div>` + chanProfitPanel(repR()) : ""),
           dev: vDev,
           plat: vPlat,
           set: vSet,
@@ -8805,12 +8805,12 @@
             return `<tr class="${lvl(k) === "acil" ? "rowbad" : ""}"><td><b>${g.n}</b> ${lvl(k) === "acil" ? '<span class="chip bad">ACİL</span>' : '<span class="chip warn">Yakında</span>'}</td><td class="hint">${esc(supOf(k)?.n || "—")}</td><td class="r num">${fq(g.s, g.u)}</td><td class="r num">${lasts(k)}</td><td class="r num hint">${fq(sug, g.u)}</td>
          <td class="r"><span class="inunit"><input class="price num" id="bq-${k}" data-act="buyCalc" data-k="${k}" type="number" min="0" step="${isG(k) ? 0.5 : 1}" value="${sugU}" aria-label="${g.n} alınan miktar"><small>${qLbl(k)}</small></span></td>
          <td class="r"><span class="inunit"><input class="price num" id="bp-${k}" data-act="buyCalc" data-k="${k}" type="number" min="0" step="0.5" value="${+uLast(k).toFixed(2)}" aria-label="${g.n} birim fiyat"><small>${uLbl(k)}</small></span></td>
-         <td class="r num" id="bt-${k}">${fmt(sugU * uLast(k))}</td><td><button class="btn pri" data-act="recvOne" data-k="${k}">Teslim aldım</button></td></tr>`;
+         <td class="r"><span class="inunit"><input class="price num" id="bt-${k}" data-tot="${k}" type="number" min="0" step="1" value="${Math.round(sugU * uLast(k))}" aria-label="${g.n} toplam tutar"><small>₺</small></span></td><td><button class="btn pri" data-act="recvOne" data-k="${k}">Teslim aldım</button></td></tr>`;
           })
           .join("")}</tbody></table></div>
         <div class="row" style="margin-top:12px"><button class="btn" data-act="copyBuy">Listeyi kopyala (tedarikçiye göndermek için)</button><button class="btn pri" data-act="recvAll">Tümünü teslim aldım</button></div>`
             : `<div class="empty">Şu an sipariş verilmesi gereken malzeme yok.</div>`;
-          body = `<h3 class="wzh" style="margin:0 0 10px">Alınacaklar</h3>${body}<h3 class="wzh" style="margin:22px 0 10px">Tedarikçiler ve verilen siparişler</h3>${supBody()}`;
+          body = `${typeof ocrRow === "function" ? ocrRow() : ""}<h3 class="wzh" style="margin:0 0 10px">Alınacaklar</h3>${body}<h3 class="wzh" style="margin:22px 0 10px">Tedarikçiler ve verilen siparişler</h3>${supBody()}`;
         } else {
           body = LOG.length
             ? `<div class="wrapx"><table class="mtable"><thead><tr><th>Zaman</th><th>Malzeme</th><th class="r">Değişim</th><th>Neden</th></tr></thead><tbody>${LOG.slice(
@@ -8869,7 +8869,7 @@
         const g = ING[k];
         modal(`<h2>${kind === "in" ? "Stok girişi" : "Fire kaydı"}</h2><div class="hint">${g.n} · mevcut ${fq(g.s, g.u)}</div>
        <div class="field"><label class="lbl" for="sq">Miktar (${qLbl(k)})</label><input id="sq" class="num" type="number" min="0" step="${isG(k) ? 0.1 : 1}" value="${kind === "in" ? (isG(k) ? 1 : 10) : isG(k) ? 0.05 : 1}"></div>
-       ${kind === "in" ? `<div class="field"><label class="lbl" for="sp">Birim fiyat (${uLbl(k)})</label><input id="sp" class="num" type="number" min="0" step="0.5" value="${+uLast(k).toFixed(2)}"><small class="hint">Faturadaki fiyat. Maliyet ortalamayla güncellenir.</small></div>` : `<div class="field"><label class="lbl" for="sr">Neden</label><input id="sr" value="Bozuldu"></div>`}
+       ${kind === "in" ? `<div class="field"><label class="lbl" for="st-tot">Toplam tutar (₺) <small class="hint">· faturadaki toplamı yazın, birim fiyat kendiliğinden hesaplanır</small></label><input id="st-tot" class="num" type="number" min="0" step="1" value="${Math.round((isG(k) ? 1 : 10) * uLast(k))}"></div><div class="field"><label class="lbl" for="sp">Birim fiyat (${uLbl(k)})</label><input id="sp" class="num" type="number" min="0" step="0.01" value="${+uLast(k).toFixed(2)}"><small class="hint">Maliyet ortalamayla güncellenir.</small></div>` : `<div class="field"><label class="lbl" for="sr">Neden</label><input id="sr" value="Bozuldu"></div>`}
        <button class="btn pri" data-act="${kind === "in" ? "doIn" : "doWaste"}" data-k="${k}">Kaydet</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
         setTimeout(() => $("#sq")?.select(), 30);
       }
@@ -9764,7 +9764,7 @@
         <p class="hint" style="margin:0 0 6px">İş günü: kasa açık olduğu sürece yapılan satışlar (gece 02:00–04:00 dahil) <b>kasanın açıldığı güne</b> yazılır. Gün, kasa kapatılınca biter.</p>
         <div class="wzsum"><div><span class="lbl">Açılış</span><b class="num">${fmt(KASA.opening)}</b></div><div><span class="lbl">Nakit satış</span><b class="num">+${fmt(k.by.Nakit || 0)}</b></div><div><span class="lbl">Kasaya giriş</span><b class="num">+${fmt(k.ins)}</b></div><div><span class="lbl">Kasadan çıkış</span><b class="num">−${fmt(k.outs)}</b></div><div class="kexp"><span class="lbl">Kasada olmalı</span><b class="num">${fmt(k.exp)}</b></div></div>
         <div class="row"><button class="btn" data-act="kasaMove" data-t="out">− Para çıkışı</button><button class="btn" data-act="kasaMove" data-t="in">+ Para girişi</button><button class="btn" data-act="z">Gün sonu (Z) raporu</button><button class="btn pri" data-act="kasaClose" style="margin-left:auto">Gün sonu: kasayı say ve kapat</button></div></section>`
-        + `<div style="height:14px"></div>` + kasaToday() + `
+        + `<div style="height:14px"></div>` + kasaToday() + (typeof chanProfitPanel === "function" ? `<div style="height:14px"></div>` + chanProfitPanel(todayR()) : "") + `
        <div class="panels" style="margin-top:14px"><section class="panel"><h3>Ödemeler (kasa açıldığından beri)</h3>${pm.map(m => `<div class="split"><span>${m}</span><span class="num">${fmt(k.by[m] || 0)}</span></div>`).join("")}
         <div class="split" style="border-top:1px solid var(--line);padding-top:8px"><b>Toplam ciro · ${k.cnt} sipariş</b><b class="num">${fmt(k.tot)}</b></div><p class="hint" style="margin:0">Kasaya sadece nakit girer. Kart ÖKC/POS'tan bankaya, online ödeme platformdan hesaba gelir.</p></section>
         <section class="panel"><h3>Kasa hareketleri</h3>${kasaMovesTable(k.mv, true)  }</section></div>${kuryePanel()}${kasaHist()}`;
@@ -11154,6 +11154,7 @@
          <div class="eqc netc ${nk >= 0 ? "up" : "down"}"><span class="lbl">Net kazanç</span><b class="num">${fmt(nk)}</b></div>
          <div class="eqside"><div><span class="lbl">Sipariş</span><b class="num">${st.cl.length}</b></div><div><span class="lbl">Ort. sepet</span><b class="num">${fmt(st.cl.length ? st.cl.reduce((s, o) => s + net(o), 0) / st.cl.length : 0)}</b></div></div></section>
         <div class="rgrid">
+         ${typeof chanProfitPanel === "function" ? chanProfitPanel(st.R, "full") : ""}
          <section class="panel full"><div class="split"><h3>Ciro</h3><span class="hint">${p === "gun" ? "saatlere göre" : p === "yil" ? "aylara göre" : "günlere göre"}</span></div>${chart}</section>
          <section class="panel"><h3>Kanallara göre</h3>${bars(st.byCh, k => CH[k]?.n || k)}${
            st.comm
@@ -12129,7 +12130,7 @@
         }
         if (a === "buyCalc") {
           const k = b.dataset.k;
-          $("#bt-" + k).textContent = fmt((+$("#bq-" + k).value || 0) * (+$("#bp-" + k).value || 0));
+          $("#bt-" + k).value = Math.round((+$("#bq-" + k).value || 0) * (+$("#bp-" + k).value || 0) * 100) / 100; // tutar = miktar × birim fiyat
         }
         if (a === "wzq") {
           S.wzq = b.value;
@@ -17850,7 +17851,7 @@
               busy = TGO.intake === k;
             return `<button class="intk ${on ? "on" : ""}" data-act="intake" data-k="${k}" role="switch" aria-checked="${on}" ${busy ? "disabled" : ""}><span class="sw" aria-hidden="true"></span>${INTAKE_N[k]}<small>${busy ? "…" : on ? "Açık" : "Kapalı"}</small></button>`;
           })
-          .join("")}${anyOff ? '<span class="hint">Kapalı kanaldan yeni sipariş gelmez.</span>' : ""}</div>`;
+          .join("")}${ks.length > 1 ? (ks.every(k => intakeOn(k)) ? `<button class="btn danger sm" data-act="intakeAll" data-v="0">Tümünü kapat</button>` : `<button class="btn sm" data-act="intakeAll" data-v="1">Tümünü aç</button>`) : ""}${anyOff ? '<span class="hint">Kapalı kanaldan yeni sipariş gelmez.</span>' : ""}</div>`;
       }
       async function intakeSet(k, v) {
         if (k === "qr" || k === "wa") {
@@ -19213,6 +19214,247 @@ ${qr}</div>
         return false;
       });
 
+
+      // ================= 11 Aralık =================
+      // ---------- Tümünü kapat / aç ----------
+      ACTIONS.unshift((a, b) => {
+        if (a === "intakeAll") {
+          const v = b.dataset.v === "1";
+          const ks = [srvReady() ? "qr" : "", "wa", tgoCfg().on ? "tgo" : ""].filter(Boolean);
+          const go = () => ks.forEach(k => intakeOn(k) !== v && intakeSet(k, v));
+          if (!v) return alertBox("Tüm siparişler kapatılsın mı?", `${ks.map(k => INTAKE_N[k]).join(", ")} kapanır. Trendyol ve Getir'de restoran kapalı görünür.`, `<button class="btn danger" data-act="intakeAllDo">Evet, hepsini kapat</button>`);
+          go();
+          return;
+        }
+        if (a === "intakeAllDo") {
+          modal("");
+          const ks = [srvReady() ? "qr" : "", "wa", tgoCfg().on ? "tgo" : ""].filter(Boolean);
+          ks.forEach(k => intakeOn(k) && intakeSet(k, false));
+          act("Sipariş alımı", "tüm kanallar kapatıldı", "", "Ayarlar");
+          return;
+        }
+        return false;
+      });
+
+      // ---------- Kanal bazında kârlılık: Dükkan · Platformlar · WhatsApp/telefon ----------
+      const CH_GRP = o => (o.channel === "masa" ? "dk" : APPCH.includes(o.channel) ? "pf" : "wa");
+      const GRP_N = { dk: "Dükkan (masa)", pf: "Platformlar", wa: "WhatsApp / telefon" };
+      function chanProfit(R) {
+        const cl = S.orders.filter(o => o.status === "kapali" && inR(o.closedAt || o.createdAt, R));
+        const z = () => ({ n: 0, brut: 0, ind: 0, ciro: 0, mal: 0, kom: 0, by: {} });
+        const g = { dk: z(), pf: z(), wa: z() };
+        cl.forEach(o => {
+          const G = g[CH_GRP(o)],
+            brut = total(o) + (o.fee || 0),
+            ciro = net(o),
+            mal = o.items.reduce((t, i) => t + (P(i.pid) ? lineCost(i, o.channel !== "masa") * i.qty : 0), 0),
+            kom = typeof commOf === "function" ? commOf(o) || 0 : 0;
+          [G, (G.by[o.channel] = G.by[o.channel] || { n: 0, brut: 0, ind: 0, ciro: 0, mal: 0, kom: 0 })].forEach(x => {
+            x.n++;
+            x.brut += brut;
+            x.ind += Math.max(0, brut - ciro);
+            x.ciro += ciro;
+            x.mal += mal;
+            x.kom += kom;
+          });
+        });
+        const all = z();
+        Object.values(g).forEach(x => ["n", "brut", "ind", "ciro", "mal", "kom"].forEach(k => (all[k] += x[k])));
+        return { g, all };
+      }
+      // Raporlar sekmesindeki dönem (gün / ay / yıl)
+      const repR = () => (S.rtab === "gun" ? todayR() : S.rtab === "ay" ? [parseISO(M0 + "01").getTime(), todayR()[1]] : [new Date(parseISO(T0).getFullYear(), 0, 1).getTime(), todayR()[1]]);
+      function chanProfitPanel(R, cls = "") {
+        const { g, all } = chanProfit(R);
+        const kar = x => x.ciro - x.mal - x.kom;
+        const cols = [...Object.entries(g).map(([k, x]) => [GRP_N[k], x]), ["Toplam", all]];
+        const pf = Object.entries(g.pf.by);
+        const row = (n, f, neg, b) => `<tr${b ? ' class="tot"' : ""}><td>${n}</td>${cols.map(([, x]) => `<td class="r num">${x.n ? (neg && f(x) ? "−" : "") + fmt(Math.abs(f(x))) : "—"}</td>`).join("")}</tr>`;
+        return `<section class="panel ${cls} chprof"><div class="split"><h3>Kanal bazında kâr</h3><span class="hint">kapanan siparişler</span></div>
+          <div class="wrapx"><table class="mtable"><thead><tr><th></th>${cols.map(([n]) => `<th class="r">${n}</th>`).join("")}</tr></thead><tbody>
+          <tr><td>Sipariş</td>${cols.map(([, x]) => `<td class="r num">${x.n || "—"}</td>`).join("")}</tr>
+          ${row("Satış (menü fiyatıyla)", x => x.brut)}
+          ${row("İndirim / kampanya", x => x.ind, true)}
+          ${row("Ciro (tahsil edilen)", x => x.ciro, false, true)}
+          ${row("Malzeme maliyeti", x => x.mal, true)}
+          ${row("Platform komisyonu", x => x.kom, true)}
+          ${row("Kâr", kar, false, true)}
+          <tr><td>Kâr oranı</td>${cols.map(([, x]) => `<td class="r num">${x.ciro ? "%" + Math.round((kar(x) / x.ciro) * 100) : "—"}</td>`).join("")}</tr>
+          </tbody></table></div>
+          ${pf.length > 1 ? `<div class="paylist" style="margin-top:8px">${pf.map(([k, x]) => `<div class="split hint"><span>${CH[k]?.n || k}: ${x.n} sipariş · ciro ${fmt(x.ciro)} · komisyon −${fmt(x.kom)}</span><b class="num">kâr ${fmt(kar(x))}</b></div>`).join("")}</div>` : ""}
+          <p class="hint" style="margin:6px 0 0">Kâr = ciro − malzeme maliyeti − platform komisyonu. Kira, maaş gibi genel giderler burada düşülmez (onlar “Net kazanç”ta).${!APPCH.some(k => INTEG.comm?.[k]) ? " Platform komisyon oranı girilmemiş: Ayarlar → Platformlar." : ""}</p></section>`;
+      }
+
+      // ---------- Stok girişi: toplam tutar ⇄ birim fiyat ----------
+      document.addEventListener("input", e => {
+        const t = e.target;
+        // Stok girişi penceresi
+        if (t.id === "st-tot" || t.id === "sq" || t.id === "sp") {
+          const q = +$("#sq")?.value || 0,
+            tot = $("#st-tot");
+          if (!tot) return;
+          if (t.id === "sp") tot.value = Math.round(q * (+$("#sp").value || 0) * 100) / 100;
+          else if (q > 0) $("#sp").value = Math.round(((+tot.value || 0) / q) * 100) / 100;
+          return;
+        }
+        // Satın alma tablosu: tutar yazılınca birim fiyat
+        if (t.dataset?.tot) {
+          const k = t.dataset.tot,
+            q = +$("#bq-" + k)?.value || 0;
+          if (q > 0) $("#bp-" + k).value = Math.round(((+t.value || 0) / q) * 100) / 100;
+        }
+      });
+
+      // ---------- Tedarikçi faturası: fotoğraftan oku (yazı tanıma) ----------
+      // Fotoğraftaki yazı tarayıcıda okunur (Tesseract, Türkçe). Satırlar malzemelerle eşleştirilir; kullanıcı kontrol edip kaydeder.
+      function ocrRow() {
+        return `<div class="ocrrow"><div><b>Fatura / irsaliye fotoğrafı</b><p class="hint" style="margin:2px 0 0">Tedarikçinin fişini çekin: ürünler, miktar ve tutar okunur, malzemelerle eşleştirilir. Kaydetmeden önce kontrol edersiniz.</p></div>
+          <label class="btn pri" style="cursor:pointer">${IC.camera || ""} Fotoğraftan oku<input type="file" accept="image/*" capture="environment" id="ocr-file" hidden></label></div>`;
+      }
+      let ocrLib = null;
+      function ocrLoad() {
+        if (window.Tesseract) return Promise.resolve();
+        if (ocrLib) return ocrLib;
+        ocrLib = new Promise((ok, no) => {
+          const s = document.createElement("script");
+          s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+          s.onload = ok;
+          s.onerror = () => {
+            ocrLib = null;
+            no(new Error("lib"));
+          };
+          document.head.appendChild(s);
+        });
+        return ocrLib;
+      }
+      // "1.250,50" / "1250.50" / "45,00" → sayı
+      const trNum = s => {
+        s = String(s).replace(/[₺TL\s]/gi, "");
+        if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
+        else if (/\.\d{3}$/.test(s) && !/\.\d{1,2}$/.test(s)) s = s.replace(/\./g, "");
+        return +s.replace(/,/g, "") || 0;
+      };
+      function ocrMatch(txt) {
+        const t = tgoNorm(txt).replace(/[^a-zçğıöşü0-9 ]/g, " ");
+        let best = null,
+          bs = 0;
+        Object.entries(ING).forEach(([k, g]) => {
+          const n = tgoNorm(g.n).replace(/[^a-zçğıöşü0-9 ]/g, " ");
+          const words = n.split(/\s+/).filter(w => w.length > 2);
+          if (!words.length) return;
+          let sc = words.filter(w => t.includes(w) || t.includes(w.slice(0, Math.max(4, w.length - 2)))).length / words.length;
+          if (t.includes(n)) sc += 1;
+          if (sc > bs) (bs = sc), (best = k);
+        });
+        return bs >= 0.5 ? best : "";
+      }
+      // Fatura metnini satırlara ayır: ad + miktar (+birim) + tutar
+      function ocrParse(text) {
+        const out = [];
+        text.split(/\n+/).forEach(raw => {
+          const line = raw.replace(/\s+/g, " ").trim();
+          if (line.length < 4) return;
+          if (/toplam|kdv|ara top|genel|fatura|tarih|vergi|tel|adres|nakit|kredi|iskonto|matrah|fiş no|saat/i.test(line) && !/\d+\s*(kg|gr|adet|ad|lt)\b/i.test(line)) return;
+          const nums = [...line.matchAll(/\d[\d.,]*/g)].map(m => ({ s: m[0], i: m.index }));
+          if (!nums.length) return;
+          const qm = line.match(/(\d+(?:[.,]\d+)?)\s*(kg|kilo|gr|g|adet|ad|lt|l|paket|koli)\b/i);
+          let qty = qm ? trNum(qm[1].replace(",", ".")) : 0,
+            unit = qm ? qm[2].toLowerCase() : "";
+          if (unit === "gr" || unit === "g") (qty = qty / 1000), (unit = "kg");
+          const last = nums[nums.length - 1];
+          const total = trNum(last.s);
+          if (!qty && nums.length >= 2) qty = trNum(nums[0].s.replace(",", "."));
+          const name = line.slice(0, nums[0].i).replace(/[*x×:]+$/g, "").trim() || line.replace(/[\d.,₺]+|TL|kg|adet/gi, "").trim();
+          if (!name || total <= 0) return;
+          const k = ocrMatch(name);
+          out.push({ raw: line, name, k, qty: qty || 1, total });
+        });
+        return out;
+      }
+      function ocrModal(rows, text) {
+        S.ocr = { rows, text };
+        const opts = sel => `<option value="">— atla —</option>${Object.entries(ING)
+          .sort((a, b) => a[1].n.localeCompare(b[1].n, "tr"))
+          .map(([k, g]) => `<option value="${k}" ${sel === k ? "selected" : ""}>${esc(g.n)}</option>`)
+          .join("")}`;
+        modal(
+          `<h2>Faturadan okunanlar</h2><p class="hint" style="margin:0">Kontrol edin: malzemeyi seçin, miktarı (malzemenin biriminde) ve <b>toplam tutarı</b> düzeltin. Birim fiyat kendiliğinden hesaplanır. Eşleşmeyen satırlar “atla”da kalır.</p>
+          ${rows.length ? `<div class="wrapx"><table class="mtable ocrt"><thead><tr><th>Faturada</th><th>Malzeme</th><th class="r">Miktar</th><th class="r">Toplam ₺</th><th class="r">Birim fiyat</th></tr></thead><tbody>${rows
+            .map(
+              (r, i) => `<tr><td class="hint">${esc(r.raw)}</td><td><select class="sel" data-oi="${i}" data-of="k">${opts(r.k)}</select></td>
+              <td class="r"><span class="inunit"><input class="price num" type="number" min="0" step="0.01" data-oi="${i}" data-of="qty" value="${r.qty}"><small>${r.k ? qLbl(r.k) : ""}</small></span></td>
+              <td class="r"><input class="price num" type="number" min="0" step="0.01" data-oi="${i}" data-of="total" value="${r.total}"></td><td class="r num" id="ocr-u-${i}">${r.qty ? fmt2(r.total / r.qty) : "—"}</td></tr>`,
+            )
+            .join("")}</tbody></table></div>` : '<p class="notice warn">Fotoğrafta ürün satırı bulunamadı. Daha yakından, düz ve aydınlık çekip tekrar deneyin.</p>'}
+          <details class="paymore"><summary>Okunan yazının tamamı</summary><pre class="slip" style="max-height:200px;overflow:auto">${esc(text)}</pre></details>
+          ${rows.length ? `<button class="btn pri" data-act="ocrSave">Seçilenleri stoğa ekle</button>` : ""}<button class="btn ghost" data-act="close">Kapat</button>`,
+          true,
+        );
+      }
+      document.addEventListener("change", async e => {
+        if (e.target.id === "ocr-file") {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (!f) return;
+          modal(`<h2>Fatura okunuyor…</h2><p class="hint" id="ocr-st">Yazı tanıma hazırlanıyor (ilk seferde biraz sürebilir)</p><div class="ocrbar"><span id="ocr-p" style="width:3%"></span></div>`);
+          try {
+            await ocrLoad();
+            const r = await Tesseract.recognize(f, "tur", {
+              logger: m => {
+                const p = $("#ocr-p");
+                if (p && m.progress != null) p.style.width = Math.max(3, Math.round(m.progress * 100)) + "%";
+                const st = $("#ocr-st");
+                if (st && m.status) st.textContent = m.status === "recognizing text" ? "Yazı okunuyor…" : "Hazırlanıyor…";
+              },
+            });
+            const text = r.data.text || "";
+            ocrModal(ocrParse(text), text);
+          } catch (err) {
+            alertBox("Okunamadı", err.message === "lib" ? "Yazı tanıma yüklenemedi. İnternet bağlantısını kontrol edin." : "Fotoğraf okunamadı. Tekrar deneyin.");
+          }
+          return;
+        }
+        const i = e.target.dataset?.oi;
+        if (i != null && S.ocr) {
+          const r = S.ocr.rows[+i],
+            f = e.target.dataset.of;
+          r[f] = f === "k" ? e.target.value : +e.target.value || 0;
+          if (f === "k") return ocrModal(S.ocr.rows, S.ocr.text);
+          $("#ocr-u-" + i).textContent = r.qty ? fmt2(r.total / r.qty) : "—";
+        }
+      });
+      document.addEventListener("input", e => {
+        const i = e.target.dataset?.oi;
+        if (i == null || !S.ocr || e.target.tagName !== "INPUT") return;
+        const r = S.ocr.rows[+i];
+        r[e.target.dataset.of] = +e.target.value || 0;
+        const u = $("#ocr-u-" + i);
+        if (u) u.textContent = r.qty ? fmt2(r.total / r.qty) : "—";
+      });
+      ACTIONS.unshift((a, b) => {
+        if (a !== "ocrSave") return false;
+        const rows = (S.ocr?.rows || []).filter(r => r.k && ING[r.k] && r.qty > 0 && r.total >= 0);
+        if (!rows.length) return toast("Malzeme seçilmedi");
+        const ch = [];
+        rows.forEach(r => {
+          const k = r.k,
+            unitP = r.total / r.qty, // ₺ / kg·lt veya adet
+            q = isG(k) ? r.qty * 1000 : r.qty,
+            nc = isG(k) ? unitP / 1000 : unitP;
+          const c = stockIn(k, q, nc);
+          if (c) ch.push(c);
+          LOG.unshift({ t: now(), k, d: q, why: "Tedarikçi faturası (fotoğraf)" });
+          GIDER.push({ id: ++GID, cat: "Malzeme", amt: Math.round(r.total), date: today(), note: `${ING[k].n} · ${r.qty} ${qLbl(k)} · faturadan` });
+        });
+        act("Faturadan stok girişi", rows.map(r => `${ING[r.k].n} ${r.qty} ${qLbl(r.k)} ${fmt(r.total)}`).join(", "), "", "Stok");
+        S.ocr = null;
+        modal("");
+        render();
+        if (ch.length) costChange(ch);
+        else toast(`${rows.length} malzeme stoğa eklendi`);
+        return;
+      });
+
       // ---------- Ana Sayfa: Yenile + 15 sn'de bir otomatik ----------
       async function refreshNow(manual) {
         try {
@@ -19318,6 +19560,11 @@ ${qr}</div>
       .yn-q button:first-child { background: #e8ecea; color: #1b1f1d; } .yn-q b { min-width: 22px; text-align: center; font-size: 17px; }
       .yn-cart + .linkbtn { margin: 10px 0 14px; font-weight: 700; color: #0d4f40; }
       .yn-sum { display: grid; gap: 3px; margin-top: 12px; padding: 12px; background: #fff; border-radius: 12px; border: 1px solid #e3e6e3; font-size: 14px; }
+      .intake .btn.sm { margin-left: 4px; }
+      .chprof table td:first-child { white-space: nowrap; } .chprof tr.tot td { font-weight: 700; border-top: 1px solid var(--line); }
+      .ocrrow { display: flex; gap: 14px; align-items: center; justify-content: space-between; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 14px; margin: 0 0 14px; background: var(--card); }
+      .ocrbar { height: 8px; background: var(--bg); border-radius: 8px; overflow: hidden; } .ocrbar span { display: block; height: 100%; background: var(--ok); transition: width .3s; }
+      .ocrt td { vertical-align: middle; } .ocrt .price { width: 68px; } .ocrt select { width: 150px; } .ocrt td:first-child { font-size: 12px; max-width: 130px; } .ocrt th, .ocrt td { padding-left: 6px; padding-right: 6px; }
     </style>
 
     <!-- ============================== js/main.js ============================== -->
