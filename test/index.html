@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612131955";
+      const APP_BUILD = "202612132000";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -19684,8 +19684,8 @@ function updAnim() {
   const ov = document.createElement("div");
   ov.id = "upd-ov";
   ov.innerHTML = `<div class="upd-box"><div class="upd-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="bg"/><circle cx="60" cy="60" r="52" class="fg" id="upd-c"/></svg><div class="upd-logo">${esc(name)[0]}</div></div>
-    <h2>${esc(name)} güncelleniyor</h2><p id="upd-t">${steps[0]}</p><div class="upd-bar"><i id="upd-b"></i></div><b id="upd-p" class="num">0%</b>
-    <small>Lütfen bekleyin, sayfayı kapatmayın. Tüm verileriniz aynen kalır.</small></div>`;
+    <h2>${esc(name)} güncelleniyor</h2><p id="upd-t">${steps[0]}</p><div class="upd-row"><div class="upd-bar"><i id="upd-b"></i></div><b id="upd-p" class="num">0%</b></div>
+    <div class="upd-note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><div><b>Verileriniz güvende</b><span>Lütfen sayfayı kapatmayın</span></div></div></div>`;
   document.body.appendChild(ov);
   // yeni sürümü arka planda önceden indir
   fetch(location.pathname + "?v=" + (S.newVer || Date.now()), { cache: "reload" }).catch(() => {});
@@ -19980,10 +19980,13 @@ setInterval(ncScan, 2000);
 .upd-logo{position:absolute;inset:22px;border-radius:50%;background:var(--pri,#0f6b5a);color:#fff;display:grid;place-items:center;font-size:34px;font-weight:700;animation:updPulse 1.6s ease-in-out infinite}
 @keyframes updPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
 .upd-box h2{margin:6px 0 0;font-size:20px}.upd-box p{margin:0;color:#555;min-height:20px;animation:updFade .5s}
-.upd-bar{width:100%;height:8px;border-radius:8px;background:#e6efec;overflow:hidden}
+.upd-row{width:100%;display:flex;align-items:center;gap:12px;margin-top:4px}.upd-row b{font-size:15px;min-width:44px;text-align:right;color:var(--pri,#0f6b5a)}
+.upd-note{display:flex;align-items:center;gap:10px;margin-top:8px;background:#eef6f3;border-radius:14px;padding:10px 16px;text-align:left}
+.upd-note svg{width:26px;height:26px;flex:none;fill:none;stroke:var(--pri,#0f6b5a);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.upd-note div{display:grid;line-height:1.3}.upd-note b{font-size:14px;color:#1c3b34}.upd-note span{font-size:13px;color:#5d6f6a}
+.upd-bar{flex:1;height:8px;border-radius:8px;background:#e6efec;overflow:hidden}
 .upd-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pri,#0f6b5a),#3fb38f,var(--pri,#0f6b5a));background-size:200% 100%;animation:updMove 1.2s linear infinite;border-radius:8px}
 @keyframes updMove{to{background-position:-200% 0}}
-.upd-box small{color:#777}
 
 .slip{font-weight:700;color:#000}
 .busybtn{border-color:var(--warn,#d98a00);color:#a86200;font-weight:700}
