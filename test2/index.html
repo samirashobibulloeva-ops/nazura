@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612132150";
+      const APP_BUILD = "202612132200";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -20106,7 +20106,7 @@ function pnData() {
   const extra = menu.filter(x => !used.has(x.store + ":" + x.id));
   return { stores, rows, extra, at: S.pnDemo ? Date.now() : I.menuAt };
 }
-const PN_TXT = { ayni: "Aynı", bosluk: "Boşluk farkı", harf: "Büyük/küçük harf farkı", farkli: "Farklı ad", yok: "Platformda bulunamadı" };
+const PN_TXT = { ayni: "Aynı", bosluk: "Fazla boşluk var (· ile gösterildi)", harf: "Büyük/küçük harf farkı", farkli: "Farklı ad", yok: "Platformda bulunamadı" };
 function pnBody() {
   const I = tgoCfg();
   const ok = I.on && srvReady();
@@ -20123,9 +20123,9 @@ function pnBody() {
   const show = f === "fark" ? rows.filter(bad) : rows;
   const cell = c =>
     c.m
-      ? `<td class="pn-c pn-${c.lvl}"><span>${esc(c.m.name)}</span><small>${PN_TXT[c.lvl]}${c.how === "benzer" ? " · benzer adla eşleşti" : ""}${c.m.status === "PASSIVE" ? " · satışa kapalı" : ""}</small></td>`
+      ? `<td class="pn-c pn-${c.lvl}"><span>${c.lvl === "bosluk" ? esc(c.m.name).replace(/ /g, '<i class="pn-sp">·</i>') : esc(c.m.name)}</span><small>${PN_TXT[c.lvl]}${c.how === "benzer" ? " · benzer adla eşleşti" : ""}${c.m.status === "PASSIVE" ? " · satışa kapalı" : ""}</small></td>`
       : `<td class="pn-c pn-yok"><small>${PN_TXT.yok}</small></td>`;
-  return `<section class="panel"><div class="split"><h3>Platform adları</h3><div class="row" style="gap:8px">${S.pnDemo ? '<span class="chip warn">Örnek veri</span>' : ""}<span class="hint">${at ? "Okundu: " + new Date(at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : ""}</span><button class="btn sm" data-act="pnLoad">${IC_REF} Trendyol'dan yenile</button></div></div>
+  return `<section class="panel"><div class="split"><h3>Platform adları</h3><div class="row" style="gap:8px">${S.pnDemo ? '<span class="chip warn">Örnek veri (uydurma)</span><button class="btn sm" data-act="pnDemoOff">Örneği kapat</button>' : `<span class="hint">${at ? "Okundu: " + new Date(at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : ""}</span><button class="btn sm" data-act="pnLoad">${IC_REF} Trendyol'dan yenile</button>`}</div></div>
     <p class="hint" style="margin:0">Soldaki ad bizim menüdeki ad. Yanında Trendyol Go'nun gönderdiği menüdeki ad (her şube ayrı sütun). <b style="color:#1b7f5a">Yeşil</b> = birebir aynı, <b style="color:#8a5200">sarı</b> = sadece harf/boşluk farkı, <b style="color:#b3261e">kırmızı</b> = farklı ad ya da bulunamadı. Adlar platformun kendi panelinden düzeltilir; “Kopyala” bizim adı panoya alır.</p>
     <div class="pn-sum"><b class="num">${rows.length - nBad}</b> ürün her yerde aynı · <b class="num" style="color:#b3261e">${nBad}</b> üründe fark var${extra.length ? ` · <b class="num">${extra.length}</b> ürün sadece platformda` : ""}</div>
     <div class="seg2" role="group" style="margin:8px 0"><button class="${f === "fark" ? "on" : ""}" data-act="pnF" data-v="fark">Sadece farklar (${nBad})</button><button class="${f === "hepsi" ? "on" : ""}" data-act="pnF" data-v="hepsi">Hepsi (${rows.length})</button></div>
@@ -20137,6 +20137,7 @@ function pnBody() {
 }
 ACTIONS.unshift((a, b) => {
   if (a === "pnDemo") return (S.pnDemo = true), render();
+  if (a === "pnDemoOff") return (S.pnDemo = false), render();
   if (a === "pnF") return (S.pnF = b.dataset.v), render();
   if (a === "pnCopy") {
     navigator.clipboard?.writeText(b.dataset.n).then(() => toast("Kopyalandı: " + b.dataset.n), () => toast(b.dataset.n));
@@ -20289,6 +20290,7 @@ ACTIONS.unshift((a, b) => {
 .pn-farkli,.pn-yok{background:#fdecea;border-left-color:#d93025}.pn-farkli small,.pn-yok small{color:#b3261e}.pn-farkli span{color:#b3261e}
 .pn-cp{display:block;font-size:12px;margin-top:3px}
 .pn-extra{display:flex;flex-wrap:wrap;gap:6px}
+.pn-sp{font-style:normal;color:#e0a000;font-weight:900;padding:0 1px}
 </style>
 
     <!-- ============================== js/main.js ============================== -->
