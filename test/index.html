@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612112110";
+      const APP_BUILD = "202612131830";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -10592,7 +10592,7 @@
           ozet: setOverview,
           kur: vWizard,
           isl: () => islBody() + stockPanel() + colorPanel(),
-          menu: () => katUI() + qrSetBody(),
+          menu: () => (typeof menuXferPanel === "function" ? menuXferPanel() : "") + katUI() + qrSetBody(),
           yetki: () => teamPanel() + yetkiBody(false),
           kasa: kasaBody,
           dev: vDev,
@@ -18049,6 +18049,179 @@
         return false;
       });
     </script>
+
+    <!-- ============================== js/actions/menuxfer.js ============================== -->
+    <script>
+      // Menü ve fiyatları başka bir Nazura'ya aktarma (dosya ile).
+      // Kaydet: kategoriler, ürünler (fiyatlar, kanal fiyatları, açıklama, fotoğraf), seçenekler, reçeteler, malzeme tanımları.
+      // Yükle: önce neler değişeceği gösterilir; siparişler, kasa, stok miktarları, müşteriler DEĞİŞMEZ.
+      const MX_KIND = "nazura-menu";
+      const mxNorm = s => String(s || "").toLocaleLowerCase("tr").replace(/\s+/g, " ").trim();
+      function menuXferPanel() {
+        return `<section class="panel mxfer"><h3>Menü ve fiyatları aktar</h3>
+          <p class="hint" style="margin:0">Menüyü ve fiyatları bir cihazda hazırlayıp başka cihaza <b>aynen</b> aktarmak için. Sadece menü kısmı (kategoriler, ürünler, fiyatlar, seçenekler, reçeteler) aktarılır; siparişler, kasa, stok miktarı ve müşteriler değişmez.</p>
+          <div class="row"><button class="btn" data-act="mxExport">${IC.dl || ""} Menüyü dosyaya kaydet</button>
+          <label class="btn pri" style="cursor:pointer">Menüyü dosyadan yükle<input type="file" id="mx-file" accept=".json,application/json" hidden></label></div></section>`;
+      }
+      function mxDownload(obj, name) {
+        const u = URL.createObjectURL(new Blob([JSON.stringify(obj)], { type: "application/json" })),
+          a = document.createElement("a");
+        a.href = u;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(u), 4000);
+      }
+      const mxDate = () => new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-");
+      function mxExport() {
+        const used = new Set(Object.values(RECIPES).flatMap(r => (r || []).map(x => x[0])));
+        const ing = {};
+        Object.entries(ING).forEach(([k, g]) => {
+          if (!used.has(k)) return;
+          const { s, ...rest } = g; // stok miktarı aktarılmaz
+          ing[k] = rest;
+        });
+        return { kind: MX_KIND, v: 1, at: Date.now(), from: S.rname || "", CATS, PRODUCTS, MODS, RECIPES, ING: ing };
+      }
+      // Gelen menüyü bu cihazın menüsüyle karşılaştır
+      function mxPlan(d) {
+        const cur = PRODUCTS.filter(p => !p.archived),
+          used = new Set(),
+          map = new Map(); // gelen id → bu cihazdaki id
+        d.PRODUCTS.filter(p => !p.archived).forEach(np => {
+          let m = PRODUCTS.find(p => p.id === np.id && !used.has(p.id));
+          if (!m) m = cur.find(p => !used.has(p.id) && mxNorm(p.name) === mxNorm(np.name));
+          if (m) {
+            used.add(m.id);
+            map.set(np.id, m.id);
+          }
+        });
+        const incoming = d.PRODUCTS.filter(p => !p.archived);
+        const add = incoming.filter(np => !map.has(np.id));
+        const del = cur.filter(p => !used.has(p.id));
+        const price = [];
+        incoming.forEach(np => {
+          const id = map.get(np.id);
+          if (!id) return;
+          const p = P(id);
+          if (!p) return;
+          const ch = [];
+          if (+p.price !== +np.price) ch.push(`salon ${fmt(p.price)} → ${fmt(np.price)}`);
+          if (+p.app !== +np.app) ch.push(`uygulama ${fmt(p.app)} → ${fmt(np.app)}`);
+          if ((p.pk || 0) !== (np.pk || 0)) ch.push(`paket WhatsApp ${p.pk ? fmt(p.pk) : "—"} → ${np.pk ? fmt(np.pk) : "—"}`);
+          if (p.name !== np.name) ch.push(`ad “${p.name}” → “${np.name}”`);
+          if (p.cat !== np.cat) ch.push("kategori değişti");
+          if (ch.length) price.push({ n: np.name, ch });
+        });
+        const other = incoming.filter(np => map.has(np.id)).filter(np => {
+          const p = P(map.get(np.id)),
+            { stop: a, ...x } = p || {},
+            { stop: b, ...y } = np;
+          return p && JSON.stringify({ ...x, id: 0 }) !== JSON.stringify({ ...y, id: 0 });
+        }).length;
+        const ingNew = Object.keys(d.ING || {}).filter(k => !ING[k]);
+        return { map, add, del, price, other, ingNew };
+      }
+      function mxApply(d, plan, withCost) {
+        // 1) kategoriler ve seçenekler aynen
+        CATS.splice(0, CATS.length, ...d.CATS);
+        MODS.splice(0, MODS.length, ...d.MODS);
+        // 2) malzeme tanımları: eksik olan eklenir (stok 0); var olanın stoğu korunur
+        Object.entries(d.ING || {}).forEach(([k, g]) => {
+          if (!ING[k]) ING[k] = { ...g, s: 0 };
+          else {
+            const keep = { s: ING[k].s, cost: ING[k].cost, last: ING[k].last };
+            Object.assign(ING[k], g, withCost ? { s: keep.s } : keep);
+          }
+        });
+        // 3) ürünler: eşleşen güncellenir (satışa kapalı durumu korunur), yeniler eklenir, olmayanlar arşive
+        const taken = new Set(PRODUCTS.map(p => p.id));
+        d.PRODUCTS.filter(np => !np.archived).forEach(np => {
+          const id = plan.map.get(np.id);
+          if (id) {
+            const p = P(id),
+              stop = p.stop;
+            Object.keys(p).forEach(k => delete p[k]);
+            Object.assign(p, np, { id, stop: !!stop });
+            RECIPES[id] = (d.RECIPES[np.id] || []).map(x => x.slice());
+          } else {
+            let nid = np.id;
+            while (taken.has(nid)) nid = np.id + "_" + Math.random().toString(36).slice(2, 5);
+            taken.add(nid);
+            PRODUCTS.push({ ...np, id: nid, stop: false });
+            RECIPES[nid] = (d.RECIPES[np.id] || []).map(x => x.slice());
+          }
+        });
+        plan.del.forEach(p => (p.archived = true)); // eski siparişlerde adı görünmeye devam etsin
+        // ürün sırası gelen dosyadaki gibi olsun
+        const order = new Map(d.PRODUCTS.map((np, i) => [plan.map.get(np.id) || np.id, i]));
+        PRODUCTS.sort((a, b) => (order.has(a.id) ? order.get(a.id) : 1e6) - (order.has(b.id) ? order.get(b.id) : 1e6));
+      }
+      document.addEventListener("change", e => {
+        if (e.target.id !== "mx-file") return;
+        const f = e.target.files?.[0];
+        e.target.value = "";
+        if (!f) return;
+        const rd = new FileReader();
+        rd.onload = () => {
+          let d;
+          try {
+            d = JSON.parse(rd.result);
+          } catch (err) {
+            return alertBox("Dosya okunamadı", "Bu dosya Nazura menü dosyası değil.");
+          }
+          if (d?.kind !== MX_KIND || !Array.isArray(d.PRODUCTS) || !Array.isArray(d.CATS)) return alertBox("Yanlış dosya", "Lütfen “Menüyü dosyaya kaydet” ile alınan dosyayı seçin.");
+          const plan = mxPlan(d);
+          S.mx = { d, plan };
+          const lst = (a, f) => (a.length ? `<ul class="mxl">${a.slice(0, 40).map(f).join("")}${a.length > 40 ? `<li>… ve ${a.length - 40} tane daha</li>` : ""}</ul>` : "");
+          alertBox(
+            "Menü yüklensin mi?",
+            `Dosya: <b>${esc(d.from || "—")}</b> · ${new Date(d.at).toLocaleString("tr-TR")}<br>
+             <div class="mxsum"><div><b class="num">${d.PRODUCTS.filter(p => !p.archived).length}</b><span>ürün</span></div><div><b class="num">${plan.add.length}</b><span>yeni</span></div><div><b class="num">${plan.price.length}</b><span>fiyat/ad değişikliği</span></div><div><b class="num">${plan.del.length}</b><span>menüden kalkacak</span></div></div>
+             ${plan.add.length ? `<h4>Yeni ürünler</h4>${lst(plan.add, p => `<li>${esc(p.name)} · ${fmt(p.price)}</li>`)}` : ""}
+             ${plan.price.length ? `<h4>Değişenler</h4>${lst(plan.price, x => `<li><b>${esc(x.n)}</b>: ${x.ch.map(esc).join(", ")}</li>`)}` : ""}
+             ${plan.del.length ? `<h4>Menüden kalkacaklar</h4>${lst(plan.del, p => `<li>${esc(p.name)}</li>`)}<p class="hint">Silinmez, arşive alınır: eski siparişlerde adı görünür.</p>` : ""}
+             ${plan.ingNew.length ? `<p class="hint">${plan.ingNew.length} yeni malzeme eklenecek (stok 0).</p>` : ""}
+             <label class="check" style="margin-top:8px"><input type="checkbox" id="mx-cost"> Malzeme alış fiyatlarını da dosyadakiyle değiştir</label>
+             <p class="hint">Yüklemeden önce bu cihazın şu anki tüm verileri yedek dosya olarak indirilir.</p>`,
+            `<button class="btn pri" data-act="mxDo">Evet, menüyü yükle</button>`,
+          );
+        };
+        rd.readAsText(f);
+      });
+      ACTIONS.unshift((a, b) => {
+        if (a === "mxExport") {
+          mxDownload(mxExport(), `menu-fiyatlar-${mxDate()}.json`);
+          act("Menü dosyaya kaydedildi", `${AP().length} ürün`, "", "Menü");
+          toast("Menü dosyası indirildi");
+          return;
+        }
+        if (a === "mxDo") {
+          const m = S.mx;
+          if (!m) return;
+          const withCost = !!$("#mx-cost")?.checked;
+          mxDownload(snapshot(), `yedek-menu-yuklemeden-once-${mxDate()}.json`);
+          mxApply(m.d, m.plan, withCost);
+          act("Menü dosyadan yüklendi", `${m.d.from || ""} · ${m.plan.add.length} yeni, ${m.plan.price.length} değişen, ${m.plan.del.length} kalkan`, "", "Menü");
+          S.mx = null;
+          persist();
+          modal("");
+          if (typeof srvPushMenu === "function") srvPushMenu(true); // QR / WhatsApp menüsü de güncellensin
+          toast("Menü ve fiyatlar yüklendi");
+          render();
+          return;
+        }
+        return false;
+      });
+    </script>
+    <style>
+      .mxsum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
+      .mxsum div { background: var(--bg); border-radius: 12px; padding: 10px; display: grid; text-align: center; }
+      .mxsum b { font-size: 20px; } .mxsum span { font-size: 12px; color: var(--mut, #666); }
+      .mxl { margin: 4px 0 8px; padding-left: 18px; max-height: 160px; overflow: auto; font-size: 14px; }
+      .alertbox h4 { margin: 10px 0 2px; font-size: 14px; }
+    </style>
 
     <!-- ============================== js/actions/fix1209.js ============================== -->
     <script>
