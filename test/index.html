@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612132100";
+      const APP_BUILD = "202612132110";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -19857,9 +19857,28 @@ function teslimPanel() {
   const l = shopLoc();
   return `<section class="panel"><h3>Teslim süresi</h3>
     <p class="hint" style="margin:0">Paket siparişin kaç dakikada teslim edilmesi gerektiği mesafeye göre hesaplanır: <b>2 km'ye kadar 25 dk</b>, sonraki her km için <b>+10 dk</b>. Mesafe, restoranın konumu ile müşterinin konumu arasında (kuş uçuşu) ölçülür. Konumu gelmeyen siparişlerde süre gösterilmez.</p>
-    <div class="row" style="align-items:end"><div class="field" style="flex:1;margin:0"><label class="lbl" for="loc-in">Restoranın konumu (enlem, boylam ya da Google Maps linki)</label><input id="loc-in" value="${l ? l.lat + ", " + l.lng : ""}" placeholder="39.1458, 34.1605"></div>
+    <div class="row" style="align-items:end"><div class="field" style="flex:1;margin:0"><label class="lbl" for="loc-in">Restoranın adresi (ya da Google Maps linki / rakamları)</label><input id="loc-in" value="${esc(l ? l.addr || l.lat + ", " + l.lng : "")}" placeholder="Bağbaşı, 968 Sk No: 3, Kırşehir"></div>
     <button class="btn" data-act="locSave">Kaydet</button><button class="btn" data-act="locHere">Bu cihazın konumunu al</button></div>
-    ${l ? `<p class="hint" style="margin:0">Kayıtlı konum: <a href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" rel="noopener">haritada gör</a></p>` : `<p class="hint" style="margin:0;color:var(--bad)">Konum girilmemiş: teslim süresi hesaplanamaz.</p>`}</section>`;
+    ${l ? `<p class="hint" style="margin:0">Kayıtlı konum: ${l.found ? esc(l.found) + " · " : ""}<a href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" rel="noopener">haritada kontrol et</a></p>` : `<p class="hint" style="margin:0;color:var(--bad)">Konum girilmemiş: teslim süresi hesaplanamaz.</p>`}</section>`;
+}
+// Adres → konum: OpenStreetMap (Nominatim) ücretsiz arama; uzun Türk adresinde önce tamamı, sonra sadeleştirilmiş hali denenir
+async function geoFind(txt) {
+  const clean = t => t.replace(/\s+/g, " ").replace(/^[,\s]+|[,\s]+$/g, "").trim();
+  const a = clean(txt);
+  const noIc = clean(a.replace(/İç Kapı No:?\s*\S+,?/gi, "").replace(/\bD(aire)?:?\s*\d+,?/gi, ""));
+  const noNo = clean(noIc.replace(/No:?\s*\d+\S*/gi, ""));
+  const sk = noIc.match(/(\d+)\s*(Sk|Sok|Sokak|Cad|Cd)\.?/i);
+  const mah = (noIc.split(",")[0] || "").trim();
+  const city = /kırşehir/i.test(a) ? "Kırşehir" : "";
+  const tries = [a, noIc, noNo, sk ? `${sk[1]}. Sokak, ${mah}, ${city}` : "", `${mah}, ${city}`].filter((x, i, arr) => x && x.length > 3 && arr.indexOf(x) === i);
+  for (const q of tries) {
+    const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tr&accept-language=tr&q=" + encodeURIComponent(q));
+    if (!r.ok) throw new Error("http");
+    const j = await r.json();
+    if (j && j[0]) return { ...j[0], approx: q !== a };
+    await new Promise(z => setTimeout(z, 1100)); // servis kuralı: saniyede en fazla 1 istek
+  }
+  return null;
 }
 function locParse(t) {
   const m = String(t).match(/(-?\d{1,2}\.\d+)\s*[, ]\s*(-?\d{1,3}\.\d+)/);
@@ -19867,13 +19886,30 @@ function locParse(t) {
 }
 ACTIONS.unshift(a => {
   if (a === "locSave") {
-    const l = locParse($("#loc-in")?.value || "");
-    if (!l) return toast("Konum anlaşılmadı: örnek 39.1458, 34.1605");
-    SET.loc = l;
-    act("Restoran konumu", `${l.lat}, ${l.lng}`, "", "Ayarlar");
-    persist();
-    toast("Konum kaydedildi");
-    return render();
+    const txt = ($("#loc-in")?.value || "").trim();
+    const l = locParse(txt);
+    if (l) {
+      SET.loc = l;
+      act("Restoran konumu", `${l.lat}, ${l.lng}`, "", "Ayarlar");
+      persist();
+      toast("Konum kaydedildi");
+      return render();
+    }
+    if (txt.length < 5) return toast("Adresi ya da konumu yazın");
+    const btn = $('[data-act="locSave"]');
+    if (btn) (btn.disabled = true), (btn.textContent = "Aranıyor…");
+    geoFind(txt)
+      .then(g => {
+        if (!g) return alertBox("Adres haritada bulunamadı", "Adresi daha kısa yazmayı deneyin (örnek: <b>968. Sokak 3, Bağbaşı, Kırşehir</b>) ya da Google Maps'te restorana sağ tıklayıp çıkan rakamları yapıştırın.");
+        SET.loc = { lat: +(+g.lat).toFixed(6), lng: +(+g.lon).toFixed(6), addr: txt, found: g.display_name || "" };
+        act("Restoran konumu", `${txt} → ${SET.loc.lat}, ${SET.loc.lng}`, "", "Ayarlar");
+        persist();
+        render();
+        alertBox("Konum bulundu ✓", `${esc(g.display_name || "")}<br><br><a href="https://www.google.com/maps?q=${SET.loc.lat},${SET.loc.lng}" target="_blank" rel="noopener"><b>Haritada kontrol edin</b></a> — nokta restoranın üstünde değilse Google Maps'ten rakamları yapıştırın.`);
+      })
+      .catch(() => alertBox("Haritaya ulaşılamadı", "İnternet bağlantısını kontrol edin ya da Google Maps'teki rakamları yapıştırın."))
+      .finally(() => S.user && render());
+    return;
   }
   if (a === "locHere") {
     if (!navigator.geolocation) return toast("Bu cihaz konum vermiyor");
