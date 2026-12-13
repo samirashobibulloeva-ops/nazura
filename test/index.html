@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612132000";
+      const APP_BUILD = "202612132025";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -8103,7 +8103,8 @@
         ["home", "Ana Sayfa", [["home", "Siparişler ve masalar"], ["arsiv", "Sipariş arşivi"], ["plat", "Platformlar"]]],
         ["kitchen", "Mutfak", [["kitchen", "Mutfak"]]],
         ["kasa", "Kasa", [["kasa", "Kasa"], ["gider", "Giderler ve ödemeler"]]],
-        ["stock", "Stok ve Menü", [["stock", "Stok"], ["menu", "Menü ve fiyatlar"]]],
+        ["stock", "Stok", [["stock", "Stok"]]],
+        ["menu", "Menü", [["menu", "Menü ve fiyatlar"]]],
         ["cust", "Müşteriler", [["cust", "Müşteriler"]]],
         ["report", "Raporlar", [["report", "Özet rapor"], ["takip", "İşlem geçmişi ve istatistik"]]],
         ["staff", "Personel", [["staff", "Personel"]]],
@@ -8764,9 +8765,9 @@
 
       function vStock() {
         if (S.stockTab === "ted") S.stockTab = "satin"; // Satın alma ve Tedarikçiler tek sekmede
+        if (S.stockTab === "rec" && !vStock.rec) S.stockTab = "malz"; // Reçeteler artık Menü bölümünde
         const tabs = [
           ["malz", "Malzemeler"],
-          ["rec", "Reçeteler"],
           ["satin", "Satın alma ve tedarikçiler"],
           ["log", "Hareketler"],
         ]
@@ -9717,6 +9718,7 @@
           na = PRODUCTS.filter(p => p.archived && !p.deleted).length;
         const tabs = [
           ["fiyat", "Fiyatlar"],
+          ["rec", "Reçeteler"],
           ["mods", "Seçenekler"],
           ["ekstra", "Ekstralar"],
           ["combo", "Menüler (kombo)"],
@@ -9727,7 +9729,19 @@
               `<button class="tab ${t === k ? "on" : ""}" data-act="menuTab" data-s="${k}">${n}${k === "arsiv" && na ? ` <span class="num">(${na})</span>` : ""}</button>`,
           )
           .join("");
-        return `<div class="tabs">${tabs}</div>${t === "mods" ? modsBody() : t === "ekstra" ? extraBody() : t === "combo" ? comboBody() : t === "arsiv" ? archBody() : menuPrices()}`;
+        const recBody = () => {
+          const k = S.stockTab;
+          vStock.rec = 1;
+          S.stockTab = "rec";
+          try {
+            const h = vStock();
+            return h.slice(h.indexOf('<div class="tabs">')).replace(/^<div class="tabs">[\s\S]*?<\/div>/, "");
+          } finally {
+            S.stockTab = k;
+            vStock.rec = 0;
+          }
+        };
+        return `<div class="tabs">${tabs}</div>${t === "rec" ? recBody() : t === "mods" ? modsBody() : t === "ekstra" ? extraBody() : t === "combo" ? comboBody() : t === "arsiv" ? archBody() : menuPrices()}`;
       }
     </script>
 
