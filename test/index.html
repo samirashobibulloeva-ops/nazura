@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612131915";
+      const APP_BUILD = "202612131945";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -8377,7 +8377,7 @@
         }
         return `<article class="oc ${S.seen.has(o.id) ? "" : "fresh"}" style="--c:${c.c}">
         <div class="oh"><span class="ch" style="--c:${c.c}">${c.n}</span><span class="oid">${o.code || "#" + o.id}</span><span class="hint" data-since="${o.createdAt}">${ago(o.createdAt)}</span>${isQr(o) ? '<span class="chip">QR</span>' : ""}<b class="num" style="margin-left:auto">${fmt(net(o))}</b></div>
-        <div>${who} ${onl}</div>${feeL}${sub}${items}${note}${match}${ctrl}</article>`;
+        <div>${who} ${onl}</div>${typeof ncLine === "function" ? ncLine(o) : ""}${feeL}${sub}${typeof etaLine === "function" ? etaLine(o) : ""}${items}${note}${match}${ctrl}</article>`;
       }
     </script>
 
@@ -8580,7 +8580,7 @@
           return a.slice(0, W - b.length - 1).padEnd(W - b.length, " ") + b;
         };
         const t = [
-          S.rname.toLocaleUpperCase("tr-TR").padStart(Math.min(32, 16 + S.rname.length / 2), " "),
+          RCPT_NAME.toLocaleUpperCase("tr-TR").padStart(Math.min(32, 16 + RCPT_NAME.length / 2), " "),
           "-".repeat(W),
           ln(o.channel === "masa" ? "MASA " + o.table : CH[o.channel].n.toUpperCase(), o.code || "#" + o.id),
           ln(
@@ -10591,7 +10591,7 @@
         const body = {
           ozet: setOverview,
           kur: vWizard,
-          isl: () => islBody() + stockPanel() + colorPanel(),
+          isl: () => islBody() + (typeof teslimPanel === "function" ? teslimPanel() : "") + stockPanel() + colorPanel(),
           menu: () => (typeof menuXferPanel === "function" ? menuXferPanel() : "") + katUI() + qrSetBody(),
           yetki: () => teamPanel() + yetkiBody(false),
           kasa: kasaBody,
@@ -17851,7 +17851,7 @@
               busy = TGO.intake === k;
             return `<button class="intk ${on ? "on" : ""}" data-act="intake" data-k="${k}" role="switch" aria-checked="${on}" ${busy ? "disabled" : ""}><span class="sw" aria-hidden="true"></span>${INTAKE_N[k]}<small>${busy ? "…" : on ? "Açık" : "Kapalı"}</small></button>`;
           })
-          .join("")}${ks.length > 1 ? (ks.every(k => intakeOn(k)) ? `<button class="btn danger sm" data-act="intakeAll" data-v="0">Tümünü kapat</button>` : `<button class="btn sm" data-act="intakeAll" data-v="1">Tümünü aç</button>`) : ""}${anyOff ? '<span class="hint">Kapalı kanaldan yeni sipariş gelmez.</span>' : ""}</div>`;
+          .join("")}${ks.length > 1 ? (ks.every(k => intakeOn(k)) ? `<button class="btn danger sm" data-act="intakeAll" data-v="0">Tümünü kapat</button>` : `<button class="btn sm" data-act="intakeAll" data-v="1">Tümünü aç</button>`) : ""}${typeof busyBtn === "function" ? busyBtn() : ""}${anyOff ? '<span class="hint">Kapalı kanaldan yeni sipariş gelmez.</span>' : ""}</div>`;
       }
       async function intakeSet(k, v) {
         if (k === "qr" || k === "wa") {
@@ -17949,7 +17949,10 @@
         f.contentDocument.write(`<!doctype html><meta charset="utf-8"><title>Fiş</title><style>
       @page{size:80mm auto;margin:0}
       html,body{margin:0;padding:0;background:#fff;color:#000}
-      body{width:72mm;padding:2mm 4mm;font-family:"Courier New",ui-monospace,monospace;font-size:12.5px;line-height:1.3}
+      *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      body{width:72mm;padding:2mm 4mm;font-family:"Courier New",ui-monospace,monospace;font-weight:700;font-size:13px;line-height:1.3;-webkit-font-smoothing:none}
+      b,strong{font-weight:900}
+      .brand{font:900 21px/1.1 Arial,Helvetica,sans-serif;text-align:center;margin:0 0 2mm;letter-spacing:.3px}
       .pg{break-after:page}.pg:last-child{break-after:auto}
       pre{margin:0;font:inherit;white-space:pre-wrap;word-break:break-word}
       .k h1{font:800 20px/1.15 system-ui,sans-serif;margin:0 0 2mm;text-align:center}
@@ -17971,6 +17974,7 @@
         }, 150);
       }
 
+      const RCPT_NAME = "Nazura Burger"; // her fişin en üstünde
       // Adisyon metni (ekrandaki "Adisyon" penceresi ile aynı)
       function adText(o) {
         const L = o.items,
@@ -17981,7 +17985,7 @@
           return a.slice(0, W - b.length - 1).padEnd(W - b.length, " ") + b;
         };
         return [
-          S.rname.toLocaleUpperCase("tr-TR").padStart(Math.min(32, 16 + S.rname.length / 2), " "),
+          RCPT_NAME.toLocaleUpperCase("tr-TR").padStart(Math.min(32, 16 + RCPT_NAME.length / 2), " "),
           "-".repeat(W),
           ln(o.channel === "masa" ? "MASA " + o.table : CH[o.channel].n.toUpperCase(), o.code || "#" + o.id),
           ln(new Date(o.createdAt).toLocaleDateString("tr-TR"), new Date(o.createdAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })),
@@ -18003,14 +18007,14 @@
       }
       function printAdisyon(o) {
         if (typeof platRcpt === "function" && platRcpt(o)) return prnQueue(tgoReceiptHtml(o)); // platformun orijinal fiş biçimi
-        prnQueue(`<pre>${esc(adText(o))}</pre>`);
+        prnQueue(`<div class="brand">${esc(RCPT_NAME)}</div><pre>${esc(adText(o).split("\n").slice(1).join("\n"))}</pre>`);
       }
       // Mutfak fişi: büyük yazı, fiyat yok
       function printKitchen(o, items) {
         const t = new Date();
         const title = o.channel === "masa" ? "MASA " + o.table : CH[o.channel].n.toUpperCase();
         const again = o.items.some(i => i.sent && !items.includes(i));
-        prnQueue(`<div class="k"><h1>${esc(title)}</h1><div class="m">${esc(o.code || "#" + o.id)} · ${t.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}${again ? " · EK SİPARİŞ" : ""}${o.by ? " · " + esc(o.by) : ""}</div><hr>${items
+        prnQueue(`<div class="k"><div class="brand">${esc(RCPT_NAME)}</div><h1>${esc(title)}</h1><div class="m">${esc(o.code || "#" + o.id)} · ${t.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}${again ? " · EK SİPARİŞ" : ""}${o.by ? " · " + esc(o.by) : ""}</div><hr>${items
           .map(i => `<div class="it">${i.qty} × ${esc(iName(i))}</div>${i.mods?.length ? `<div class="sub">${esc(iMods(i))}</div>` : ""}${i.note ? `<div class="sub">NOT: ${esc(i.note)}</div>` : ""}`)
           .join("")}${o.note && o.channel !== "masa" ? `<div class="note">${esc(o.note)}</div>` : ""}<hr></div>`);
       }
@@ -18043,7 +18047,7 @@
         if (a === "prnTest" || a === "printTest") {
           if (!PRN().on) return alertBox("Yazıcı kapalı", "Önce “Yazıcıyı kullan”ı açın.");
           const t = new Date().toLocaleString("tr-TR");
-          prnQueue(`<div class="k"><h1>TEST FİŞİ</h1><div class="m">${esc(S.rname)} · ${esc(t)}</div><hr><div class="it">1 × Örnek ürün</div><div class="sub">Ekstra: peynir</div><hr></div><pre>${"-".repeat(32)}\nTürkçe: ğüşıöç ĞÜŞİÖÇ ₺\nBu satır kağıda sığıyorsa\nboyut doğru (32 karakter).\n${"-".repeat(32)}</pre>`);
+          prnQueue(`<div class="k"><div class="brand">${esc(RCPT_NAME)}</div><h1>TEST FİŞİ</h1><div class="m">${esc(S.rname)} · ${esc(t)}</div><hr><div class="it">1 × Örnek ürün</div><div class="sub">Ekstra: peynir</div><hr></div><pre>${"-".repeat(32)}\nTürkçe: ğüşıöç ĞÜŞİÖÇ ₺\nBu satır kağıda sığıyorsa\nboyut doğru (32 karakter).\n${"-".repeat(32)}</pre>`);
           return;
         }
         return false;
@@ -18525,7 +18529,7 @@
           } catch (e) {}
         }
         const row = (n, q, t, cls = "") => `<tr class="${cls}"><td>${n}</td><td class="q">${q}</td><td class="t">${t}</td></tr>`;
-        return `<div class="ty">
+        return `<div class="ty"><div class="ty-brand">${esc(typeof RCPT_NAME === "string" ? RCPT_NAME : "Nazura Burger")}</div>
 <div class="ty-h">${getir ? "GetirYemek" : "Uber Eats"}<br><span>${getir ? "Uber Eats · Trendyol Go" : "trendyol go"}</span></div>
 <div class="ty-d"></div><div class="ty-code">Sipariş Kodu: <b>${esc(r.code)}</b></div><div class="ty-d"></div>
 <p>${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}</p>
@@ -18543,14 +18547,16 @@ ${r.phone ? `<div class="ty-s">Müşteri İletişim: ${esc(r.phone)}${r.pin ? " 
 <div class="ty-s">Siparişle ilgili kullanıcıyla iletişime geçmek için ${esc(r.phone)} numarasını arayarak${r.pin ? ` ${esc(r.pin)} no'lu sipariş numarasını tuşlayabilirsiniz.` : "."}</div>` : ""}
 ${qr}</div>
 <style>
-.ty{font:13px/1.35 Arial,Helvetica,sans-serif;color:#000}
-.ty p{margin:0 0 2.5mm;font-size:13.5px}
-.ty-h{text-align:center;font:700 22px/1.05 Arial,sans-serif;margin:1mm 0 2mm}.ty-h span{font-weight:400;font-size:17px}
+.ty{font:700 13.5px/1.35 Arial,Helvetica,sans-serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.ty b{font-weight:900}
+.ty-brand{text-align:center;font:900 21px/1.1 Arial,Helvetica,sans-serif;margin:0 0 2mm}
+.ty p{margin:0 0 2.5mm;font-size:14px}
+.ty-h{text-align:center;font:700 22px/1.05 Arial,sans-serif;margin:1mm 0 2mm}.ty-h span{font-weight:700;font-size:17px}
 .ty-d{border-top:1.5px dashed #000;margin:1.5mm 0}.ty-l{border-top:1.5px solid #000;margin:1.5mm 0}
 .ty-code{text-align:center;font:700 17px Arial,sans-serif}.ty-code b{font-size:26px}
 .ty-t{width:100%;border-collapse:collapse}.ty-t td{vertical-align:top;padding:0.6mm 0}.ty-t .q{width:11mm;text-align:center;vertical-align:middle}.ty-t .t{width:19mm;text-align:right;vertical-align:middle;white-space:nowrap}
 .ty-t .sub td:first-child{padding-left:3mm}.ty-t.tot td{font-size:15px;padding-top:1mm}
-.ty-s{font-size:10.5px;margin:1.5mm 0}.ty-s.c{text-align:center}
+.ty-s{font-size:11.5px;margin:1.5mm 0}.ty-s.c{text-align:center}
 .ty-qr{display:flex;justify-content:center;margin:3mm 0 1mm}.ty-qr svg{width:32mm;height:32mm}
 </style>`;
       }
@@ -19440,22 +19446,20 @@ ${qr}</div>
       function chanProfitPanel(R, cls = "") {
         const { g, all } = chanProfit(R);
         const kar = x => x.ciro - x.mal - x.kom;
-        const cols = [...Object.entries(g).map(([k, x]) => [GRP_N[k], x]), ["Toplam", all]];
-        const pf = Object.entries(g.pf.by);
-        const row = (n, f, neg, b) => `<tr${b ? ' class="tot"' : ""}><td>${n}</td>${cols.map(([, x]) => `<td class="r num">${x.n ? (neg && f(x) ? "−" : "") + fmt(Math.abs(f(x))) : "—"}</td>`).join("")}</tr>`;
+        const chs = Object.values(g)
+          .flatMap(G => Object.entries(G.by))
+          .sort((a, b) => b[1].ciro - a[1].ciro);
+        const nm = k => (k === "masa" ? "Dükkan (masa)" : CH[k]?.n || k);
+        const money = (v, neg) => (v ? (neg ? "−" : "") + fmt(Math.abs(v)) : "—");
+        const card = (title, color, x, tot) => {
+          const k = kar(x);
+          return `<div class="kcard ${tot ? "tot" : ""}" style="--c:${color}"><div class="kc-h"><span class="kc-logo">${tot ? "Σ" : esc(title[0])}</span><b>${esc(title)}</b><span class="hint">${x.n} sipariş</span></div>
+            <div class="kc-k"><span>Kâr</span><b class="num ${k < 0 ? "neg" : ""}">${k < 0 ? "−" : ""}${fmt(Math.abs(k))}</b>${x.ciro ? `<small>%${Math.round((k / x.ciro) * 100)}</small>` : ""}</div>
+            <dl><dt>Satış</dt><dd>${money(x.brut)}</dd><dt>İndirim</dt><dd>${money(x.ind, true)}</dd><dt>Komisyon</dt><dd>${money(x.kom, true)}</dd><dt>Maliyet</dt><dd>${money(x.mal, true)}</dd></dl></div>`;
+        };
         return `<section class="panel ${cls} chprof"><div class="split"><h3>Kanal bazında kâr</h3><span class="hint">kapanan siparişler</span></div>
-          <div class="wrapx"><table class="mtable"><thead><tr><th></th>${cols.map(([n]) => `<th class="r">${n}</th>`).join("")}</tr></thead><tbody>
-          <tr><td>Sipariş</td>${cols.map(([, x]) => `<td class="r num">${x.n || "—"}</td>`).join("")}</tr>
-          ${row("Satış (menü fiyatıyla)", x => x.brut)}
-          ${row("İndirim / kampanya", x => x.ind, true)}
-          ${row("Ciro (tahsil edilen)", x => x.ciro, false, true)}
-          ${row("Malzeme maliyeti", x => x.mal, true)}
-          ${row("Platform komisyonu", x => x.kom, true)}
-          ${row("Kâr", kar, false, true)}
-          <tr><td>Kâr oranı</td>${cols.map(([, x]) => `<td class="r num">${x.ciro ? "%" + Math.round((kar(x) / x.ciro) * 100) : "—"}</td>`).join("")}</tr>
-          </tbody></table></div>
-          ${pf.length > 1 ? `<div class="paylist" style="margin-top:8px">${pf.map(([k, x]) => `<div class="split hint"><span>${CH[k]?.n || k}: ${x.n} sipariş · ciro ${fmt(x.ciro)} · komisyon −${fmt(x.kom)}</span><b class="num">kâr ${fmt(kar(x))}</b></div>`).join("")}</div>` : ""}
-          <p class="hint" style="margin:6px 0 0">Kâr = ciro − malzeme maliyeti − platform komisyonu. Kira, maaş gibi genel giderler burada düşülmez (onlar “Net kazanç”ta).${!APPCH.some(k => INTEG.comm?.[k]) ? " Platform komisyon oranı girilmemiş: Ayarlar → Platformlar." : ""}</p></section>`;
+          ${all.n ? `<div class="kgrid">${card("Toplam", "#0f3d33", all, true)}${chs.map(([k, x]) => card(nm(k), CH[k]?.c || "#888", x)).join("")}</div>` : `<p class="hint">Bu dönemde kapanan sipariş yok.</p>`}
+          <p class="hint" style="margin:10px 0 0">Kâr = satış − indirim − platform komisyonu − malzeme maliyeti. Kira, maaş gibi genel giderler burada düşülmez (onlar “Net kazanç”ta).${!APPCH.some(k => INTEG.comm?.[k]) ? " Platform komisyon oranı girilmemiş: Ayarlar → Platformlar." : ""}</p></section>`;
       }
 
       // ---------- Stok girişi: toplam tutar ⇄ birim fiyat ----------
@@ -19708,6 +19712,176 @@ ACTIONS.unshift(a => {
   return false;
 });
 
+
+// ================= 13 Aralık =================
+// ---------- Yoğunluğu al: siparişleri belirli bir süre kapat, süre bitince kendiliğinden aç ----------
+const busyKs = () => [srvReady() ? "qr" : "", "wa", tgoCfg().on ? "tgo" : ""].filter(Boolean);
+const busyLeft = () => (EXTRA.busy ? Math.max(0, EXTRA.busy.until - Date.now()) : 0);
+function busyBtn() {
+  if (EXTRA.busy) {
+    const m = Math.ceil(busyLeft() / 60000);
+    return `<span class="busychip">${IC.clock || ""} Yoğun · açılmasına <b class="num">${m} dk</b></span><button class="btn sm pri" data-act="busyEnd">Şimdi aç</button>`;
+  }
+  return `<button class="btn sm busybtn" data-act="busyAsk">Yoğunluğu al</button>`;
+}
+ACTIONS.unshift((a, b) => {
+  if (a === "busyAsk") {
+    return alertBox(
+      "Yoğunluğu al",
+      `Seçtiğiniz süre boyunca <b>${busyKs().map(k => INTAKE_N[k]).join(", ")}</b> sipariş almaz. Süre bitince kendiliğinden açılır.`,
+      `<div class="busyopts">${[15, 30, 45].map(m => `<button class="btn" data-act="busyGo" data-m="${m}"><b class="num">${m}</b> dk</button>`).join("")}</div>
+       <div class="busyman"><input id="busy-m" class="num" type="number" min="1" max="600" placeholder="Başka süre"><span>dk</span><button class="btn pri" data-act="busyGo">Kapat</button></div>`,
+    );
+  }
+  if (a === "busyGo") {
+    const m = Math.round(+(b.dataset.m || $("#busy-m")?.value) || 0);
+    if (!(m > 0 && m <= 600)) return toast("Dakika yazın (1–600)");
+    const ks = busyKs().filter(k => intakeOn(k));
+    EXTRA.busy = { until: Date.now() + m * 60000, ks, m };
+    modal("");
+    ks.forEach(k => intakeSet(k, false));
+    act("Yoğunluk", `${m} dk sipariş alımı kapatıldı (${ks.map(k => INTAKE_N[k]).join(", ") || "—"})`, "", "Ayarlar");
+    persist();
+    render();
+    return;
+  }
+  if (a === "busyEnd") return busyEnd("elle açıldı");
+  if (a === "intakeAll" && b.dataset.v === "1" && EXTRA.busy) {
+    delete EXTRA.busy;
+    persist();
+  }
+  return false;
+});
+function busyEnd(why) {
+  const B = EXTRA.busy;
+  if (!B) return;
+  delete EXTRA.busy;
+  (B.ks || []).forEach(k => !intakeOn(k) && intakeSet(k, true));
+  act("Yoğunluk bitti", `Sipariş alımı tekrar açıldı · ${why}`, "", "Ayarlar");
+  toast("Sipariş alımı tekrar açıldı");
+  persist();
+  if (S.user) render();
+}
+setInterval(() => {
+  if (EXTRA.busy && busyLeft() <= 0 && !(typeof syncSlave === "function" && syncSlave())) busyEnd("süre doldu");
+}, 5000);
+
+// ---------- Teslim süresi: mesafeye göre (2 km'ye kadar 25 dk, sonraki her km +10 dk) ----------
+const ETA_BASE = 25, ETA_KM = 2, ETA_STEP = 10;
+const etaMin = km => (km <= ETA_KM ? ETA_BASE : ETA_BASE + Math.ceil(km - ETA_KM) * ETA_STEP);
+function kmBetween(a, b) {
+  const R = 6371, r = x => (x * Math.PI) / 180;
+  const dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng);
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const shopLoc = () => (SET.loc && isFinite(SET.loc.lat) && isFinite(SET.loc.lng) ? SET.loc : null);
+function orderLoc(o) {
+  const r = o.tgoR || o.loc;
+  const lat = parseFloat(r?.lat), lng = parseFloat(r?.lng);
+  return isFinite(lat) && isFinite(lng) && (lat || lng) ? { lat, lng } : null;
+}
+function orderEta(o) {
+  if (o.pickup || o.channel === "masa") return null;
+  const s = shopLoc(), d = orderLoc(o);
+  if (!s || !d) return null;
+  const km = kmBetween(s, d), min = etaMin(km);
+  return { km, min, until: o.createdAt + min * 60000 };
+}
+function etaLine(o) {
+  if (o.status !== "acik") return "";
+  const e = orderEta(o);
+  if (!e) return "";
+  const left = Math.round((e.until - Date.now()) / 60000);
+  const hm = new Date(e.until).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  const late = left < 0;
+  return `<div class="eta ${late ? "late" : left <= 5 ? "soon" : ""}">${IC.clock || ""}<span>Teslim süresi: <b>${e.min} dk</b> · son saat <b>${hm}</b></span><small>${e.km.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} km · ${late ? `<b>${-left} dk gecikti</b>` : `${left} dk kaldı`}</small></div>`;
+}
+function teslimPanel() {
+  const l = shopLoc();
+  return `<section class="panel"><h3>Teslim süresi</h3>
+    <p class="hint" style="margin:0">Paket siparişin kaç dakikada teslim edilmesi gerektiği mesafeye göre hesaplanır: <b>2 km'ye kadar 25 dk</b>, sonraki her km için <b>+10 dk</b>. Mesafe, restoranın konumu ile müşterinin konumu arasında (kuş uçuşu) ölçülür. Konumu gelmeyen siparişlerde süre gösterilmez.</p>
+    <div class="row" style="align-items:end"><div class="field" style="flex:1;margin:0"><label class="lbl" for="loc-in">Restoranın konumu (enlem, boylam ya da Google Maps linki)</label><input id="loc-in" value="${l ? l.lat + ", " + l.lng : ""}" placeholder="39.1458, 34.1605"></div>
+    <button class="btn" data-act="locSave">Kaydet</button><button class="btn" data-act="locHere">Bu cihazın konumunu al</button></div>
+    ${l ? `<p class="hint" style="margin:0">Kayıtlı konum: <a href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" rel="noopener">haritada gör</a></p>` : `<p class="hint" style="margin:0;color:var(--bad)">Konum girilmemiş: teslim süresi hesaplanamaz.</p>`}</section>`;
+}
+function locParse(t) {
+  const m = String(t).match(/(-?\d{1,2}\.\d+)\s*[, ]\s*(-?\d{1,3}\.\d+)/);
+  return m ? { lat: +m[1], lng: +m[2] } : null;
+}
+ACTIONS.unshift(a => {
+  if (a === "locSave") {
+    const l = locParse($("#loc-in")?.value || "");
+    if (!l) return toast("Konum anlaşılmadı: örnek 39.1458, 34.1605");
+    SET.loc = l;
+    act("Restoran konumu", `${l.lat}, ${l.lng}`, "", "Ayarlar");
+    persist();
+    toast("Konum kaydedildi");
+    return render();
+  }
+  if (a === "locHere") {
+    if (!navigator.geolocation) return toast("Bu cihaz konum vermiyor");
+    navigator.geolocation.getCurrentPosition(
+      p => {
+        SET.loc = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6) };
+        persist();
+        toast("Konum alındı ve kaydedildi");
+        render();
+      },
+      () => toast("Konum alınamadı (izin verilmedi)"),
+      { enableHighAccuracy: true, timeout: 15000 },
+    );
+    return;
+  }
+  return false;
+});
+
+// ---------- Yeni müşteri uyarısı (platform siparişleri) ----------
+const ncNorm = s => String(s || "").toLocaleLowerCase("tr").replace(/[^a-z0-9çğıöşü]+/g, " ").trim();
+function isNewCust(o) {
+  if (o.platNew === true) return true; // platform kendisi "ilk sipariş" derse
+  if (o.custId) return false;
+  const cu = o.customer || {};
+  const ad = o.pickup ? "" : ncNorm(cu.address), nm = ncNorm(cu.name);
+  const realPhone = cu.phone && cu.phone.replace(/\D/g, "") !== TGO_CC.replace(/\D/g, "") ? cu.phone : "";
+  if (realPhone && typeof byPhone === "function" && byPhone(realPhone)) return false;
+  if (ad && CUSTOMERS.some(c => (c.addresses || []).some(a => ncNorm(a) === ad))) return false;
+  return !S.orders.some(x => x.id !== o.id && x.createdAt < o.createdAt && x.status !== "iptal" && x.customer && ((ad && ncNorm(x.customer.address) === ad) || (nm.length >= 5 && nm !== "musteri" && nm !== "müşteri" && ncNorm(x.customer.name) === nm)));
+}
+const NC_TXT = "Dikkat! Bu yeni bir müşteri. Her şeyi en iyi şekilde yapın ki tekrar sipariş versin.";
+function ncLine(o) {
+  return o.nc && o.status === "acik" ? `<div class="ncbar">★ <b>Yeni müşteri</b> · her şey en iyi şekilde olsun, tekrar sipariş versin</div>` : "";
+}
+function ncScan() {
+  let ch = false;
+  S.orders.forEach(o => {
+    if (!("nc" in o) && APPCH.includes(o.channel) && o.status === "acik") {
+      o.nc = isNewCust(o);
+      ch = true;
+      if (o.nc && Date.now() - o.createdAt < 10 * 60000) ncShow(o);
+    }
+  });
+  if (ch) {
+    persist();
+    if (S.user && !$(".modal:not([hidden]) input:focus, input:focus, textarea:focus")) render();
+  }
+}
+function ncShow(o) {
+  if (!S.user) return;
+  let el = $("#nc-pop");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "nc-pop";
+    document.body.appendChild(el);
+  }
+  el.innerHTML = `<div class="ncpop" role="alert"><span class="ncstar">★</span><div><b>${esc(CH[o.channel]?.n || "")} ${esc(o.code || "")} · ${esc(o.customer?.name || "")}</b><p>${NC_TXT}</p></div><button class="btn pri" data-act="ncOk">Anladım</button></div>`;
+}
+ACTIONS.unshift(a => {
+  if (a === "ncOk") return $("#nc-pop")?.remove();
+  return false;
+});
+setInterval(ncScan, 2000);
+
 </script>
 
     <style>
@@ -19791,6 +19965,28 @@ ACTIONS.unshift(a => {
 .upd-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pri,#0f6b5a),#3fb38f,var(--pri,#0f6b5a));background-size:200% 100%;animation:updMove 1.2s linear infinite;border-radius:8px}
 @keyframes updMove{to{background-position:-200% 0}}
 .upd-box small{color:#777}
+
+.slip{font-weight:700;color:#000}
+.busybtn{border-color:var(--warn,#d98a00);color:#a86200;font-weight:700}
+.busychip{display:inline-flex;gap:6px;align-items:center;background:#fff3d6;color:#8a5200;border-radius:999px;padding:6px 12px;font-size:14px}
+.busyopts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 8px}.busyopts .btn{padding:14px 0;font-size:15px}.busyopts b{font-size:22px;margin-right:3px}
+.busyman{display:flex;gap:8px;align-items:center}.busyman input{flex:1;min-width:0}
+.eta{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;background:#e9f6f1;color:#0d5c4c;border-radius:10px;padding:6px 10px;margin:6px 0;font-size:14px}
+.eta svg{width:16px;height:16px}.eta small{margin-left:auto;color:inherit;opacity:.85}
+.eta.soon{background:#fff3d6;color:#8a5200}.eta.late{background:#fde4e1;color:#b3261e}
+.ncbar{background:linear-gradient(90deg,#fff1c2,#ffe08a);color:#6b4500;border-radius:10px;padding:7px 10px;margin:6px 0;font-size:14px;border:1px solid #f3c74a}
+#nc-pop{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:9000;width:min(620px,94vw);animation:ncIn .35s ease}
+@keyframes ncIn{from{transform:translate(-50%,-30px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+.ncpop{display:flex;gap:14px;align-items:center;background:#fff8e1;border:2px solid #f3b81f;border-radius:16px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.22)}
+.ncpop p{margin:3px 0 0;font-size:15px}.ncstar{font-size:34px;color:#e0a000;animation:updPulse 1.4s ease-in-out infinite}
+.kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:10px}
+.kcard{border:1px solid var(--line,#e5e5e5);border-top:4px solid var(--c);border-radius:14px;padding:12px 14px;background:var(--card,#fff);display:grid;gap:8px}
+.kcard.tot{background:#0f3d33;color:#fff;border-color:#0f3d33}.kcard.tot .hint,.kcard.tot dt,.kcard.tot .kc-k span{color:#b9d8cf}.kcard.tot .kc-logo{background:#fff;color:#0f3d33}
+.kc-h{display:flex;align-items:center;gap:8px}.kc-h b{font-size:15px;line-height:1.2}.kc-h .hint{margin-left:auto;font-size:12px;white-space:nowrap}
+.kc-logo{width:28px;height:28px;border-radius:8px;background:var(--c);color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px;flex:none}
+.kc-k{display:flex;align-items:baseline;gap:8px}.kc-k span{font-size:13px;opacity:.75}.kc-k b{font-size:26px;letter-spacing:-.5px}.kc-k b.neg{color:var(--bad,#b3261e)}.kc-k small{margin-left:auto;font-weight:700;font-size:13px;background:rgba(15,107,90,.1);padding:2px 8px;border-radius:999px}
+.kcard.tot .kc-k small{background:rgba(255,255,255,.15)}
+.kcard dl{display:grid;grid-template-columns:1fr auto;gap:3px 10px;margin:0;font-size:13.5px}.kcard dt{color:var(--mut,#666)}.kcard dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 </style>
 
     <!-- ============================== js/main.js ============================== -->
