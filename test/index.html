@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612131950";
+      const APP_BUILD = "202612131955";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -19790,6 +19790,7 @@ function orderEta(o) {
 }
 function etaLine(o) {
   if (o.status !== "acik") return "";
+  if (!shopLoc() && !o.pickup && o.channel !== "masa" && viewOK("set")) return `<div class="eta soon"><span>Teslim süresi için restoranın konumunu girin: <b>Ayarlar → İşletme → Teslim süresi</b></span></div>`;
   const e = orderEta(o);
   if (!e) return "";
   const left = Math.round((e.until - Date.now()) / 60000);
@@ -19797,6 +19798,24 @@ function etaLine(o) {
   const late = left < 0;
   return `<div class="eta ${late ? "late" : left <= 5 ? "soon" : ""}">${IC.clock || ""}<span>Teslim süresi: <b>${e.min} dk</b> · son saat <b>${hm}</b></span><small>${e.km.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} km · ${late ? `<b>${-left} dk gecikti</b>` : `${left} dk kaldı`}</small></div>`;
 }
+// TEST: demo platform siparişine restoran çevresinde rastgele konum ver (0,5–5 km)
+ACTIONS.unshift(a => {
+  if (a === "sim" && IS_TEST) {
+    const n = S.orders.length;
+    setTimeout(() => {
+      const L = shopLoc();
+      if (!L) return;
+      S.orders.slice(n).forEach(o => {
+        if (orderLoc(o) || o.channel === "masa") return;
+        const km = 0.5 + Math.random() * 4.5, t = Math.random() * 2 * Math.PI;
+        o.loc = { lat: +(L.lat + (km / 111) * Math.cos(t)).toFixed(6), lng: +(L.lng + (km / (111 * Math.cos((L.lat * Math.PI) / 180))) * Math.sin(t)).toFixed(6) };
+      });
+      persist();
+      render();
+    }, 60);
+  }
+  return false;
+});
 function teslimPanel() {
   const l = shopLoc();
   return `<section class="panel"><h3>Teslim süresi</h3>
