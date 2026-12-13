@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612132210";
+      const APP_BUILD = "202612132230";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -9766,7 +9766,7 @@
 
       function kasaHist() {
         return KASA.hist.length
-          ? `<section class="panel" style="margin-top:14px"><h3>Önceki günler</h3><div class="wrapx"><table class="mtable sm"><thead><tr><th>Tarih</th><th class="r">Açılış</th><th class="r">Nakit</th><th class="r">Kart</th><th class="r">Online</th><th class="r">Kasada olmalı</th><th class="r">Sayılan</th><th class="r">Fark</th><th>Kapatan</th><th></th></tr></thead><tbody>${KASA.hist.map(h => `<tr><td>${dShort(h.date)}</td><td class="r num">${fmt(h.opening)}</td><td class="r num">${fmt(h.cash)}</td><td class="r num">${fmt(h.card)}</td><td class="r num">${fmt(h.online)}</td><td class="r num">${fmt(h.exp)}</td><td class="r num">${fmt(h.counted)}</td><td class="r num" style="color:${h.diff < 0 ? "var(--bad)" : h.diff > 0 ? "var(--warn)" : "var(--ok)"};font-weight:600">${h.diff ? (h.diff > 0 ? "+" : "") + fmt(h.diff) : "Tam"}</td><td>${esc(h.u)}</td><td class="r"><button class="btn sm ghost" data-act="khDay" data-d="${h.date}">Hareketler${h.edited ? " ✎" : ""}</button></td></tr>`).join("")}</tbody></table></div></section>`
+          ? `<section class="panel" style="margin-top:14px"><h3>Önceki günler</h3><div class="wrapx"><table class="mtable sm"><thead><tr><th>Tarih</th><th class="r">Açılış</th><th class="r">Nakit</th><th class="r">Kart</th><th class="r">Online</th><th class="r">Kasada olmalı</th><th class="r">Sayılan</th><th class="r">Fark</th><th>Kapatan</th><th></th></tr></thead><tbody>${KASA.hist.map(h => `<tr><td>${dShort(h.date)}</td><td class="r num">${fmt(h.opening)}</td><td class="r num">${fmt(h.cash)}</td><td class="r num">${fmt(h.card)}</td><td class="r num">${fmt(h.online)}</td><td class="r num">${fmt(h.exp)}</td><td class="r num">${fmt(h.counted)}</td><td class="r num" style="color:${h.diff < 0 ? "var(--bad)" : h.diff > 0 ? "var(--warn)" : "var(--ok)"};font-weight:600">${h.diff ? (h.diff > 0 ? "+" : "") + fmt(h.diff) : "Tam"}</td><td>${esc(h.u)}</td><td class="r"><button class="btn sm ghost" data-act="kuDay" data-d="${h.date}">Kuryeler</button> <button class="btn sm ghost" data-act="khDay" data-d="${h.date}">Hareketler${h.edited ? " ✎" : ""}</button></td></tr>`).join("")}</tbody></table></div></section>`
           : "";
       }
 
@@ -9811,12 +9811,12 @@
                 .join("")}</tbody></table></div>`
             : ""
         }
-        <div class="wrapx"><table class="mtable sm"><thead><tr><th>Kurye</th><th class="r">Teslimat</th><th class="r">Topladığı nakit</th><th class="r">Kasaya verilecek</th><th></th></tr></thead><tbody>${couriers
+        ${typeof kuryeTable === "function" ? kuryeTable(T0, n => (left(n) ? `<button class="btn sm" data-act="cashIn" data-n="${esc(n)}">Nakdi teslim al · ${fmt(left(n))}</button>` : '<span class="chip ok">Nakit teslim alındı</span>')) + "</section>" : `<div class="wrapx"><table class="mtable sm"><thead><tr><th>Kurye</th><th class="r">Teslimat</th><th class="r">Topladığı nakit</th><th class="r">Kasaya verilecek</th><th></th></tr></thead><tbody>${couriers
           .map(
             n =>
               `<tr><td><b>${esc(n)}</b></td><td class="r num">${today.filter(o => o.courier === n).length}</td><td class="r num">${fmt(cash(n))}</td><td class="r num">${left(n) ? `<b>${fmt(left(n))}</b>` : '<span class="chip ok">Teslim alındı</span>'}</td><td>${left(n) ? `<button class="btn" data-act="cashIn" data-n="${esc(n)}">Teslim alındı</button>` : ""}</td></tr>`,
           )
-          .join("")}</tbody></table></div></section>`;
+          .join("")}</tbody></table></div></section>`}`;
       }
 
       function kasaMoveModal(t) {
@@ -9938,7 +9938,7 @@
          <div class="wzsum"><div><span class="lbl">Bugün teslimat</span><b class="num">${mine.length}</b></div><div><span class="lbl">Ort. süre</span><b class="num">${mine.length ? Math.round(avg) + " dk" : "—"}</b></div><div><span class="lbl">Kazanç</span><b class="num">${fmt(due - pd)}</b></div></div>
          <div class="row"><span class="inunit"><input class="price num" type="number" min="0" value="${s.fee || 0}" data-act="feeSet" data-id="${s.id}" aria-label="Paket başı ücret"><small>₺ / paket</small></span><button class="btn pri" data-act="cPay" data-id="${s.id}" ${due - pd > 0 ? "" : "disabled"} style="margin-left:auto">Ödeme yap</button></div></article>`;
           })
-          .join("")}</div>`;
+          .join("")}</div>${typeof kuryeReport === "function" ? kuryeReport() : ""}`;
         } else
           b = ACTLOG.length
             ? `<div class="wrapx"><table class="mtable"><thead><tr><th>Zaman</th><th>Kim</th><th>İşlem</th><th>Ayrıntı</th><th>Onaylayan</th></tr></thead><tbody>${ACTLOG.slice(
@@ -20054,6 +20054,57 @@ ACTIONS.unshift((a, b) => {
 
 
 
+
+// ---------- Kurye raporu: kurye o gün müşteriden ne kadar aldı (nakit / kart / havale-IBAN / online) ----------
+const KU_M = ["Nakit", "Kart", "Havale", "Online"];
+const kuM = m => (/online/i.test(m) ? "Online" : /havale|eft|iban/i.test(m) ? "Havale" : /kart|pos|ökc/i.test(m) ? "Kart" : /nakit/i.test(m) ? "Nakit" : "Diğer");
+function kuryeDay(day) {
+  const list = S.orders.filter(o => o.status === "kapali" && o.courier && bizIso(o.closedAt || o.createdAt) === day);
+  const z = () => ({ n: 0, Nakit: 0, Kart: 0, Havale: 0, Online: 0, Diğer: 0, tot: 0 });
+  const by = {}, all = z();
+  list.forEach(o => {
+    const x = (by[o.courier] = by[o.courier] || z());
+    x.n++;
+    all.n++;
+    (o.paid || []).forEach(p => {
+      const k = kuM(p.m);
+      x[k] += +p.a || 0;
+      x.tot += +p.a || 0;
+      all[k] += +p.a || 0;
+      all.tot += +p.a || 0;
+    });
+  });
+  return { by, all, list };
+}
+function kuryeTable(day, extra) {
+  const { by, all } = kuryeDay(day);
+  const names = Object.keys(by).sort((a, b) => a.localeCompare(b, "tr"));
+  if (!names.length) return `<p class="hint" style="margin:8px 0 0">${dShort(day)} günü kuryeyle teslim edilen paket yok.</p>`;
+  const dg = all.Diğer > 0;
+  const v = x => (x ? fmt(x) : '<span class="hint">—</span>');
+  const row = (n, x, tot) => `<tr class="${tot ? "tot" : ""}"><td>${tot ? "<b>Toplam</b>" : `<b>${esc(n)}</b>`}</td><td class="r num">${x.n}</td>${KU_M.map(m => `<td class="r num">${v(x[m])}</td>`).join("")}${dg ? `<td class="r num">${v(x.Diğer)}</td>` : ""}<td class="r num"><b>${fmt(x.tot)}</b></td>${extra ? `<td class="r">${tot ? "" : extra(n)}</td>` : ""}</tr>`;
+  return `<div class="wrapx"><table class="mtable sm kurtbl"><thead><tr><th>Kurye</th><th class="r">Paket</th><th class="r">Nakit</th><th class="r">Kart</th><th class="r">Havale / IBAN</th><th class="r">Online</th>${dg ? '<th class="r">Diğer</th>' : ""}<th class="r">Toplam</th>${extra ? "<th></th>" : ""}</tr></thead><tbody>${names.map(n => row(n, by[n])).join("")}${names.length > 1 ? row("", all, true) : ""}</tbody></table></div>
+  <p class="hint" style="margin:6px 0 0">Online = müşteri uygulamada / linkte ödedi, kurye para almadı. Kuryenin kasaya getireceği sadece <b>nakit</b>tir; kart POS'tan, havale IBAN'a gelir.</p>`;
+}
+function kuryeReport() {
+  const d = S.kuD || T0;
+  const prev = iso(new Date(parseISO(d).getTime() - 86400000)),
+    next = iso(new Date(parseISO(d).getTime() + 86400000));
+  return `<section class="panel" style="margin-top:16px"><div class="split"><h3>Kurye raporu</h3><div class="row" style="gap:6px;align-items:center">
+    <button class="btn sm" data-act="kuD" data-d="${prev}" aria-label="Önceki gün">‹</button><input type="date" class="sel" id="ku-d" value="${d}" max="${T0}" style="width:auto"><button class="btn sm" data-act="kuD" data-d="${next}" ${d >= T0 ? "disabled" : ""} aria-label="Sonraki gün">›</button>${d !== T0 ? `<button class="btn sm" data-act="kuD" data-d="${T0}">Bugün</button>` : ""}</div></div>
+    <p class="hint" style="margin:0">${dShort(d)}${d === T0 ? " (bugün)" : ""}: her kurye müşterilerden hangi şekilde ne kadar aldı.</p>${kuryeTable(d)}</section>`;
+}
+document.addEventListener("change", e => {
+  if (e.target.id !== "ku-d" || !e.target.value) return;
+  S.kuD = e.target.value > T0 ? T0 : e.target.value;
+  render();
+});
+ACTIONS.unshift((a, b) => {
+  if (a === "kuD") return (S.kuD = b.dataset.d > T0 ? T0 : b.dataset.d), render();
+  if (a === "kuDay") return modal(`<h2>Kuryeler · ${dShort(b.dataset.d)}</h2>${kuryeTable(b.dataset.d)}<button class="btn ghost" data-act="close">Kapat</button>`);
+  return false;
+});
+
 </script>
 
     <style>
@@ -20181,6 +20232,7 @@ ACTIONS.unshift((a, b) => {
 .home.tablo{grid-template-columns:minmax(0,1fr)!important}.home.tablo .tables{position:static}.home.tablo .floor{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
 .otbl th,.otbl td{padding-left:10px;padding-right:10px}
 
+.kurtbl tr.tot td{border-top:2px solid var(--line,#ddd);background:var(--bg,#f6f6f3)}
 </style>
 
     <!-- ============================== js/main.js ============================== -->
