@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612132035";
+      const APP_BUILD = "202612132045";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -19690,9 +19690,10 @@ ${qr}</div>
     
 // ---------- Yeni sürüme geçerken animasyon (~15 sn) ----------
 const UPD_MS = 15000;
-function updAnim() {
+// "Yenile"ye basınca sayfa hemen yeni sürümle açılır; pencereyi YENİ sürüm gösterir (her zaman son tasarım)
+const UPD_FLAG = (IS_TEST ? "nazura-test" : "nazura") + "-updanim";
+function updAnim(done) {
   if ($("#upd-ov")) return;
-  persist();
   const name = IS_TEST ? "Карамелька" : "Nazura";
   const steps = ["Yeni sürüm indiriliyor…", "Verileriniz kontrol ediliyor…", "Menü ve siparişler korunuyor…", "Yeni özellikler hazırlanıyor…", "Neredeyse bitti…"];
   const ov = document.createElement("div");
@@ -19701,9 +19702,6 @@ function updAnim() {
     <h2>${esc(name)} güncelleniyor</h2><div class="upd-note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><div><b>Verileriniz güvende</b><span>Lütfen sayfayı kapatmayın</span></div></div>
     <p id="upd-t">${steps[0]}</p><div class="upd-row"><div class="upd-bar"><i id="upd-b"></i></div><b id="upd-p" class="num">0%</b></div></div>`;
   document.body.appendChild(ov);
-  // yeni sürümü arka planda önceden indir
-  fetch(location.pathname + "?v=" + (S.newVer || Date.now()), { cache: "reload" }).catch(() => {});
-  if (navigator.serviceWorker?.getRegistration) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {});
   const L = 2 * Math.PI * 52, t0 = Date.now(), c = $("#upd-c");
   c.style.strokeDasharray = L;
   const tick = () => {
@@ -19716,15 +19714,40 @@ function updAnim() {
     if (k < 1) requestAnimationFrame(tick);
     else {
       $("#upd-t").textContent = "Tamamlandı ✓";
-      setTimeout(() => location.reload(), 600);
+      setTimeout(() => (done ? done() : location.reload()), 700);
     }
   };
   requestAnimationFrame(tick);
 }
 ACTIONS.unshift(a => {
-  if (a === "appReload") return updAnim();
+  if (a === "appReload") {
+    persist();
+    try {
+      localStorage.setItem(UPD_FLAG, String(Date.now()));
+    } catch (e) {}
+    if (navigator.serviceWorker?.getRegistration) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {});
+    setTimeout(() => location.reload(), 150);
+    return;
+  }
   return false;
 });
+(function updAfterReload() {
+  let t = 0;
+  try {
+    t = +localStorage.getItem(UPD_FLAG) || 0;
+    localStorage.removeItem(UPD_FLAG);
+  } catch (e) {}
+  if (!t || Date.now() - t > 60000) return;
+  const go = () =>
+    updAnim(() => {
+      const ov = $("#upd-ov");
+      if (!ov) return;
+      ov.style.transition = "opacity .4s";
+      ov.style.opacity = "0";
+      setTimeout(() => ov.remove(), 450);
+    });
+  document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", go) : go();
+})();
 
 
 // ================= 13 Aralık =================
