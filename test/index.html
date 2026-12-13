@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612132110";
+      const APP_BUILD = "202612132130";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -8230,6 +8230,8 @@
         const lanes =
           S.otab === "gecmis"
             ? tableHistory()
+            : S.otab === "aktif" && typeof ordTable === "function" && oView() === "tablo"
+            ? ordTable(act)
             : S.otab === "aktif"
             ? `<div class="lanes">${LANES.map(([k, n, st, c]) => {
                 const l = act
@@ -8251,7 +8253,7 @@
          ${S.user.role === "garson" ? "" : `<div class="hsact">${alarmBtn()}<button class="btn" data-act="refreshNow" title="Siparişleri hemen kontrol et">${IC_REF} Yenile</button><button class="btn pri" data-act="newPaket">${IC.plus} Yeni paket sipariş</button>${IS_TEST && S.user.role === "admin" ? `<button class="btn" data-act="sim">${IC.plus} Platform siparişi (demo)</button><button class="btn" data-act="qrSim">${IC.plus} QR siparişi (demo)</button>` : ""}</div>`}
         </div>
         ${typeof intakeBar === "function" ? intakeBar() : ""}${connStrip()}${qrPanel(qp)}
-        <div class="home ${S.showTables ? "" : "notables"}">
+        <div class="home ${S.showTables ? "" : "notables"} ${S.otab === "aktif" && typeof oView === "function" && oView() === "tablo" ? "tablo" : ""}">
         ${S.showTables ? "" : "<!--"}<section class="tables"><div class="sechead"><h2 class="sec">Masalar</h2><div class="legend"><span style="--c:var(--accent)">Dolu</span><span style="--c:var(--ok)">Hazır</span><span style="--c:var(--warn)">40 dk+</span></div></div>
          <div class="floor">${tiles}</div></section>${S.showTables ? "" : "-->"}
         <section class="board">
@@ -8264,7 +8266,7 @@
             ["paket", "Paket"],
           ]
             .map(([k, n]) => `<button class="${S.ofilt === k ? "on" : ""}" data-act="ofilt" data-f="${k}">${n}</button>`)
-            .join("")}</div></div>
+            .join("")}</div>${typeof oViewSeg === "function" ? oViewSeg() : ""}</div>
          ${lanes}
         </section></div>`;
       }
@@ -19974,6 +19976,80 @@ ACTIONS.unshift(a => {
 });
 setInterval(ncScan, 2000);
 
+
+// ---------- Ana Sayfa: siparişler Tablo / Kart görünümü (bu cihazda hatırlanır) ----------
+const OV_KEY = (IS_TEST ? "nazura-test" : "nazura") + "-oview";
+const oView = () => {
+  try {
+    return localStorage.getItem(OV_KEY) || "kart";
+  } catch (e) {
+    return "kart";
+  }
+};
+function oViewSeg() {
+  if (S.otab !== "aktif") return "";
+  const v = oView();
+  return `<div class="seg2" role="group" aria-label="Görünüm">${[["tablo", "Tablo"], ["kart", "Kart"]].map(([k, n]) => `<button class="${v === k ? "on" : ""}" data-act="oView" data-v="${k}">${n}</button>`).join("")}</div>`;
+}
+const hms = t => new Date(t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+function mapUrlOf(o) {
+  const l = orderLoc(o);
+  if (l) return `https://www.google.com/maps?q=${l.lat},${l.lng}`;
+  const a = o.customer?.address;
+  return a && !o.pickup ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(a + ", Kırşehir") : "";
+}
+function oRow(o) {
+  const c = CH[o.channel] || { n: o.channel, c: "#888" };
+  const steps = online(o) ? ON : OFF,
+    si = steps.findIndex(s => s[0] === o.stage),
+    nx = steps[si + 1];
+  const e = orderEta(o),
+    mu = mapUrlOf(o);
+  const left = e ? Math.round((e.until - Date.now()) / 60000) : null;
+  const mins = Math.max(0, Math.round((Date.now() - o.createdAt) / 60000));
+  const items = o.items.map(i => `${i.qty > 1 ? i.qty + "× " : ""}${iName(i)}`).join(", ");
+  const yeni = o.stage === "yeni";
+  const crSel =
+    online(o) && ["alindi", "hazirlaniyor", "hazir"].includes(o.stage) && couriers().length
+      ? `<select class="sel sm" data-act="courier" data-id="${o.id}" aria-label="Kurye seç"><option value="">Kurye</option>${couriers()
+          .map(k => `<option ${o.courier === k ? "selected" : ""}>${esc(k)}</option>`)
+          .join("")}</select>`
+      : o.courier
+      ? `<small class="hint">${esc(o.courier)}</small>`
+      : "";
+  return `<tr class="${yeni ? "ot-new" : ""} ${S.seen.has(o.id) ? "" : "fresh"}">
+    <td><span class="ch" style="--c:${c.c}">${esc(c.n)}</span><small class="ot-code">Kod: ${esc(String(o.code || "#" + o.id).replace(/^[A-Z]+-/, ""))}</small></td>
+    <td><b>${esc(o.customer?.name || "—")}</b>${o.nc ? '<small class="ot-nc">★ Yeni müşteri</small>' : ""}</td>
+    <td class="c">${e ? `<b class="num">${e.km.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} km</b>` : o.pickup ? "<b>Gel-al</b>" : "—"}${mu ? `<a class="ot-adr" href="${mu}" target="_blank" rel="noopener">Adresi gör</a>` : ""}</td>
+    <td title="${esc(items)}"><span class="ot-items">${esc(items)}</span></td>
+    <td class="r"><b class="num">${fmt(net(o))}</b><small class="${paidOnline(o) ? "ot-ok" : "hint"}">${esc(o.pay || "—")}${paidOnline(o) ? " ✓" : ""}</small></td>
+    <td class="c num">${hms(o.createdAt)}<small class="hint" data-since="${o.createdAt}">${mins} dk</small></td>
+    <td class="c">${e ? `<span class="ot-eta ${left < 0 ? "late" : left <= 5 ? "soon" : ""}"><b class="num">${new Date(e.until).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</b><small>${left < 0 ? -left + " dk gecikti" : left + " dk kaldı"}</small></span>` : "—"}</td>
+    <td class="c"><span class="ot-st st-${o.stage}">${STL[o.stage] || o.stage}</span>${crSel}</td>
+    <td class="ot-act"><div>${
+      yeni
+        ? `<button class="btn pri sm" data-act="accept" data-id="${o.id}">Onayla</button><button class="btn danger sm" data-act="reject" data-id="${o.id}">Reddet</button>`
+        : `<button class="btn sm ot-cancel" data-act="cancelAsk" data-id="${o.id}">İptal et</button>${nx ? `<button class="btn pri sm" data-act="stage" data-id="${o.id}" data-s="${nx[0]}">${nx[0] === "kuryede" ? "Yola çıkar" : nx[1]}</button>` : ""}`
+    }<button class="btn sm" data-act="receipt" data-id="${o.id}">Detay</button></div></td></tr>`;
+}
+function ordTable(act) {
+  const pk = act.filter(o => o.channel !== "masa").sort((a, b) => (b.stage === "yeni") - (a.stage === "yeni") || a.createdAt - b.createdAt);
+  const ms = act.filter(o => o.channel === "masa");
+  const tbl = pk.length
+    ? `<div class="wrapx otbl-w"><table class="mtable otbl"><thead><tr><th>Platform</th><th>Müşteri</th><th class="c">Km / Adres</th><th>Ürünler</th><th class="r">Tutar</th><th class="c">Saat</th><th class="c">Son teslim</th><th class="c">Durum</th><th></th></tr></thead><tbody>${pk.map(oRow).join("")}</tbody></table></div>`
+    : `<div class="lempty" style="padding:24px">Paket sipariş yok</div>`;
+  return `<h3 class="ot-h">Paket siparişler <span class="num">${pk.length}</span></h3>${tbl}${ms.length ? `<h3 class="ot-h" style="margin-top:18px">Masa siparişleri <span class="num">${ms.length}</span></h3><div class="donegrid">${ms.map(oCard).join("")}</div>` : ""}`;
+}
+ACTIONS.unshift((a, b) => {
+  if (a === "oView") {
+    try {
+      localStorage.setItem(OV_KEY, b.dataset.v);
+    } catch (e) {}
+    return render();
+  }
+  return false;
+});
+
 </script>
 
     <style>
@@ -20082,6 +20158,24 @@ setInterval(ncScan, 2000);
 .kc-k{display:flex;align-items:baseline;gap:8px}.kc-k span{font-size:13px;opacity:.75}.kc-k b{font-size:26px;letter-spacing:-.5px}.kc-k b.neg{color:var(--bad,#b3261e)}.kc-k small{margin-left:auto;font-weight:700;font-size:13px;background:rgba(15,107,90,.1);padding:2px 8px;border-radius:999px}
 .kcard.tot .kc-k small{background:rgba(255,255,255,.15)}
 .kcard dl{display:grid;grid-template-columns:1fr auto;gap:3px 10px;margin:0;font-size:13.5px}.kcard dt{color:var(--mut,#666)}.kcard dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+
+.ot-h{font-size:15px;margin:4px 0 8px;display:flex;gap:8px;align-items:center}.ot-h .num{background:var(--bg,#f1f1ee);border-radius:999px;padding:1px 9px;font-size:13px}
+.otbl{font-size:14px}.otbl th{white-space:nowrap}.otbl td{vertical-align:middle;padding-top:10px;padding-bottom:10px}
+.otbl td.c,.otbl th.c{text-align:center}.otbl td small{display:block;margin-top:2px}
+.otbl .ch{display:inline-block}.ot-code{color:var(--mut,#666);font-size:12px}
+.ot-nc{color:#8a5a00;font-weight:700}
+.ot-adr{display:table;margin:4px auto 0;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--bg,#f1f1ee);color:inherit;text-decoration:none}.ot-adr:hover{background:#e3ece9}
+.ot-items{max-width:190px;min-width:120px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ot-ok{color:var(--ok,#1b7f5a);font-weight:700}
+.ot-eta{display:inline-grid;padding:3px 10px;border-radius:10px;background:#e9f6f1;color:#0d5c4c}.ot-eta.soon{background:#fff3d6;color:#8a5200}.ot-eta.late{background:#fde4e1;color:#b3261e}
+.ot-st{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;background:#eef1f0;white-space:nowrap}
+.ot-st.st-yeni{background:#fde4e1;color:#b3261e}.ot-st.st-hazirlaniyor{background:#fff3d6;color:#8a5200}.ot-st.st-hazir{background:#e3f4ec;color:#1b7f5a}.ot-st.st-kuryede{background:#e6eefc;color:#2450a8}
+.otbl select.sel.sm{margin-top:6px;padding:4px 8px;font-size:13px;min-width:110px}
+.ot-act div{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;width:178px;margin-left:auto}.ot-act .btn{padding:6px 10px}
+.ot-cancel{color:var(--bad,#b3261e)}
+.otbl tr.ot-new td{background:#fff8f6}.otbl tr.ot-new td:first-child{box-shadow:inset 4px 0 0 var(--bad,#b3261e)}
+.home.tablo{grid-template-columns:minmax(0,1fr)!important}.home.tablo .tables{position:static}.home.tablo .floor{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+.otbl th,.otbl td{padding-left:10px;padding-right:10px}
 </style>
 
     <!-- ============================== js/main.js ============================== -->
