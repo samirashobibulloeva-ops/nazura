@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612131830";
+      const APP_BUILD = "202612131915";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -19669,7 +19669,46 @@ ${qr}</div>
         }
         return false;
       });
-    </script>
+    
+// ---------- Yeni sürüme geçerken animasyon (~15 sn) ----------
+const UPD_MS = 15000;
+function updAnim() {
+  if ($("#upd-ov")) return;
+  persist();
+  const name = IS_TEST ? "Карамелька" : "Nazura";
+  const steps = ["Yeni sürüm indiriliyor…", "Verileriniz kontrol ediliyor…", "Menü ve siparişler korunuyor…", "Yeni özellikler hazırlanıyor…", "Neredeyse bitti…"];
+  const ov = document.createElement("div");
+  ov.id = "upd-ov";
+  ov.innerHTML = `<div class="upd-box"><div class="upd-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="bg"/><circle cx="60" cy="60" r="52" class="fg" id="upd-c"/></svg><div class="upd-logo">${esc(name)[0]}</div></div>
+    <h2>${esc(name)} güncelleniyor</h2><p id="upd-t">${steps[0]}</p><div class="upd-bar"><i id="upd-b"></i></div><b id="upd-p" class="num">0%</b>
+    <small>Lütfen bekleyin, sayfayı kapatmayın. Tüm verileriniz aynen kalır.</small></div>`;
+  document.body.appendChild(ov);
+  // yeni sürümü arka planda önceden indir
+  fetch(location.pathname + "?v=" + (S.newVer || Date.now()), { cache: "reload" }).catch(() => {});
+  if (navigator.serviceWorker?.getRegistration) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {});
+  const L = 2 * Math.PI * 52, t0 = Date.now(), c = $("#upd-c");
+  c.style.strokeDasharray = L;
+  const tick = () => {
+    const k = Math.min(1, (Date.now() - t0) / UPD_MS), e = 1 - Math.pow(1 - k, 2);
+    c.style.strokeDashoffset = L * (1 - e);
+    $("#upd-b").style.width = e * 100 + "%";
+    $("#upd-p").textContent = Math.round(e * 100) + "%";
+    const s = steps[Math.min(steps.length - 1, Math.floor(k * steps.length))];
+    if ($("#upd-t").textContent !== s) $("#upd-t").textContent = s;
+    if (k < 1) requestAnimationFrame(tick);
+    else {
+      $("#upd-t").textContent = "Tamamlandı ✓";
+      setTimeout(() => location.reload(), 600);
+    }
+  };
+  requestAnimationFrame(tick);
+}
+ACTIONS.unshift(a => {
+  if (a === "appReload") return updAnim();
+  return false;
+});
+
+</script>
 
     <style>
       .mfbar { margin-bottom: 6px; }
@@ -19738,7 +19777,21 @@ ${qr}</div>
       .ocrrow { display: flex; gap: 14px; align-items: center; justify-content: space-between; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 14px; margin: 0 0 14px; background: var(--card); }
       .ocrbar { height: 8px; background: var(--bg); border-radius: 8px; overflow: hidden; } .ocrbar span { display: block; height: 100%; background: var(--ok); transition: width .3s; }
       .ocrt td { vertical-align: middle; } .ocrt .price { width: 68px; } .ocrt select { width: 150px; } .ocrt td:first-child { font-size: 12px; max-width: 130px; } .ocrt th, .ocrt td { padding-left: 6px; padding-right: 6px; }
-    </style>
+    
+#upd-ov{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:rgba(15,40,34,.72);backdrop-filter:blur(6px);animation:updIn .4s ease}
+@keyframes updIn{from{opacity:0}to{opacity:1}}
+.upd-box{background:#fff;border-radius:24px;padding:34px 40px;width:min(420px,90vw);text-align:center;display:grid;gap:10px;justify-items:center;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.upd-ring{position:relative;width:120px;height:120px}
+.upd-ring svg{width:120px;height:120px;transform:rotate(-90deg)}
+.upd-ring circle{fill:none;stroke-width:8}.upd-ring .bg{stroke:#e6efec}.upd-ring .fg{stroke:var(--pri,#0f6b5a);stroke-linecap:round}
+.upd-logo{position:absolute;inset:22px;border-radius:50%;background:var(--pri,#0f6b5a);color:#fff;display:grid;place-items:center;font-size:34px;font-weight:700;animation:updPulse 1.6s ease-in-out infinite}
+@keyframes updPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+.upd-box h2{margin:6px 0 0;font-size:20px}.upd-box p{margin:0;color:#555;min-height:20px;animation:updFade .5s}
+.upd-bar{width:100%;height:8px;border-radius:8px;background:#e6efec;overflow:hidden}
+.upd-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pri,#0f6b5a),#3fb38f,var(--pri,#0f6b5a));background-size:200% 100%;animation:updMove 1.2s linear infinite;border-radius:8px}
+@keyframes updMove{to{background-position:-200% 0}}
+.upd-box small{color:#777}
+</style>
 
     <!-- ============================== js/main.js ============================== -->
     <script>
