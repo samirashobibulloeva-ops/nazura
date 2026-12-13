@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612132200";
+      const APP_BUILD = "202612132210";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -9724,7 +9724,6 @@
           ["mods", "Seçenekler"],
           ["ekstra", "Ekstralar"],
           ["combo", "Menüler (kombo)"],
-          ["pn", "Platform adları"],
           ["arsiv", "Arşiv"],
         ]
           .map(
@@ -9744,7 +9743,7 @@
             vStock.rec = 0;
           }
         };
-        return `<div class="tabs">${tabs}</div>${t === "rec" ? recBody() : t === "pn" && typeof pnBody === "function" ? pnBody() : t === "mods" ? modsBody() : t === "ekstra" ? extraBody() : t === "combo" ? comboBody() : t === "arsiv" ? archBody() : menuPrices()}`;
+        return `<div class="tabs">${tabs}</div>${t === "rec" ? recBody() : t === "mods" ? modsBody() : t === "ekstra" ? extraBody() : t === "combo" ? comboBody() : t === "arsiv" ? archBody() : menuPrices()}`;
       }
     </script>
 
@@ -20054,106 +20053,6 @@ ACTIONS.unshift((a, b) => {
 });
 
 
-// ---------- Menü → Platform adları: bizim ürün adı ile Trendyol Go / Getir menüsündeki ad ----------
-// Eşleşme: önce siparişlerden öğrenilen bağlantı (ürün kodu), sonra aynı ad, sonra en benzer ad.
-const pnBigr = s => {
-  const t = " " + tgoNorm(s) + " ", m = new Map();
-  for (let i = 0; i < t.length - 1; i++) m.set(t.slice(i, i + 2), (m.get(t.slice(i, i + 2)) || 0) + 1);
-  return m;
-};
-function pnSim(a, b) {
-  const A = pnBigr(a), B = pnBigr(b);
-  let x = 0, na = 0, nb = 0;
-  A.forEach((v, k) => ((na += v), (x += Math.min(v, B.get(k) || 0))));
-  B.forEach(v => (nb += v));
-  return na + nb ? (2 * x) / (na + nb) : 0;
-}
-const PN_DEMO = () => {
-  const ps = AP().filter(p => !p.combo).slice(0, 14);
-  const alt = n => (/burger/i.test(n) ? n.replace("Burger", "Burger Menü") : n.toLocaleUpperCase("tr"));
-  return [1, 2].flatMap(st =>
-    ps.map((p, i) => ({ store: 900 + st, id: st * 1000 + i, name: i % 4 === 0 ? alt(p.name) : i % 5 === 1 ? p.name + " " : p.name, status: i % 6 === 3 ? "PASSIVE" : "ACTIVE" })).concat(st === 1 ? [{ store: 901, id: 1999, name: "Ayran (300 ml)", status: "ACTIVE" }] : []),
-  );
-};
-function pnData() {
-  const I = tgoCfg();
-  const menu = S.pnDemo ? PN_DEMO() : (I.menu || []).map(x => ({ ...x }));
-  const stores = [...new Set(menu.map(x => x.store))];
-  const used = new Set();
-  const rows = AP()
-    .filter(p => !p.combo)
-    .map(p => {
-      const cells = stores.map(st => {
-        const list = menu.filter(x => x.store === st && !used.has(st + ":" + x.id));
-        let m = null, how = "";
-        const link = (I.pmap?.[p.id] || []).find(l => l.store === st);
-        if (link) (m = list.find(x => x.id === link.id)), (how = "kod");
-        if (!m) (m = list.find(x => tgoNorm(x.name) === tgoNorm(p.name))), (how = "ad");
-        if (!m) {
-          let best = null, sc = 0;
-          list.forEach(x => {
-            const s = pnSim(p.name, x.name);
-            if (s > sc) (sc = s), (best = x);
-          });
-          if (best && sc >= 0.55) (m = best), (how = "benzer");
-        }
-        if (m) used.add(st + ":" + m.id);
-        const lvl = !m ? "yok" : m.name === p.name ? "ayni" : m.name.trim().replace(/\s+/g, " ") === p.name.trim().replace(/\s+/g, " ") ? "bosluk" : tgoNorm(m.name) === tgoNorm(p.name) ? "harf" : "farkli";
-        return { m, how, lvl };
-      });
-      return { p, cells };
-    });
-  const extra = menu.filter(x => !used.has(x.store + ":" + x.id));
-  return { stores, rows, extra, at: S.pnDemo ? Date.now() : I.menuAt };
-}
-const PN_TXT = { ayni: "Aynı", bosluk: "Fazla boşluk var (· ile gösterildi)", harf: "Büyük/küçük harf farkı", farkli: "Farklı ad", yok: "Platformda bulunamadı" };
-function pnBody() {
-  const I = tgoCfg();
-  const ok = I.on && srvReady();
-  if (!ok && !S.pnDemo)
-    return `<section class="panel"><h3>Platform adları</h3><p class="hint">Trendyol Go bağlı değil: Ayarlar → Platformlar'dan bağlayın. Bağlandıktan sonra burada Trendyol Yemek ve GetirYemek menüsündeki ürün adları bizim adlarla karşılaştırılır.</p>${IS_TEST ? `<button class="btn" data-act="pnDemo">Örnek verilerle göster (test)</button>` : ""}</section>`;
-  if (!S.pnDemo && !I.menu) {
-    setTimeout(() => ACTIONS.length && document.querySelector('[data-act="pnLoad"]')?.click(), 50);
-    return `<section class="panel"><h3>Platform adları</h3><p class="hint">Trendyol Go menüsü okunuyor…</p><button class="btn" data-act="pnLoad" hidden>Yükle</button></section>`;
-  }
-  const { stores, rows, extra, at } = pnData();
-  const f = S.pnF || "fark";
-  const bad = r => r.cells.some(c => c.lvl !== "ayni");
-  const nBad = rows.filter(bad).length;
-  const show = f === "fark" ? rows.filter(bad) : rows;
-  const cell = c =>
-    c.m
-      ? `<td class="pn-c pn-${c.lvl}"><span>${c.lvl === "bosluk" ? esc(c.m.name).replace(/ /g, '<i class="pn-sp">·</i>') : esc(c.m.name)}</span><small>${PN_TXT[c.lvl]}${c.how === "benzer" ? " · benzer adla eşleşti" : ""}${c.m.status === "PASSIVE" ? " · satışa kapalı" : ""}</small></td>`
-      : `<td class="pn-c pn-yok"><small>${PN_TXT.yok}</small></td>`;
-  return `<section class="panel"><div class="split"><h3>Platform adları</h3><div class="row" style="gap:8px">${S.pnDemo ? '<span class="chip warn">Örnek veri (uydurma)</span><button class="btn sm" data-act="pnDemoOff">Örneği kapat</button>' : `<span class="hint">${at ? "Okundu: " + new Date(at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : ""}</span><button class="btn sm" data-act="pnLoad">${IC_REF} Trendyol'dan yenile</button>`}</div></div>
-    <p class="hint" style="margin:0">Soldaki ad bizim menüdeki ad. Yanında Trendyol Go'nun gönderdiği menüdeki ad (her şube ayrı sütun). <b style="color:#1b7f5a">Yeşil</b> = birebir aynı, <b style="color:#8a5200">sarı</b> = sadece harf/boşluk farkı, <b style="color:#b3261e">kırmızı</b> = farklı ad ya da bulunamadı. Adlar platformun kendi panelinden düzeltilir; “Kopyala” bizim adı panoya alır.</p>
-    <div class="pn-sum"><b class="num">${rows.length - nBad}</b> ürün her yerde aynı · <b class="num" style="color:#b3261e">${nBad}</b> üründe fark var${extra.length ? ` · <b class="num">${extra.length}</b> ürün sadece platformda` : ""}</div>
-    <div class="seg2" role="group" style="margin:8px 0"><button class="${f === "fark" ? "on" : ""}" data-act="pnF" data-v="fark">Sadece farklar (${nBad})</button><button class="${f === "hepsi" ? "on" : ""}" data-act="pnF" data-v="hepsi">Hepsi (${rows.length})</button></div>
-    <div class="wrapx"><table class="mtable pntbl"><thead><tr><th>Bizim ad</th>${stores.map((s, i) => `<th>Trendyol Go · şube ${stores.length > 1 ? i + 1 : ""} <small class="hint">#${s}</small></th>`).join("")}</tr></thead><tbody>
-    ${show.length ? show.map(r => `<tr><td><b>${esc(r.p.name)}</b><button class="lnk pn-cp" data-act="pnCopy" data-n="${esc(r.p.name)}">Kopyala</button></td>${r.cells.map(cell).join("")}</tr>`).join("") : `<tr><td colspan="${stores.length + 1}" class="hint">Fark yok: tüm adlar aynı ✓</td></tr>`}
-    </tbody></table></div>
-    ${extra.length ? `<h4 style="margin:16px 0 6px">Sadece platformda olan ürünler</h4><p class="hint" style="margin:0 0 6px">Bizim menüde karşılığı bulunamadı: ya adı çok farklı ya da bizde yok.</p><div class="pn-extra">${extra.map(x => `<span class="chip">${esc(x.name)} <small class="hint">· şube #${x.store}</small></span>`).join("")}</div>` : ""}
-    </section>`;
-}
-ACTIONS.unshift((a, b) => {
-  if (a === "pnDemo") return (S.pnDemo = true), render();
-  if (a === "pnDemoOff") return (S.pnDemo = false), render();
-  if (a === "pnF") return (S.pnF = b.dataset.v), render();
-  if (a === "pnCopy") {
-    navigator.clipboard?.writeText(b.dataset.n).then(() => toast("Kopyalandı: " + b.dataset.n), () => toast(b.dataset.n));
-    return;
-  }
-  if (a === "pnLoad") {
-    if (S.pnDemo) return toast("Örnek veri: yenilenecek bir şey yok");
-    b.disabled = true;
-    tgoMenu(true)
-      .then(() => toast("Trendyol Go menüsü okundu"))
-      .catch(e => alertBox("Menü okunamadı", esc(e.message === "bad_action" ? "Sunucudaki nazura-trendyol fonksiyonu eski: yeni kodu yapıştırıp tekrar Deploy edin." : tgoErrText(e))))
-      .finally(() => S.user && render());
-    return;
-  }
-  return false;
-});
 
 </script>
 
@@ -20282,15 +20181,6 @@ ACTIONS.unshift((a, b) => {
 .home.tablo{grid-template-columns:minmax(0,1fr)!important}.home.tablo .tables{position:static}.home.tablo .floor{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
 .otbl th,.otbl td{padding-left:10px;padding-right:10px}
 
-.pn-sum{margin:10px 0 0;font-size:15px}
-.pntbl td{vertical-align:middle}.pntbl small{display:block;font-size:12px;margin-top:2px}
-.pn-c{border-left:4px solid transparent}.pn-c span{font-weight:600}
-.pn-ayni{background:#eef8f3;border-left-color:#2e9d6f}.pn-ayni small{color:#1b7f5a}
-.pn-bosluk,.pn-harf{background:#fff7e3;border-left-color:#e0a000}.pn-bosluk small,.pn-harf small{color:#8a5200}
-.pn-farkli,.pn-yok{background:#fdecea;border-left-color:#d93025}.pn-farkli small,.pn-yok small{color:#b3261e}.pn-farkli span{color:#b3261e}
-.pn-cp{display:block;font-size:12px;margin-top:3px}
-.pn-extra{display:flex;flex-wrap:wrap;gap:6px}
-.pn-sp{font-style:normal;color:#e0a000;font-weight:900;padding:0 1px}
 </style>
 
     <!-- ============================== js/main.js ============================== -->
