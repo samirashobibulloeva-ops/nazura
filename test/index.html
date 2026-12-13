@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612132130";
+      const APP_BUILD = "202612132135";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -19500,7 +19500,9 @@ ${qr}</div>
 
       // ---------- Tedarikçi faturası: fotoğraftan oku (yazı tanıma) ----------
       // Fotoğraftaki yazı tarayıcıda okunur (Tesseract, Türkçe). Satırlar malzemelerle eşleştirilir; kullanıcı kontrol edip kaydeder.
+      const OCR_ON = false; // geçici olarak kapalı (iyi çalışmıyor)
       function ocrRow() {
+        if (!OCR_ON) return "";
         return `<div class="ocrrow"><div><b>Fatura / irsaliye fotoğrafı</b><p class="hint" style="margin:2px 0 0">Tedarikçinin fişini çekin: ürünler, miktar ve tutar okunur, malzemelerle eşleştirilir. Kaydetmeden önce kontrol edersiniz.</p></div>
           <label class="btn pri" style="cursor:pointer">${IC.camera || ""} Fotoğraftan oku<input type="file" accept="image/*" capture="environment" id="ocr-file" hidden></label></div>`;
       }
