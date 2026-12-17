@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612171420";
+      const APP_BUILD = "202612171340";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -8964,13 +8964,14 @@
         const s = SUPPLIERS.find(x => x.id === po.sup);
         modal(
           `<h2>Mal kabul · ${esc(s?.n || "Tedarikçi")}</h2><p class="hint" style="margin:0">Gelen miktarı ve faturadaki birim fiyatı kontrol edin. Malzeme maliyeti ortalama fiyatla güncellenir (eldeki stok + gelen); değiştiyse ürün fiyatları için öneri gelir.</p>
-       <div class="wrapx"><table class="mtable sm"><thead><tr><th>Malzeme</th><th class="r">Sipariş</th><th class="r">Gelen</th><th class="r">Birim fiyat</th></tr></thead><tbody>${po.lines
+       <div class="wrapx"><table class="mtable sm"><thead><tr><th>Malzeme</th><th class="r">Sipariş</th><th class="r">Gelen</th><th class="r">Ödenen tutar</th><th class="r">Birim fiyat</th></tr></thead><tbody>${po.lines
          .map(([k, q, pr], ix) =>
            ING[k]
-             ? `<tr><td>${esc(ING[k].n)}</td><td class="r num hint">${q} ${qLbl(k)}</td><td class="r"><span class="inunit"><input class="price num" id="rq-${ix}" type="number" min="0" step="${isG(k) ? 0.5 : 1}" value="${q}"><small>${qLbl(k)}</small></span></td><td class="r"><span class="inunit"><input class="price num" id="rp-${ix}" type="number" min="0" step="0.5" value="${+(pr ?? uLast(k)).toFixed(2)}"><small>${uLbl(k)}</small></span></td></tr>`
+             ? `<tr><td>${esc(ING[k].n)}</td><td class="r num hint">${q} ${qLbl(k)}</td><td class="r"><span class="inunit"><input class="price num" id="rq-${ix}" type="number" min="0" step="${isG(k) ? 0.5 : 1}" value="${q}"><small>${qLbl(k)}</small></span></td><td class="r"><span class="inunit"><input class="price num rtot" id="rt-${ix}" type="number" min="0" step="1" value="${Math.round(q * (pr ?? uLast(k)) * 100) / 100}"><small>₺</small></span></td><td class="r"><span class="inunit"><input class="price num" id="rp-${ix}" type="number" min="0" step="0.01" value="${+(pr ?? uLast(k)).toFixed(2)}"><small>${uLbl(k)}</small></span></td></tr>`
              : "",
          )
-         .join("")}</tbody></table></div>
+         .join("")}</tbody><tfoot><tr class="tot"><td colspan="3"><b>Toplam ödenen</b></td><td class="r"><b class="num" id="rt-sum">${fmt(po.lines.reduce((t, [k, q, pr]) => t + (ING[k] ? q * (pr ?? uLast(k)) : 0), 0))}</b></td><td></td></tr></tfoot></table></div>
+       <p class="hint" style="margin:6px 0 10px">Kaç kg / adet geldiğini ve ne kadar ödediğinizi yazın: kg (adet) fiyatı kendiliğinden hesaplanır.</p>
        <button class="btn pri" data-act="poRecvDo" data-id="${po.id}">Teslim aldım</button><button class="btn ghost" data-act="close">Vazgeç</button>`,
           true,
         );
@@ -20135,6 +20136,19 @@ ACTIONS.unshift((a, b) => {
   return false;
 });
 
+
+// Mal kabul: gelen miktar × birim fiyat ⇄ ödenen tutar
+document.addEventListener("input", e => {
+  const m = /^r([qpt])-(\d+)$/.exec(e.target.id || "");
+  if (!m || !$("#rt-sum")) return;
+  const ix = m[2], q = $("#rq-" + ix), p = $("#rp-" + ix), t = $("#rt-" + ix);
+  if (!q || !p || !t) return;
+  const Q = +q.value || 0;
+  if (m[1] === "t") { if (Q > 0) p.value = Math.round(((+t.value || 0) / Q) * 100) / 100; }
+  else t.value = Math.round(Q * (+p.value || 0) * 100) / 100;
+  const sum = [...document.querySelectorAll('input[id^="rt-"]')].reduce((s, x) => s + (+x.value || 0), 0);
+  $("#rt-sum").textContent = fmt(sum);
+});
 </script>
 
     <style>
