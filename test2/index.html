@@ -6083,7 +6083,7 @@
             approve: QRORD.approve,
             one_pending: QRORD.onePending,
             max_items: QRORD.maxItems,
-            delivery: { on: !!ONL.on, min: kurus(ONL.min), fee: kurus(ONL.fee), free: kurus(ONL.free), open: ONL.open || "", close: ONL.close || "", eta: ONL.eta || "", pay: { ...ONL.pay }, new_online: !!ONL.newOnline, trust_after: ONL.trustAfter || 1, sms: !!ONL.sms },
+            delivery: { busy_until: EXTRA.busy ? EXTRA.busy.until : 0, on: !!ONL.on, min: kurus(ONL.min), fee: kurus(ONL.fee), free: kurus(ONL.free), open: ONL.open || "", close: ONL.close || "", eta: ONL.eta || "", pay: { ...ONL.pay }, new_online: !!ONL.newOnline, trust_after: ONL.trustAfter || 1, sms: !!ONL.sms },
             only_open: !!QRORD.onlyOpen,
             max_total: kurus(QRORD.maxTotal),
             table_pay: { online: !!QRORD.payOnline, garson: !!QRORD.payGarson },
@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612171305";
+      const APP_BUILD = "202612171330";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -19765,13 +19765,14 @@ ACTIONS.unshift(a => {
 
 
 // ================= 13 Aralık =================
-// ---------- Yoğunluğu al: siparişleri belirli bir süre kapat, süre bitince kendiliğinden aç ----------
-const busyKs = () => [srvReady() ? "qr" : "", "wa", tgoCfg().on ? "tgo" : ""].filter(Boolean);
+// ---------- Yoğunluğu al: siparişler alınmaya devam eder, müşteriye "yoğunuz, gecikme olabilir" uyarısı gösterilir ----------
+// Uyarı bizim sipariş sayfamızda (QR masa menüsü + WhatsApp/online paket sayfası) görünür. Platformların (Trendyol, Getir…)
+// resmi entegrasyonunda müşteriye bu yazıyı gösteren bir yol yok.
 const busyLeft = () => (EXTRA.busy ? Math.max(0, EXTRA.busy.until - Date.now()) : 0);
 function busyBtn() {
   if (EXTRA.busy) {
     const m = Math.ceil(busyLeft() / 60000);
-    return `<span class="busychip">${IC.clock || ""} Yoğun · açılmasına <b class="num">${m} dk</b></span><button class="btn sm pri" data-act="busyEnd">Şimdi aç</button>`;
+    return `<span class="busychip">${IC.clock || ""} Yoğun · müşteriye uyarı gösteriliyor · <b class="num">${m} dk</b></span><button class="btn sm" data-act="busyEnd">Bitir</button>`;
   }
   return `<button class="btn sm busybtn" data-act="busyAsk">Yoğunluğu al</button>`;
 }
@@ -19779,38 +19780,33 @@ ACTIONS.unshift((a, b) => {
   if (a === "busyAsk") {
     return alertBox(
       "Yoğunluğu al",
-      `Seçtiğiniz süre boyunca <b>${busyKs().map(k => INTAKE_N[k]).join(", ")}</b> sipariş almaz. Süre bitince kendiliğinden açılır.`,
+      `Siparişler <b>alınmaya devam eder</b>. Seçtiğiniz süre boyunca sipariş sayfamızda (QR menü ve WhatsApp / online paket sayfası) müşterilere şu uyarı görünür:<br><span class="busyprev">⏳ Restoranımız şu an yoğun. Siparişiniz biraz gecikebilir, anlayışınız için teşekkür ederiz.</span>Süre bitince uyarı kendiliğinden kalkar.`,
       `<div class="busyopts">${[15, 30, 45].map(m => `<button class="btn" data-act="busyGo" data-m="${m}"><b class="num">${m}</b> dk</button>`).join("")}</div>
-       <div class="busyman"><input id="busy-m" class="num" type="number" min="1" max="600" placeholder="Başka süre"><span>dk</span><button class="btn pri" data-act="busyGo">Kapat</button></div>`,
+       <div class="busyman"><input id="busy-m" class="num" type="number" min="1" max="600" placeholder="Başka süre"><span>dk</span><button class="btn pri" data-act="busyGo">Başlat</button></div>`,
     );
   }
   if (a === "busyGo") {
     const m = Math.round(+(b.dataset.m || $("#busy-m")?.value) || 0);
     if (!(m > 0 && m <= 600)) return toast("Dakika yazın (1–600)");
-    const ks = busyKs().filter(k => intakeOn(k));
-    EXTRA.busy = { until: Date.now() + m * 60000, ks, m };
+    EXTRA.busy = { until: Date.now() + m * 60000, m };
     modal("");
-    ks.forEach(k => intakeSet(k, false));
-    act("Yoğunluk", `${m} dk sipariş alımı kapatıldı (${ks.map(k => INTAKE_N[k]).join(", ") || "—"})`, "", "Ayarlar");
+    act("Yoğunluk", `${m} dk: müşterilere "gecikme olabilir" uyarısı`, "", "Ayarlar");
     persist();
+    if (typeof srvPushMenu === "function") srvPushMenu(true);
+    toast("Yoğunluk uyarısı açıldı");
     render();
     return;
   }
-  if (a === "busyEnd") return busyEnd("elle açıldı");
-  if (a === "intakeAll" && b.dataset.v === "1" && EXTRA.busy) {
-    delete EXTRA.busy;
-    persist();
-  }
+  if (a === "busyEnd") return busyEnd("elle bitirildi");
   return false;
 });
 function busyEnd(why) {
-  const B = EXTRA.busy;
-  if (!B) return;
+  if (!EXTRA.busy) return;
   delete EXTRA.busy;
-  (B.ks || []).forEach(k => !intakeOn(k) && intakeSet(k, true));
-  act("Yoğunluk bitti", `Sipariş alımı tekrar açıldı · ${why}`, "", "Ayarlar");
-  toast("Sipariş alımı tekrar açıldı");
+  act("Yoğunluk bitti", `Müşteri uyarısı kaldırıldı · ${why}`, "", "Ayarlar");
+  toast("Yoğunluk uyarısı kaldırıldı");
   persist();
+  if (typeof srvPushMenu === "function") srvPushMenu(true);
   if (S.user) render();
 }
 setInterval(() => {
@@ -20256,6 +20252,7 @@ ACTIONS.unshift((a, b) => {
 .chtbl .kpct{display:inline-block;padding:2px 9px;border-radius:999px;background:#e3f4ec;color:#1b7f5a;font-weight:700;font-size:13px}.chtbl .kpct.neg{background:#fde4e1;color:#b3261e}
 .chtbl tr.sub td{background:var(--surface2)}.chtbl tr.tot td{border-top:2px solid var(--line)}.chtbl .kpct{margin-left:6px}.chtbl th{min-width:96px}.chtbl td small.hint{font-weight:400}
 .mtable.chtbl td.num{text-align:center!important}
+.busyprev{display:block;margin:10px 0;padding:10px 12px;border-radius:10px;background:#fff3d6;color:#6b4500;font-weight:600}
 </style>
 
     <!-- ============================== js/main.js ============================== -->
