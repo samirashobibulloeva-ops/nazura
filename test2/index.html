@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612171330";
+      const APP_BUILD = "202612171405";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -20025,9 +20025,10 @@ function oRow(o) {
       : o.courier
       ? `<small class="hint">${esc(o.courier)}</small>`
       : "";
-  return `<tr class="${yeni ? "ot-new" : ""} ${S.seen.has(o.id) ? "" : "fresh"}">
-    <td><span class="ch" style="--c:${c.c}">${esc(c.n)}</span><small class="ot-code">Kod: ${esc(String(o.code || "#" + o.id).replace(/^[A-Z]+-/, ""))}</small></td>
-    <td><b>${esc(o.customer?.name || "—")}</b>${o.nc ? '<small class="ot-nc">★ Yeni müşteri</small>' : ""}</td>
+  const open = otOpen(o);
+  return `<tr class="ot-r ${yeni ? "ot-new" : ""} ${open ? "ot-open" : ""} ${S.seen.has(o.id) ? "" : "fresh"}" data-act="otRow" data-id="${o.id}" title="Ayrıntıları ${open ? "kapat" : "aç"}">
+    <td><span class="ot-car" aria-hidden="true">${open ? "▾" : "▸"}</span><span class="ch" style="--c:${c.c}">${esc(c.n)}</span><small class="ot-code">Kod: ${esc(String(o.code || "#" + o.id).replace(/^[A-Z]+-/, ""))}</small></td>
+    <td><b>${esc(o.customer?.name || "—")}</b>${o.nc ? '<small class="ot-nc">★ Yeni müşteri</small>' : ""}${o.pickup ? "" : `<small class="ot-adrt">${esc(o.customer?.address || "")}</small>`}${o.note ? `<small class="ot-note">Not: ${esc(o.note)}</small>` : ""}</td>
     <td class="c">${e ? `<b class="num">${e.km.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} km</b>` : o.pickup ? "<b>Gel-al</b>" : "—"}${mu ? `<a class="ot-adr" href="${mu}" target="_blank" rel="noopener">Adresi gör</a>` : ""}</td>
     <td title="${esc(items)}"><span class="ot-items">${esc(items)}</span></td>
     <td class="r"><b class="num">${fmt(net(o))}</b><small class="${paidOnline(o) ? "ot-ok" : "hint"}">${esc(o.pay || "—")}${paidOnline(o) ? " ✓" : ""}</small></td>
@@ -20038,7 +20039,15 @@ function oRow(o) {
       yeni
         ? `<button class="btn pri sm" data-act="accept" data-id="${o.id}">Onayla</button><button class="btn danger sm" data-act="reject" data-id="${o.id}">Reddet</button>`
         : `<button class="btn sm ot-cancel" data-act="cancelAsk" data-id="${o.id}">İptal et</button>${nx ? `<button class="btn pri sm" data-act="stage" data-id="${o.id}" data-s="${nx[0]}">${nx[0] === "kuryede" ? "Yola çıkar" : nx[1]}</button>` : ""}`
-    }<button class="btn sm" data-act="receipt" data-id="${o.id}">Detay</button></div></td></tr>`;
+    }<button class="btn sm" data-act="otRow" data-id="${o.id}">${open ? "Kapat" : "Detay"}</button></div></td></tr>${open ? `<tr class="ot-det"><td colspan="9"><div class="ot-detw">${oCard(o)}</div></td></tr>` : ""}`;
+}
+// Satır açık mı? Yeni siparişler kendiliğinden açık; kullanıcı açar/kapatır; "Tümünü aç/kapat" hepsini.
+S.otExp = S.otExp || new Set();
+S.otCol = S.otCol || new Set();
+function otOpen(o) {
+  if (S.otAll === true) return !S.otCol.has(o.id);
+  if (S.otAll === false) return S.otExp.has(o.id);
+  return S.otExp.has(o.id) || (o.stage === "yeni" && !S.otCol.has(o.id));
 }
 function ordTable(act) {
   const pk = act.filter(o => o.channel !== "masa").sort((a, b) => (b.stage === "yeni") - (a.stage === "yeni") || a.createdAt - b.createdAt);
@@ -20046,9 +20055,24 @@ function ordTable(act) {
   const tbl = pk.length
     ? `<div class="wrapx otbl-w"><table class="mtable otbl"><thead><tr><th>Platform</th><th>Müşteri</th><th class="c">Km / Adres</th><th>Ürünler</th><th class="r">Tutar</th><th class="c">Saat</th><th class="c">Son teslim</th><th class="c">Durum</th><th></th></tr></thead><tbody>${pk.map(oRow).join("")}</tbody></table></div>`
     : `<div class="lempty" style="padding:24px">Paket sipariş yok</div>`;
-  return `<h3 class="ot-h">Paket siparişler <span class="num">${pk.length}</span></h3>${tbl}${ms.length ? `<h3 class="ot-h" style="margin-top:18px">Masa siparişleri <span class="num">${ms.length}</span></h3><div class="donegrid">${ms.map(oCard).join("")}</div>` : ""}`;
+  const allOpen = pk.length && pk.every(otOpen);
+  return `<div class="ot-hrow"><h3 class="ot-h">Paket siparişler <span class="num">${pk.length}</span></h3>${pk.length ? `<button class="btn sm" data-act="otAll" data-v="${allOpen ? 0 : 1}">${allOpen ? "Tümünü kapat" : "Tümünü aç"}</button>` : ""}<span class="hint">Satıra tıklayın: siparişin tüm bilgileri ve işlemleri açılır</span></div>${tbl}${ms.length ? `<h3 class="ot-h" style="margin-top:18px">Masa siparişleri <span class="num">${ms.length}</span></h3><div class="donegrid">${ms.map(oCard).join("")}</div>` : ""}`;
 }
 ACTIONS.unshift((a, b) => {
+  if (a === "otRow") {
+    if (window.event?.target?.closest("a, select, input")) return;
+    const id = +b.dataset.id || b.dataset.id, o = S.orders.find(x => x.id == id);
+    if (!o) return;
+    if (otOpen(o)) (S.otExp.delete(o.id), S.otCol.add(o.id));
+    else (S.otCol.delete(o.id), S.otExp.add(o.id));
+    return render();
+  }
+  if (a === "otAll") {
+    S.otAll = b.dataset.v === "1";
+    S.otExp.clear();
+    S.otCol.clear();
+    return render();
+  }
   if (a === "oView") {
     try {
       localStorage.setItem(OV_KEY, b.dataset.v);
@@ -20253,6 +20277,15 @@ ACTIONS.unshift((a, b) => {
 .chtbl tr.sub td{background:var(--surface2)}.chtbl tr.tot td{border-top:2px solid var(--line)}.chtbl .kpct{margin-left:6px}.chtbl th{min-width:96px}.chtbl td small.hint{font-weight:400}
 .mtable.chtbl td.num{text-align:center!important}
 .busyprev{display:block;margin:10px 0;padding:10px 12px;border-radius:10px;background:#fff3d6;color:#6b4500;font-weight:600}
+.ot-hrow{display:flex;align-items:center;gap:10px;margin:4px 0 8px}.ot-hrow .ot-h{margin:0}.ot-hrow .hint{margin-left:auto;font-size:13px}
+.otbl tr.ot-r{cursor:pointer}.otbl tr.ot-r:hover td{background:var(--surface2)}
+.ot-car{display:inline-block;width:14px;color:var(--muted);font-size:12px}
+.otbl tr.ot-open td{background:#eef6f3;border-bottom-color:transparent}
+.ot-adrt{color:var(--muted);font-size:12px;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ot-note{color:#8a5200;font-size:12px;font-weight:600;max-width:220px}
+.otbl tr.ot-det>td{background:#eef6f3;padding:2px 14px 14px;cursor:default}
+.ot-detw{max-width:560px}.ot-detw article.oc{margin:0;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.otbl tr.ot-r td:first-child{white-space:nowrap}.ot-car{vertical-align:middle;margin-right:2px}
 </style>
 
     <!-- ============================== js/main.js ============================== -->
