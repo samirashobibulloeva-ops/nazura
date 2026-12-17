@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612171300";
+      const APP_BUILD = "202612171305";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -20255,7 +20255,7 @@ ACTIONS.unshift((a, b) => {
 .chtbl .kpos{color:var(--ok,#1b7f5a)}.chtbl .kneg{color:var(--bad,#b3261e)}
 .chtbl .kpct{display:inline-block;padding:2px 9px;border-radius:999px;background:#e3f4ec;color:#1b7f5a;font-weight:700;font-size:13px}.chtbl .kpct.neg{background:#fde4e1;color:#b3261e}
 .chtbl tr.sub td{background:var(--surface2)}.chtbl tr.tot td{border-top:2px solid var(--line)}.chtbl .kpct{margin-left:6px}.chtbl th{min-width:96px}.chtbl td small.hint{font-weight:400}
-.mtable.chtbl td.num{text-align:center}
+.mtable.chtbl td.num{text-align:center!important}
 </style>
 
     <!-- ============================== js/main.js ============================== -->
