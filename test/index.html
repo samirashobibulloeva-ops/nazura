@@ -5827,7 +5827,7 @@
 
       function kasaCalc() {
         const since = KASA.openAt || 0,
-          cl = S.orders.filter(o => o.status === "kapali" && (o.closedAt || 0) >= since);
+          cl = S.orders.filter(o => (o.status === "kapali" || (o.status === "iptal" && o.paid.length)) && (o.closedAt || 0) >= since);
         const by = {};
         cl.forEach(o => o.paid.forEach(p => (by[p.m] = (by[p.m] || 0) + p.a)));
         const mv = KASA.moves.filter(m => m.t >= since),
@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612171340";
+      const APP_BUILD = "202612171500";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -8551,14 +8551,16 @@
        ${
          wait
            ? `<div class="okc-wait"><div class="spin"></div><b>ÖKC'de kart bekleniyor</b><span class="hint">${fmt(wait)} · müşteri kartını okutsun</span></div>`
-           : rem > 0
+           : typeof overBox === "function" && overBox(o)
+             ? overBox(o)
+             : rem > 0
              ? `<div class="paybig"><button class="btn pri" data-act="payIt" data-m="Nakit">Nakit<small>${fmt(rem)}</small></button><button class="btn pri" data-act="payIt" data-m="Kart">Kart${okc ? " (ÖKC)" : ""}<small>${fmt(rem)}</small></button><button class="btn" data-act="payIt" data-m="Havale">Havale<small>${fmt(rem)}</small></button></div>
        <details class="paymore" ${more ? "open" : ""}><summary>İndirim, kupon, hesap bölme, kısmi ödeme</summary>
        <div class="row"><input id="kupon" class="search" style="flex:1;min-width:0" placeholder="Kupon kodu (örn. NAZURA50)" aria-label="Kupon kodu"><button class="btn" data-act="kuponGo">Kuponu uygula</button></div>
        <div class="tf2"><div class="field"><label class="lbl" for="disc">İndirim (%)</label><input id="disc" type="number" min="0" max="100" value="${o.discount}" data-act="disc"></div>
        <label class="check" style="align-self:end;padding-bottom:10px"><input type="checkbox" id="pm-ov" data-act="ovToggle" ${o.override != null ? "checked" : ""}> Fiyat farklı</label></div>
        ${o.override != null ? `<div class="field"><label class="lbl" for="pm-ovv">Yeni toplam (₺) · hesaplanan ${fmt(Math.max(0, total(o) - ca) * (1 - (o.discount || 0) / 100))}</label><input id="pm-ovv" class="num" type="number" min="0" value="${Math.round(o.override)}" data-act="ovVal"></div>` : ""}
-       <div class="field"><label class="lbl" for="amt">Bu ödemenin tutarı (kısmi ödeme için değiştirin)</label><input id="amt" class="num" type="number" min="1" value="${Math.round(rem)}" data-act="amtIn"></div>
+       <div class="field"><label class="lbl" for="amt">Bu ödemenin tutarı (kısmi ödeme için azaltın · kalandan fazlası bahşiş olarak yazılır)</label><input id="amt" class="num" type="number" min="1" value="${Math.round(rem)}" data-act="amtIn"></div>
        <div class="row splitbtns"><span class="hint">Hesabı böl:</span>${[2, 3, 4].map(n => `<button class="btn" data-act="splitN" data-n="${n}">${n} kişi</button>`).join("")}<button class="btn" data-act="splitItems">Ürün seçerek</button></div><div id="splitbox"></div></details>`
              : `<button class="btn pri paydone" data-act="closeTable">Hesabı kapat${okc ? ", mali fiş kes" : ""}</button>`
        }
@@ -9783,7 +9785,7 @@
         <div class="wzsum"><div><span class="lbl">Açılış</span><b class="num">${fmt(KASA.opening)}</b></div><div><span class="lbl">Nakit satış</span><b class="num">+${fmt(k.by.Nakit || 0)}</b></div><div><span class="lbl">Kasaya giriş</span><b class="num">+${fmt(k.ins)}</b></div><div><span class="lbl">Kasadan çıkış</span><b class="num">−${fmt(k.outs)}</b></div><div class="kexp"><span class="lbl">Kasada olmalı</span><b class="num">${fmt(k.exp)}</b></div></div>
         <div class="row"><button class="btn" data-act="kasaMove" data-t="out">− Para çıkışı</button><button class="btn" data-act="kasaMove" data-t="in">+ Para girişi</button><button class="btn" data-act="z">Gün sonu (Z) raporu</button><button class="btn pri" data-act="kasaClose" style="margin-left:auto">Gün sonu: kasayı say ve kapat</button></div></section>`
         + `<div style="height:14px"></div>` + kasaToday() + (typeof chanProfitPanel === "function" ? `<div style="height:14px"></div>` + chanProfitPanel(todayR()) : "") + `
-       <div class="panels" style="margin-top:14px"><section class="panel"><h3>Ödemeler (kasa açıldığından beri)</h3>${pm.map(m => `<div class="split"><span>${m}</span><span class="num">${fmt(k.by[m] || 0)}</span></div>`).join("")}
+       <div class="panels" style="margin-top:14px"><section class="panel"><h3>Ödemeler (kasa açıldığından beri)</h3>${pm.map(m => `<div class="split"><span>${m}</span><span class="num">${fmt(k.by[m] || 0)}</span></div>`).join("")}${k.tipsTot ? `<div class="split"><span>Bahşiş <small class="hint">(ciroya dahil değil · ${Object.entries(k.tips).map(([m, v]) => m + " " + fmt(v)).join(", ")})</small></span><span class="num">${fmt(k.tipsTot)}</span></div>` : ""}
         <div class="split" style="border-top:1px solid var(--line);padding-top:8px"><b>Toplam ciro · ${k.cnt} sipariş</b><b class="num">${fmt(k.tot)}</b></div><p class="hint" style="margin:0">Kasaya sadece nakit girer. Kart ÖKC/POS'tan bankaya, online ödeme platformdan hesaba gelir.</p></section>
         <section class="panel"><h3>Kasa hareketleri</h3>${kasaMovesTable(k.mv, true)  }</section></div>${kuryePanel()}${kasaHist()}`;
       }
@@ -9833,7 +9835,7 @@
 
       function kasaCloseModal() {
         const k = kasaCalc();
-        modal(`<h2>Gün sonu · kasayı kapat</h2><div class="paylist"><div class="split"><span>Açılış</span><span class="num">${fmt(KASA.opening)}</span></div><div class="split"><span>Nakit satış</span><span class="num">+${fmt(k.by.Nakit || 0)}</span></div><div class="split"><span>Giriş / çıkış</span><span class="num">${fmt(k.ins - k.outs)}</span></div><div class="split"><b>Kasada olmalı</b><b class="num">${fmt(k.exp)}</b></div></div>
+        modal(`<h2>Gün sonu · kasayı kapat</h2>${typeof openPaidWarn === "function" ? openPaidWarn() : ""}<div class="paylist"><div class="split"><span>Açılış</span><span class="num">${fmt(KASA.opening)}</span></div><div class="split"><span>Nakit satış</span><span class="num">+${fmt(k.by.Nakit || 0)}</span></div><div class="split"><span>Giriş / çıkış</span><span class="num">${fmt(k.ins - k.outs)}</span></div><div class="split"><b>Kasada olmalı</b><b class="num">${fmt(k.exp)}</b></div></div>
        ${fld("kc-c", "Sayılan nakit (₺)", `<input id="kc-c" class="num" type="number" min="0" data-act="kcount" data-e="${Math.round(k.exp)}" value="${Math.round(k.exp)}">`)}
        <div class="split"><span class="lbl">Fark</span><b class="num" id="kc-d" style="color:var(--ok)">Tam</b></div>
        <p class="hint" style="margin:0">Kart ${fmt(k.by.Kart || 0)} · Online ${fmt(k.by.Online || 0)} · ${k.cnt} sipariş${D("okc").on ? " · ÖKC'den Z raporu da alınacak" : ""}</p>
@@ -12290,7 +12292,9 @@
         }
         if (a === "ovVal") {
           const o = S.orders.find(x => x.id === S.activeId);
+          const ovOld = o.override, ovCalc = Math.max(0, total(o) - campAmt(o)) * (1 - (o.discount || 0) / 100) + (o.fee || 0);
           o.override = Math.max(0, Math.round(+b.value || 0));
+          act("Toplam elle değiştirildi", `${oTitle(o)} · hesaplanan ${fmt(ovCalc)} · ${fmt(ovOld ?? ovCalc)} → ${fmt(o.override)}`, "", "Sipariş");
           toast(`Toplam elle değiştirildi: ${fmt(o.override)}`);
           setTimeout(() => {
             payModal();
@@ -12981,8 +12985,13 @@
             payModal();
             return;
           case "payIt": {
-            const amt = Math.min(+$("#amt").value || 0, net(o) - paidSum(o));
+            const raw = +$("#amt").value || 0,
+              amt = Math.min(raw, net(o) - paidSum(o));
             if (amt <= 0) return;
+            if (raw - amt > 0.5 && typeof addTip === "function") {
+              addTip(o, b.dataset.m, Math.round((raw - amt) * 100) / 100);
+              toast(`${fmt(raw - amt)} bahşiş olarak kaydedildi`);
+            }
             const pm = b.dataset.m;
             if (!can("pay")) {
               need("pay", "Ödeme almak", ok => {
@@ -13204,7 +13213,7 @@
               modal(`<h2>Sipariş iptal edilsin mi?</h2><p style="margin:0"><b>${CH[x.channel].n}</b> ${esc(x.code || "#" + x.id)} · ${fmt(net(x))}</p>
          <div class="field"><label class="lbl" for="cr">İptal nedeni</label><select id="cr" class="sel">${["Müşteri iptal etti", "Platform iptal etti", "Ürün kalmadı", "Adres bulunamadı", ...(x.customer?.phone && ["whatsapp", "telefon"].includes(x.channel) ? AUTOBLOCK : []), "Diğer"].map(r => `<option>${r}</option>`).join("")}</select></div>
          ${x.customer?.phone && ["whatsapp", "telefon"].includes(x.channel) ? `<p class="hint" style="margin:0">“${AUTOBLOCK.join("”, “")}” seçilirse numara <b>otomatik engellenir</b> (bu numaradan link ile sipariş verilemez).</p>` : ""}
-         <p class="hint" style="margin:0">Mutfağa giden ürünlerin malzemeleri stoka geri döner.</p><button class="btn danger solid" data-act="doCancel" data-id="${x.id}">Onayla, iptal et</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
+         <p class="hint" style="margin:0">Mutfağa giden ürünlerin malzemeleri stoka geri döner.</p>${typeof cancelPaidBox === "function" ? cancelPaidBox(x) : ""}<button class="btn danger solid" data-act="doCancel" data-id="${x.id}">Onayla, iptal et</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
             if (can("cancel")) show();
             else need("cancel", "Online siparişi iptal", () => setTimeout(show, 0));
             return;
@@ -13382,11 +13391,17 @@
               toast(`Bu kupon için sepet en az ${fmt(c.min)} olmalı`);
               return;
             }
-            o.camp = c.id;
-            act("Kupon", `${c.code} · ${oTitle(o)}`);
-            toast(`Kupon uygulandı: −${fmt(campAmt(o))}`);
-            payModal();
-            render();
+            const kApply = ok => {
+              o.camp = c.id;
+              act("Kupon", `${c.code} · ${oTitle(o)} · −${fmt(campAmt(o))}`, ok || "");
+              toast(`Kupon uygulandı: −${fmt(campAmt(o))}`);
+              setTimeout(() => {
+                payModal();
+                render();
+              }, 0);
+            };
+            if (can("discount")) kApply("");
+            else need("discount", "Kupon " + c.code, kApply);
             return;
           }
           case "splitN": {
@@ -20149,6 +20164,95 @@ document.addEventListener("input", e => {
   const sum = [...document.querySelectorAll('input[id^="rt-"]')].reduce((s, x) => s + (+x.value || 0), 0);
   $("#rt-sum").textContent = fmt(sum);
 });
+
+// ================= 17 Aralık: para güvenliği =================
+// 1) ÖKC: gerçek cihaz bağlantısı henüz yok. Canlı sürümde açılamaz (yanlışlıkla "kart çekildi / mali fiş kesildi" sanılmasın).
+if (!IS_TEST && typeof D === "function" && D("okc")?.on) D("okc").on = false;
+ACTIONS.unshift((a, b) => {
+  if (a === "devToggle" && b.dataset.d === "okc" && !IS_TEST && !D("okc").on)
+    return alertBox("ÖKC entegrasyonu henüz yok", "Program şu an yazar kasaya bağlanamıyor. Kart çekimini ve mali fişi cihazın kendisinden yapın; programda ödemeyi “Kart” olarak kaydedin.");
+  return false;
+});
+
+// 2) Fazla ödeme (ödemeden sonra ürün iptal edildiyse): hesap kapanmadan önce iade ya da bahşiş seçilir
+const overAmt = o => Math.round((paidSum(o) - net(o)) * 100) / 100;
+function overBox(o) {
+  const x = overAmt(o);
+  if (!(x > 0.5)) return "";
+  const lm = [...o.paid].reverse().find(p => p.a > 0)?.m || "Nakit";
+  return `<div class="overbox"><b>Fazla ödeme: ${fmt(x)}</b><span>Müşteri hesaptan fazla ödedi (örneğin ödemeden sonra ürün iptal edildi). Hesabı kapatmadan önce seçin:</span>
+    <div class="row"><button class="btn pri" data-act="payBack">${fmt(x)} müşteriye iade edildi (${esc(lm)})</button><button class="btn" data-act="payTip">Bahşiş olarak kaydet</button></div></div>`;
+}
+const addTip = (o, m, a, ok) => {
+  (o.tips = o.tips || []).push({ m, a, t: now(), by: S.user?.n || "" });
+  act("Bahşiş", `${oTitle(o)} · ${m} ${fmt(a)}`, ok || "", "Kasa");
+};
+ACTIONS.unshift((a, b) => {
+  const o = S.orders.find(x => x.id === S.activeId);
+  if ((a === "payBack" || a === "payTip") && o) {
+    const x = overAmt(o);
+    if (!(x > 0)) return payModal();
+    const m = [...o.paid].reverse().find(p => p.a > 0)?.m || "Nakit";
+    o.paid.push({ m, a: -x, iade: a === "payBack" });
+    if (a === "payTip") addTip(o, m, x);
+    else act("Fazla ödeme iade edildi", `${oTitle(o)} · ${m} ${fmt(x)}`, "", "Kasa");
+    toast(a === "payTip" ? `${fmt(x)} bahşiş olarak kaydedildi` : `${fmt(x)} iade kaydedildi`);
+    persist();
+    payModal();
+    render();
+    return;
+  }
+  if (a === "closeTable" && o && overAmt(o) > 0.5) {
+    toast("Önce fazla ödemeyi iade edin ya da bahşiş olarak kaydedin");
+    payModal();
+    return;
+  }
+  return false;
+});
+
+// 3) Ödeme alınmış siparişi iptal: alınan para iade edildi mi? (kasada kaybolmasın)
+ACTIONS.unshift((a, b) => {
+  if (a !== "doCancel") return false;
+  const x = S.orders.find(o => o.id == b.dataset.id);
+  if (!x) return false;
+  const p = paidSum(x);
+  if (p > 0.5) {
+    if (!$("#cr-ref")?.checked) {
+      const e = $("#cr-err");
+      if (e) e.textContent = `Bu siparişte ${fmt(p)} ödeme alınmış. Müşteriye iade ettiyseniz kutuyu işaretleyin.`;
+      return;
+    }
+    x.paid.filter(q => q.a > 0).forEach(q => x.paid.push({ m: q.m, a: -q.a, iade: true }));
+    act("İptal edilen siparişte iade", `${x.code || "#" + x.id} · ${fmt(p)}`, "", "Kasa");
+  }
+  return false; // asıl iptal işlemi devam eder
+});
+function cancelPaidBox(x) {
+  const p = paidSum(x);
+  return p > 0.5 ? `<div class="overbox"><b>Bu siparişte ${fmt(p)} ödeme alınmış</b><span>${x.paid.filter(q => q.a > 0).map(q => `${esc(q.m)} ${fmt(q.a)}`).join(" · ")}</span><label class="check"><input type="checkbox" id="cr-ref"> Alınan ${fmt(p)} müşteriye iade edildi</label><div class="err" id="cr-err"></div></div>` : "";
+}
+
+// 6) Gün sonu: açık hesaplarda alınmış ödeme varsa uyar
+function openPaidWarn() {
+  const L = S.orders.filter(o => o.status === "acik" && paidSum(o) > 0.5);
+  if (!L.length) return "";
+  const s = L.reduce((t, o) => t + paidSum(o), 0);
+  return `<div class="overbox"><b>Açık hesaplar var: ${L.length} sipariş, ${fmt(s)} alınmış</b><span>${L.map(o => `${esc(oTitle(o))} · ${fmt(paidSum(o))}`).join(" · ")}</span><span>Bu paralar henüz “Kasada olmalı”ya dahil değil. Önce bu hesapları kapatın, sonra kasayı sayın.</span></div>`;
+}
+
+// 7) Bahşiş: kasa hesabına (nakit bahşiş çekmecede) ve rapora ayrı satır
+const _kasaCalc0 = kasaCalc;
+kasaCalc = function () {
+  const k = _kasaCalc0();
+  const since = KASA.openAt || 0;
+  const tips = {};
+  S.orders.forEach(o => (o.tips || []).forEach(t => t.t >= since && (tips[t.m] = (tips[t.m] || 0) + t.a)));
+  k.tips = tips;
+  k.tipsTot = Object.values(tips).reduce((s, v) => s + v, 0);
+  k.exp += tips.Nakit || 0;
+  return k;
+};
+
 </script>
 
     <style>
@@ -20300,6 +20404,7 @@ document.addEventListener("input", e => {
 .otbl tr.ot-det>td{background:#eef6f3;padding:2px 14px 14px;cursor:default}
 .ot-detw{max-width:560px}.ot-detw article.oc{margin:0;box-shadow:0 2px 10px rgba(0,0,0,.06)}
 .otbl tr.ot-r td:first-child{white-space:nowrap}.ot-car{vertical-align:middle;margin-right:2px}
+.overbox{display:grid;gap:6px;background:#fff3d6;border:1px solid #f3c74a;color:#5c3d00;border-radius:12px;padding:12px 14px;margin:10px 0}.overbox span{font-size:14px}.overbox .row{gap:8px;flex-wrap:wrap}.overbox .err{color:var(--bad)}
 </style>
 
     <!-- ============================== js/main.js ============================== -->
