@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612171230";
+      const APP_BUILD = "202612171300";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -19466,16 +19466,26 @@ ${qr}</div>
         const chs = Object.values(g)
           .flatMap(G => Object.entries(G.by))
           .sort((a, b) => b[1].ciro - a[1].ciro);
-        const nm = k => (k === "masa" ? "Dükkan (masa)" : CH[k]?.n || k);
+        const nm = k => (k === "masa" ? "Dükkan" : CH[k]?.n || k);
         const money = (v, neg) => (v ? (neg ? "−" : "") + fmt(Math.abs(v)) : "—");
-        const pct = x => (x.ciro ? Math.round((kar(x) / x.ciro) * 100) : 0);
-        const row = (k, x, tot) => {
-          const kk = kar(x);
-          return `<tr class="${tot ? "tot" : ""}"><td class="l">${tot ? "<b>Toplam</b>" : `<span class="ch" style="--c:${CH[k]?.c || "#888"}">${esc(nm(k))}</span>`}</td><td class="num">${x.n}</td><td class="num">${money(x.brut)}</td><td class="num">${money(x.ind, true)}</td><td class="num">${money(x.kom, true)}</td><td class="num">${money(x.mal, true)}</td><td class="num"><b class="${kk < 0 ? "kneg" : "kpos"}">${kk < 0 ? "−" : ""}${fmt(Math.abs(kk))}</b></td><td class="num">${x.ciro ? `<span class="kpct ${kk < 0 ? "neg" : ""}">%${pct(x)}</span>` : "—"}</td></tr>`;
-        };
+        // Gider: kira, maaş, benzin… (malzeme alımı hariç: o zaten "Maliyet"te). Kanala bölünmez, sadece Toplam'dan düşülür.
+        const gider = GIDER.filter(x => inR0(parseISO(x.date).getTime(), R) && x.cat !== "Malzeme").reduce((t, x) => t + x.amt, 0);
+        const cols = [...chs.map(([k, x]) => ({ k, x })), { k: "", x: all, tot: true }];
+        const cell = (v, neg) => `<td class="num">${money(v, neg)}</td>`;
+        const nk = c => kar(c.x) - (c.tot ? gider : 0);
+        const rows = [
+          ["Sipariş (adet)", c => `<td class="num">${c.x.n}</td>`],
+          ["Toplam satış", c => cell(c.x.brut)],
+          ["İndirim", c => cell(c.x.ind, true)],
+          ["Net ciro", c => `<td class="num"><b>${money(c.x.ciro)}</b></td>`, "sub"],
+          ["Komisyon", c => cell(c.x.kom, true)],
+          ["Maliyet (malzeme)", c => cell(c.x.mal, true)],
+          ["Gider <small class=\"hint\">kira, maaş, fatura…</small>", c => (c.tot ? cell(gider, true) : '<td class="num hint">—</td>')],
+          ["Net kâr", c => { const v = nk(c); return `<td class="num"><b class="${v < 0 ? "kneg" : "kpos"}">${v < 0 ? "−" : ""}${fmt(Math.abs(v))}</b>${c.x.ciro ? `<small class="kpct ${v < 0 ? "neg" : ""}">%${Math.round((v / c.x.ciro) * 100)}</small>` : ""}</td>`; }, "tot"],
+        ];
         return `<section class="panel ${cls} chprof"><div class="split"><h3>Kanal bazında kâr</h3><span class="hint">kapanan siparişler</span></div>
-          ${all.n ? `<div class="wrapx"><table class="mtable gtbl chtbl"><thead><tr><th class="l">Kanal</th><th>Sipariş</th><th>Satış</th><th>İndirim</th><th>Komisyon</th><th>Maliyet</th><th>Kâr</th><th>Kâr %</th></tr></thead><tbody>${chs.map(([k, x]) => row(k, x)).join("")}${chs.length > 1 ? row("", all, true) : ""}</tbody></table></div>` : `<p class="hint">Bu dönemde kapanan sipariş yok.</p>`}
-          <p class="hint" style="margin:10px 0 0">Kâr = satış − indirim − platform komisyonu − malzeme maliyeti. Kira, maaş gibi genel giderler burada düşülmez (onlar “Net kazanç”ta).${!APPCH.some(k => INTEG.comm?.[k]) ? " Platform komisyon oranı girilmemiş: Ayarlar → Platformlar." : ""}</p></section>`;
+          ${all.n ? `<div class="wrapx"><table class="mtable gtbl chtbl"><thead><tr><th></th>${cols.map(c => `<th>${c.tot ? "TOPLAM" : `<span class="ch" style="--c:${CH[c.k]?.c || "#888"}">${esc(nm(c.k))}</span>`}</th>`).join("")}</tr></thead><tbody>${rows.map(([n, f, cl2]) => `<tr class="${cl2 || ""}"><td class="l"><b>${n}</b></td>${cols.map(f).join("")}</tr>`).join("")}</tbody></table></div>` : `<p class="hint">Bu dönemde kapanan sipariş yok.</p>`}
+          <p class="hint" style="margin:10px 0 0">Net ciro = satış − indirim. Kanalın kârı = net ciro − komisyon − malzeme maliyeti. Kira, maaş, fatura gibi giderler bir kanala ait olmadığı için sadece TOPLAM sütunundan düşülür.${!APPCH.some(k => INTEG.comm?.[k]) ? " Platform komisyon oranı girilmemiş: Ayarlar → Platformlar." : ""}</p></section>`;
       }
 
       // ---------- Stok girişi: toplam tutar ⇄ birim fiyat ----------
@@ -20244,6 +20254,8 @@ ACTIONS.unshift((a, b) => {
 #view[data-v="report"] .mtable, #view[data-v="takip"] .mtable tr.tot td, #view[data-v="staff-log"] .mtable tr.tot td, .mtable.gtbl tr.tot td {background:var(--surface2);font-weight:700;border-top:2px solid var(--line)}
 .chtbl .kpos{color:var(--ok,#1b7f5a)}.chtbl .kneg{color:var(--bad,#b3261e)}
 .chtbl .kpct{display:inline-block;padding:2px 9px;border-radius:999px;background:#e3f4ec;color:#1b7f5a;font-weight:700;font-size:13px}.chtbl .kpct.neg{background:#fde4e1;color:#b3261e}
+.chtbl tr.sub td{background:var(--surface2)}.chtbl tr.tot td{border-top:2px solid var(--line)}.chtbl .kpct{margin-left:6px}.chtbl th{min-width:96px}.chtbl td small.hint{font-weight:400}
+.mtable.chtbl td.num{text-align:center}
 </style>
 
     <!-- ============================== js/main.js ============================== -->
