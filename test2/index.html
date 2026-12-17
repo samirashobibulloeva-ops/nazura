@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612171415";
+      const APP_BUILD = "202612171420";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -20027,7 +20027,7 @@ function oRow(o) {
       : "";
   const open = otOpen(o);
   return `<tr class="ot-r ${yeni ? "ot-new" : ""} ${open ? "ot-open" : ""} ${S.seen.has(o.id) ? "" : "fresh"}" data-act="otRow" data-id="${o.id}" title="Ayrıntıları ${open ? "kapat" : "aç"}">
-    <td><span class="ot-car" aria-hidden="true">${open ? "▾" : "▸"}</span><span class="ch" style="--c:${c.c}">${esc(c.n)}</span><small class="ot-code">Kod: ${esc(String(o.code || "#" + o.id).replace(/^[A-Z]+-/, ""))}</small></td>
+    <td><span class="ch" style="--c:${c.c}">${esc(c.n)}</span><small class="ot-code">Kod: ${esc(String(o.code || "#" + o.id).replace(/^[A-Z]+-/, ""))}</small></td>
     <td><b>${esc(o.customer?.name || "—")}</b>${o.nc ? '<small class="ot-nc">★ Yeni müşteri</small>' : ""}${o.pickup ? "" : `<small class="ot-adrt">${esc(o.customer?.address || "")}</small>`}${o.note ? `<small class="ot-note">Not: ${esc(o.note)}</small>` : ""}</td>
     <td class="c">${e ? `<b class="num">${e.km.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} km</b>` : o.pickup ? "<b>Gel-al</b>" : "—"}${mu ? `<a class="ot-adr" href="${mu}" target="_blank" rel="noopener">Adresi gör</a>` : ""}</td>
     <td title="${esc(items)}"><span class="ot-items">${esc(items)}</span></td>
