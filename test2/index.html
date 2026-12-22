@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612230400";
+      const APP_BUILD = "202612231210";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -11461,7 +11461,7 @@
        <div class="field"><span class="lbl">Kim</span><span>${[o.by ? (o.channel === "masa" ? "Masanın garsonu: " : "Siparişi alan: ") + esc(o.by) : "", o.waiters?.length ? "Diğer garsonlar: " + esc(o.waiters.join(", ")) : "", isQr(o) ? "QR sipariş" : "", o.courier ? "Kurye: " + esc(o.courier) : "", o.cancelBy ? "<b>İptal eden: " + esc(o.cancelBy) + "</b>" : "", o.cancelReason || o.cancelWhy ? "İptal nedeni: " + esc(o.cancelReason || o.cancelWhy) : ""].filter(Boolean).join(" · ") || '<span class="hint">—</span>'}</span></div>
        ${o.edits?.length ? `<div class="field"><span class="lbl">Düzenlemeler</span>${o.edits.map(e => `<div><b>${esc(e.by)}</b> <small class="hint num">${dtStr(e.t)}</small> · ${esc(e.why)}<br><small class="hint">${fmt(e.from)} → <b>${fmt(e.to)}</b>${e.what ? " · " + esc(e.what) : ""}</small></div>`).join("")}</div>` : ""}
        ${o.status === "silindi" ? `<div class="field"><span class="lbl">Silindi</span><div><b>Silen: ${esc(o.delBy)}</b> · <span class="num">${dtStr(o.delAt)}</span> · Neden: ${esc(o.delWhy)}</div></div>` : ""}
-       <div class="row">${arcCanEdit(o) ? `<button class="btn" data-act="arcEdit" data-id="${o.id}">Düzenle</button><button class="btn danger" data-act="arcDel" data-id="${o.id}">Sil</button>` : ""}<button class="btn ghost" data-act="close">Kapat</button></div>`,
+       <div class="row">${typeof peCan === "function" && peCan(o) ? `<button class="btn" data-act="peAsk" data-id="${o.id}">Ödemeyi düzelt</button>` : ""}${arcCanEdit(o) ? `<button class="btn" data-act="arcEdit" data-id="${o.id}">Düzenle</button><button class="btn danger" data-act="arcDel" data-id="${o.id}">Sil</button>` : ""}<button class="btn ghost" data-act="close">Kapat</button></div>`,
           true,
         );
       }
@@ -20399,10 +20399,13 @@ document.addEventListener("change", e => {
     $("#ni-menu").checked = on;
     $("#ni-mw").hidden = !on;
   }
+  if (e.target.id === "ni-menu" && $("#ni-mw")) {
+    $("#ni-mw").hidden = !e.target.checked;
+  }
 });
 function niMenuBox() {
   const cat = CATS.find(c => /içecek|icecek/i.test(c[0] + " " + c[1]))?.[0] || CATS[0]?.[0];
-  return `<div class="tomenu"><label class="check"><input type="checkbox" id="ni-menu"> <span><b>Menüye de ekle</b> · bu malzeme olduğu gibi satılıyor (ör. kutu içecek). Reçetesi “1 adet” olarak kendiliğinden kurulur.</span></label>
+  return `<div class="tomenu"><label class="check"><input type="checkbox" id="ni-menu"> <span><b>Menüye de ekle</b> · hazır alınıp olduğu gibi satılan ürünler için: kutu içecek, su, ayran, paketli tatlı / dondurma, paket sos, cips. Reçetesi “1 adet” olarak kendiliğinden kurulur. (Burger gibi hazırlanan ürünler menüden reçeteyle eklenir.)</span></label>
     <div class="tf2" id="ni-mw" hidden><div class="field"><label class="lbl" for="ni-mp">Satış fiyatı (salon, ₺)</label><input id="ni-mp" class="num" type="number" min="0" step="1"></div>
     <div class="field"><label class="lbl" for="ni-mc">Menü kategorisi</label><select id="ni-mc" class="sel">${CATS.map(c => `<option value="${c[0]}" ${c[0] === cat ? "selected" : ""}>${esc(c[1])}</option>`).join("")}</select></div></div></div>`;
 }
@@ -20499,12 +20502,39 @@ function plPanel() {
 function plModal(x) {
   modal(`<h2>${x ? "Platformu düzenle" : "Platform ekle"}</h2>
     ${fld("pl-n", "Platform adı", `<input id="pl-n" maxlength="30" value="${esc(x?.n || "")}" placeholder="Örn. Tıkla Gelsin">`)}
-    <div class="tf2">${fld("pl-p", "Kısa kod (sipariş numarası için)", `<input id="pl-p" maxlength="3" value="${esc(x?.pre || "")}" placeholder="TG">`)}${fld("pl-c", "Renk", `<input id="pl-c" type="color" value="${x?.c || "#d62828"}" style="height:44px;padding:4px">`)}</div>
+    <div class="tf2">${fld("pl-p", "Kısa kod (sipariş numarası için)", `<input id="pl-p" maxlength="3" value="${esc(x?.pre || "")}" placeholder="TG">`)}</div>${plSwatch(x)}
     <div class="err" id="pl-err"></div><button class="btn pri" data-act="plSave" data-ch="${x?.id || ""}">Kaydet</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
   setTimeout(() => $("#pl-n")?.focus(), 30);
 }
+const PL_COLS = ["#d4224b", "#d62828", "#e76f51", "#e2620f", "#e07a00", "#c9a227", "#7cb342", "#43a047", "#1e8a4c", "#00897b", "#0096c7", "#0077b6", "#2e5db5", "#3a0ca3", "#5d39b5", "#7209b7", "#b5179e", "#8d6e63", "#455a64", "#5b6660"];
+function plHex(c) {
+  const m = /^var\((--[\w-]+)\)/.exec(c || "");
+  return (m ? getComputedStyle(document.documentElement).getPropertyValue(m[1]) : c || "").trim().toLowerCase();
+}
+function plUsedCols(skip) {
+  const u = {};
+  Object.entries(CH).forEach(([id, ch]) => {
+    if (id !== skip && ch?.c) u[plHex(ch.c)] = ch.n;
+  });
+  return u;
+}
+function plSwatch(x) {
+  const used = plUsedCols(x?.id),
+    cur = (x?.c || "").toLowerCase(),
+    pick = cur && !used[cur] ? cur : PL_COLS.find(c => !used[c]) || "";
+  return `<div class="field"><span class="lbl">Renk <small class="hint">· soluk olanlar başka platformda kullanılıyor</small></span><input type="hidden" id="pl-c" value="${pick}">
+    <div class="plsw" role="radiogroup" aria-label="Renk">${PL_COLS.map(c => (used[c] ? `<button type="button" style="--c:${c}" disabled title="Kullanımda: ${esc(used[c])}" aria-label="Kullanımda: ${esc(used[c])}"></button>` : `<button type="button" class="${c === pick ? "on" : ""}" style="--c:${c}" data-act="plCol" data-c="${c}" role="radio" aria-checked="${c === pick}" aria-label="Renk ${c}"></button>`)).join("")}</div></div>`;
+}
 ACTIONS.unshift((a, b) => {
   const c = plCfg();
+  if (a === "plCol") {
+    $("#pl-c").value = b.dataset.c;
+    document.querySelectorAll(".plsw button").forEach(x => {
+      x.classList.toggle("on", x === b);
+      if (!x.disabled) x.setAttribute("aria-checked", x === b);
+    });
+    return;
+  }
   if (a === "plTog") {
     const ch = b.dataset.ch;
     if (plOn(ch)) c.off[ch] = true;
@@ -20540,8 +20570,10 @@ ACTIONS.unshift((a, b) => {
   if (a === "plSave") {
     const n = ($("#pl-n")?.value || "").trim(),
       pre = ($("#pl-p")?.value || "").trim().toUpperCase(),
-      col = $("#pl-c")?.value || "#d62828";
+      col = $("#pl-c")?.value || "";
     if (!n) return ($("#pl-err").textContent = "Platform adını yazın");
+    if (!col) return ($("#pl-err").textContent = "Bir renk seçin");
+    if (plUsedCols(b.dataset.ch)[col.toLowerCase()]) return ($("#pl-err").textContent = "Bu renk başka bir platformda kullanılıyor");
     let x = c.extra.find(y => y.id === b.dataset.ch);
     if (!x) {
       const id = "p_" + n.toLocaleLowerCase("tr").normalize("NFD").replace(/[^a-z0-9]+/g, "").slice(0, 16) + "_" + Date.now().toString(36).slice(-3);
@@ -20712,9 +20744,9 @@ function invPanel() {
   const master = SY.on && EXTRA.syncMaster?.dev === SY.dev;
   return `<section class="panel"><h3>Davet linki (başka bir kişi / bilgisayar)</h3>
     <p class="hint" style="margin:0">Link ile açılan bilgisayar bu hesabın verilerini alır ve senkrona katılır: orada yapılan her şey burada, burada yapılan her şey orada görünür. Davet edilen kişi kendi PIN'ini belirler; işlem geçmişinde onun adı yazar. Link 24 saat geçerli, tek kullanımlık.</p>
-    ${!SY.on ? `<p class="notice warn" style="margin:0">Önce yukarıdan senkronu açın.</p>` : !master ? `<p class="hint" style="margin:0">Davet linkini ana kasa oluşturur.</p>` : `<div class="row" style="align-items:end;gap:8px;flex-wrap:wrap"><div class="field" style="margin:0"><label class="lbl" for="inv-n">Kim için? (adı)</label><input id="inv-n" maxlength="40" placeholder="Örn. Samira"></div>
-    <div class="field" style="margin:0"><label class="lbl" for="inv-r">Yetkisi</label>${sel("inv-r", Object.entries(ROLES).map(([k, r]) => [k, r.n]), "admin")}</div><button class="btn pri" data-act="invMake">Davet linki oluştur</button></div>
-    ${S.invLink ? `<div class="invlink"><code id="inv-l">${esc(S.invLink)}</code><button class="btn" data-act="invCopy">Kopyala</button></div><p class="hint" style="margin:0">Bu linki sadece davet ettiğiniz kişiye gönderin.</p>` : ""}`}</section>`;
+    ${!SY.on ? `<p class="notice warn" style="margin:0">Link oluşturmak için önce yukarıdan senkronu açın (sunucuda kurulum-v10.sql çalışmış olmalı).</p>` : !master ? `<p class="hint" style="margin:0">Davet linkini ana kasa oluşturur.</p>` : ""}<div class="row" style="align-items:end;gap:8px;flex-wrap:wrap"><div class="field" style="margin:0"><label class="lbl" for="inv-n">Kim için? (adı)</label><input id="inv-n" maxlength="40" placeholder="Örn. Samira"></div>
+    <div class="field" style="margin:0"><label class="lbl" for="inv-r">Yetkisi</label>${sel("inv-r", Object.entries(ROLES).map(([k, r]) => [k, r.n]), "admin")}</div><button class="btn pri" data-act="invMake" ${master ? "" : "disabled"}>Davet linki oluştur</button><button class="btn ghost" data-act="invPrev">Davetli ne görür? (önizleme)</button></div>
+    ${master && S.invLink ? `<div class="invlink"><code id="inv-l">${esc(S.invLink)}</code><button class="btn" data-act="invCopy">Kopyala</button></div><p class="hint" style="margin:0">Bu linki sadece davet ettiğiniz kişiye gönderin.</p>` : ""}</section>`;
 }
 ACTIONS.unshift((a, b) => {
   if (a === "invMake") {
@@ -20731,6 +20763,7 @@ ACTIONS.unshift((a, b) => {
       .finally(() => (b.disabled = false));
     return;
   }
+  if (a === "invPrev") return invJoinModal(true);
   if (a === "invCopy") {
     navigator.clipboard?.writeText(S.invLink).then(() => toast("Link kopyalandı"), () => toast("Linki elle seçip kopyalayın"));
     return;
@@ -20778,14 +20811,16 @@ ACTIONS.unshift((a, b) => {
   const code = new URLSearchParams(location.search).get("davet");
   if (!code || !IS_TEST) return;
   S.invCode = code;
-  const show = () =>
-    modal(`<h2>Davet ile bağlan</h2><p>Bu bilgisayar davet eden restoranın hesabına bağlanacak. Siparişler, kasa, menü, stok — her şey iki tarafta da aynı olacak.</p>
-      <div class="warnbox"><b>Bu bilgisayardaki mevcut veriler silinir</b> ve yerine o hesabın verileri gelir. Önce mevcut veriler dosya olarak indirilir.</div>
-      ${fld("inv-pin", "Kendi PIN'iniz (4–6 rakam)", `<input id="inv-pin" class="num" inputmode="numeric" maxlength="6" type="password" autocomplete="new-password">`)}
-      <div class="err" id="inv-err"></div><button class="btn pri" data-act="invJoin">Bağlan</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
+  const show = () => invJoinModal();
   if (document.readyState === "complete") setTimeout(show, 600);
   else addEventListener("load", () => setTimeout(show, 600));
 })();
+function invJoinModal(prev) {
+  modal(`${prev ? `<div class="guestprev">⚠ DİKKAT · Bu, müşterinin hesabı: ${esc(S.rname || "Restoran")}. Burada yaptığınız her değişiklik müşteride de görünür.</div><p class="hint" style="margin:0"><b>Önizleme.</b> Davetli linki açınca önce aşağıdaki pencereyi görür. Bağlandıktan sonra ekranının en üstünde yukarıdaki kırmızı şerit hep durur. İşlem geçmişinde onun adı yazar.</p><hr>` : ""}<h2>Davet ile bağlan</h2><p>Bu bilgisayar davet eden restoranın hesabına bağlanacak. Siparişler, kasa, menü, stok — her şey iki tarafta da aynı olacak.</p>
+      <div class="warnbox"><b>Bu bilgisayardaki mevcut veriler silinir</b> ve yerine o hesabın verileri gelir. Önce mevcut veriler dosya olarak indirilir.</div>
+      ${fld("inv-pin", "Kendi PIN'iniz (4–6 rakam)", `<input id="inv-pin" class="num" inputmode="numeric" maxlength="6" type="password" autocomplete="new-password">`)}
+      <div class="err" id="inv-err"></div>${prev ? `<button class="btn pri" disabled>Bağlan (önizlemede çalışmaz)</button><button class="btn ghost" data-act="close">Kapat</button>` : `<button class="btn pri" data-act="invJoin">Bağlan</button><button class="btn ghost" data-act="close">Vazgeç</button>`}`);
+}
 // Uyarı şeridi: bu bilgisayar başka birinin (müşterinin) hesabına bağlı
 function guestBanner() {
   let name = "";
@@ -20805,6 +20840,62 @@ function guestBanner() {
 }
 setInterval(guestBanner, 1500);
 
+
+// ---------- Bilgisayarda da: kapanmış siparişin ödeme şeklini düzelt (sadece yönetici) ----------
+const peCan = o => S.user?.role === "admin" && o && o.status === "kapali";
+const pePaid = o => (o.paid || []).filter(p => p.a).map(p => `${p.m} ${fmt(p.a)}`).join(" + ") || "ödeme yok";
+const _oCard23 = oCard;
+oCard = function (o) {
+  const h = _oCard23(o);
+  if (!peCan(o)) return h;
+  const i = h.lastIndexOf("</article>");
+  return h.slice(0, i) + `<div class="row lnks pe-line"><span class="hint">${esc(pePaid(o))}${o.payEdit ? " · düzeltildi" : ""}</span><button class="lnk" data-act="peAsk" data-id="${o.id}">Ödemeyi düzelt</button></div>` + h.slice(i);
+};
+function peModal(o) {
+  const cur = {};
+  (o.paid || []).forEach(p => (cur[p.m] = (cur[p.m] || 0) + (+p.a || 0)));
+  const pm = [...new Set([...PAYM(), ...Object.keys(cur)])];
+  modal(`<h2>${esc(oTitle(o))} · ödeme</h2><p class="hint" style="margin:0">Müşteri nasıl ödedi? Toplam <b>${fmt(net(o))}</b> olmalı (ör. bir kısmı nakit, bir kısmı kart). Şu an: ${esc(pePaid(o))}</p>
+    <div class="ynpay">${pm.map((m, n) => `<label>${esc(m)}<input class="num" type="number" min="0" step="0.5" inputmode="decimal" id="pe-${n}" data-m="${esc(m)}" value="${cur[m] || ""}"></label>`).join("")}</div>
+    <p class="hint" id="pe-sum"></p><div class="err" id="pe-err"></div><button class="btn pri" data-act="peDo" data-id="${o.id}">Kaydet</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
+  peSum();
+}
+function peSum() {
+  const b = $('[data-act="peDo"]');
+  if (!b) return;
+  const o = S.orders.find(x => x.id === +b.dataset.id), tot = o ? net(o) : 0;
+  const s = [...document.querySelectorAll('[id^="pe-"][data-m]')].reduce((t, i) => t + (+i.value || 0), 0);
+  const el = $("#pe-sum");
+  if (el) el.innerHTML = `Girilen: <b>${fmt(s)}</b> · ${Math.abs(s - tot) <= 1 ? "✓ tutuyor" : `kalan ${fmt(tot - s)}`}`;
+}
+document.addEventListener("input", e => {
+  if (!/^pe-\d/.test(e.target.id || "")) return;
+  peSum();
+  if ($("#pe-err")) $("#pe-err").textContent = "";
+});
+ACTIONS.unshift((a, b) => {
+  if (a === "peAsk") {
+    const o = S.orders.find(x => x.id === +b.dataset.id);
+    if (!peCan(o)) return toast("Sadece yönetici düzeltebilir");
+    return peModal(o);
+  }
+  if (a === "peDo") {
+    const o = S.orders.find(x => x.id === +b.dataset.id);
+    if (!peCan(o)) return toast("Sadece yönetici düzeltebilir");
+    const L = [...document.querySelectorAll('[id^="pe-"][data-m]')].map(i => ({ m: i.dataset.m, a: Math.round((+i.value || 0) * 100) / 100 })).filter(p => p.a > 0);
+    const s = L.reduce((t, p) => t + p.a, 0);
+    if (!L.length || Math.abs(s - net(o)) > 1) return ($("#pe-err").textContent = `Toplam tutmuyor: ${fmt(s)} ≠ ${fmt(net(o))}`);
+    const before = pePaid(o);
+    o.paid = L;
+    o.payEdit = { by: S.user?.n, t: now(), before };
+    act("Ödeme şekli düzeltildi", `${o.code || "#" + o.id} · ${before} → ${pePaid(o)}`, "", "Kasa");
+    persist();
+    modal("");
+    toast("Ödeme düzeltildi");
+    return render();
+  }
+  return false;
+});
 </script>
 
     <style>
@@ -20966,6 +21057,14 @@ setInterval(guestBanner, 1500);
 .ynpay{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.ynpay label{display:grid;gap:4px;font-size:13px;font-weight:600}.ynpay input{padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit}
 #guest-acct{position:sticky;top:0;z-index:9500;background:#b3261e;color:#fff;font:700 15px/1.35 system-ui,-apple-system,sans-serif;text-align:center;padding:10px 14px;letter-spacing:.2px}
 .invlink{display:flex;gap:8px;align-items:center;margin-top:8px}.invlink code{flex:1;min-width:0;overflow:auto;white-space:nowrap;background:var(--surface2);padding:10px 12px;border-radius:10px;font-size:13px}
+
+.plsw{display:grid;grid-template-columns:repeat(10,1fr);gap:8px;margin-top:4px}
+.plsw button{aspect-ratio:1;border-radius:50%;border:3px solid #fff;background:var(--c);cursor:pointer;box-shadow:0 0 0 1px var(--line);padding:0}
+.plsw button.on{box-shadow:0 0 0 3px var(--c)}
+.plsw button:disabled{opacity:.22;cursor:not-allowed;background:linear-gradient(135deg,transparent 45%,#fff 45%,#fff 55%,transparent 55%),var(--c)}
+.guestprev{background:#b42318;color:#fff;font-weight:700;font-size:13px;text-align:center;padding:8px 10px;border-radius:8px}
+.ynpay label{min-width:0}.ynpay input{min-width:0;width:100%;box-sizing:border-box}
+.pe-line{justify-content:space-between;align-items:center;border-top:1px dashed var(--line);padding-top:6px;margin-top:4px}
 </style>
 
     <!-- ============================== js/main.js ============================== -->
