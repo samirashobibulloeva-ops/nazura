@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612191430";
+      const APP_BUILD = "202612230100";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -8751,7 +8751,7 @@
             const n = ING[k].n.toLocaleLowerCase("tr-TR");
             return (!S.icat || ING[k].c === S.icat) && (!q || n.includes(q) || n.includes(q2));
           })
-          .sort((a, b) => LVL[lvl(a)] - LVL[lvl(b)] || daysLeft(a) - daysLeft(b));
+          .sort((a, b) => (typeof ingIsNew === "function" ? ingIsNew(b) - ingIsNew(a) || (ingIsNew(a) && ingIsNew(b) ? ING[b].at - ING[a].at : 0) : 0) || LVL[lvl(a)] - LVL[lvl(b)] || daysLeft(a) - daysLeft(b));
         if (!keys.length) return `<div class="empty">Eşleşen malzeme yok.</div>`;
         const allSel = keys.every(k => S.sel.has(k));
         return `<table class="mtable"><thead><tr><th class="cb"><input type="checkbox" data-act="selAll" ${allSel ? "checked" : ""} aria-label="Hepsini seç"></th><th>Malzeme</th><th class="r">Stok</th><th class="r">Günlük kullanım</th><th class="r">Ne kadar yeter</th><th class="r">Ortalama maliyet</th><th>Durum</th><th class="r">İşlem</th></tr></thead><tbody>${keys
@@ -8760,7 +8760,7 @@
             const l = lvl(k),
               col = l === "ok" ? "var(--ok)" : l === "yakin" ? "var(--warn)" : "var(--bad)",
               pct = Math.min(100, (daysLeft(k) / 7) * 100);
-            return `<tr class="${l === "acil" ? "rowbad" : ""} ${S.sel.has(k) ? "selrow" : ""}"><td class="cb"><input type="checkbox" data-act="selIng" data-k="${k}" ${S.sel.has(k) ? "checked" : ""} aria-label="${g.n} seç"></td><td><b>${g.n}</b><br><small class="hint">${g.c}</small></td><td class="r num">${fq(g.s, g.u)}</td><td class="r"><span class="inunit"><input class="price num" id="iu-${k}" data-act="ingUse" data-k="${k}" type="number" min="0" step="${isG(k) ? 0.1 : 1}" value="${+(isG(k) ? g.use / 1000 : g.use).toFixed(2)}" aria-label="${g.n} günlük kullanım"><small>${qLbl(k)}/gün</small></span></td><td class="r num" style="color:${col};font-weight:600">${lasts(k)}</td>
+            return `<tr class="${l === "acil" ? "rowbad" : ""} ${S.sel.has(k) ? "selrow" : ""}"><td class="cb"><input type="checkbox" data-act="selIng" data-k="${k}" ${S.sel.has(k) ? "checked" : ""} aria-label="${g.n} seç"></td><td><b>${g.n}</b>${typeof ingIsNew === "function" && ingIsNew(k) ? '<span class="chip newi">Yeni</span>' : ""}<br><small class="hint">${g.c}</small></td><td class="r num">${fq(g.s, g.u)}</td><td class="r"><span class="inunit"><input class="price num" id="iu-${k}" data-act="ingUse" data-k="${k}" type="number" min="0" step="${isG(k) ? 0.1 : 1}" value="${+(isG(k) ? g.use / 1000 : g.use).toFixed(2)}" aria-label="${g.n} günlük kullanım"><small>${qLbl(k)}/gün</small></span></td><td class="r num" style="color:${col};font-weight:600">${lasts(k)}</td>
          <td class="r"><span class="inunit"><input class="price num" id="ip-${k}" data-act="ingPrice" data-k="${k}" type="number" min="0" step="0.5" value="${+uPrice(k).toFixed(2)}" aria-label="${g.n} ortalama maliyet"><small>${uLbl(k)}</small></span>${g.last != null && Math.abs(uLast(k) - uPrice(k)) > 0.005 ? `<br><small class="hint">son alış ${fmt2(uLast(k))}</small>` : ""}</td>
          <td><div class="row" style="flex-wrap:nowrap"><div class="lvl" style="flex:1"><i style="width:${pct}%;--c:${col}"></i></div><span class="chip ${l === "acil" ? "bad" : l === "yakin" ? "warn" : "ok"}">${l === "acil" ? "ACİL" : l === "yakin" ? "Yakında" : "Yeterli"}</span></div></td>
          <td><div class="acts"><button class="btn" data-act="stockIn" data-k="${k}">+ Giriş</button><button class="btn ghost" data-act="waste" data-k="${k}">Fire</button>${typeof IC_PEN !== "undefined" ? `<button class="btn ghost iconbtn" data-act="ingRen" data-k="${k}" title="Adını değiştir" aria-label="${g.n} adını değiştir">${IC_PEN}</button><button class="btn ghost iconbtn" data-act="ingCopy" data-k="${k}" title="Kopyala" aria-label="${g.n} kopyala">${IC.copy}</button>` : ""}<button class="btn ghost iconbtn" data-act="delIng" data-k="${k}" title="Malzemeyi sil" aria-label="${g.n} sil">${IC.trash}</button></div></td></tr>`;
@@ -8890,6 +8890,7 @@
        <div class="field"><label class="lbl" for="ni-use">Günlük kullanım (kg·lt veya adet)</label><input id="ni-use" class="num" type="number" min="0" step="0.1" value="0"></div></div>
        <div class="field"><label class="lbl" for="ni-c">Kritik seviye (kg·lt veya adet)</label><input id="ni-c" class="num" type="number" min="0" step="0.1" value="0"></div>
        <label class="check"><input type="checkbox" id="ni-pk"> Ambalaj (sadece paket siparişte düşer)</label>
+       ${typeof niMenuBox === "function" ? niMenuBox() : ""}
        <button class="btn pri" data-act="saveIng">Malzemeyi ekle</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
         setTimeout(() => $("#ni-n")?.focus(), 30);
       }
@@ -20361,7 +20362,7 @@ ACTIONS.unshift((a, b) => {
     if (!g) return;
     const k = "i" + Date.now();
     const { s, last, ...rest } = g;
-    ING[k] = JSON.parse(JSON.stringify({ ...rest, n: g.n + " (kopya)", s: 0 }));
+    ING[k] = JSON.parse(JSON.stringify({ ...rest, n: g.n + " (kopya)", s: 0, crit: 0, use: 0, at: Date.now() })); // stok 0: "ACİL" listesine düşmesin
     act("Malzeme kopyalandı", `${g.n} → ${ING[k].n}`, "", "Stok");
     persist();
     render();
@@ -20382,6 +20383,54 @@ ACTIONS.unshift((a, b) => {
     toast("Kaydedildi");
     return render();
   }
+  return false;
+});
+
+
+// ================= 22 Aralık =================
+// Stok: yeni eklenen / kopyalanan malzeme listenin en üstünde (3 gün boyunca, "Yeni" etiketiyle)
+const ING_NEW_MS = 3 * 86400000;
+const ingIsNew = k => !!(ING[k]?.at && Date.now() - ING[k].at < ING_NEW_MS);
+// Yeni malzeme: "Menüye de ekle" (içecek gibi olduğu gibi satılan ürünler)
+document.addEventListener("change", e => {
+  if (e.target.id === "ni-menu") $("#ni-mw").hidden = !e.target.checked;
+  if ((e.target.id === "ni-cat" || e.target.id === "ni-u") && $("#ni-menu")) {
+    const on = $("#ni-cat").value === "İçecek" && $("#ni-u").value === "adet";
+    $("#ni-menu").checked = on;
+    $("#ni-mw").hidden = !on;
+  }
+});
+function niMenuBox() {
+  const cat = CATS.find(c => /içecek|icecek/i.test(c[0] + " " + c[1]))?.[0] || CATS[0]?.[0];
+  return `<div class="tomenu"><label class="check"><input type="checkbox" id="ni-menu"> <span><b>Menüye de ekle</b> · bu malzeme olduğu gibi satılıyor (ör. kutu içecek). Reçetesi “1 adet” olarak kendiliğinden kurulur.</span></label>
+    <div class="tf2" id="ni-mw" hidden><div class="field"><label class="lbl" for="ni-mp">Satış fiyatı (salon, ₺)</label><input id="ni-mp" class="num" type="number" min="0" step="1"></div>
+    <div class="field"><label class="lbl" for="ni-mc">Menü kategorisi</label><select id="ni-mc" class="sel">${CATS.map(c => `<option value="${c[0]}" ${c[0] === cat ? "selected" : ""}>${esc(c[1])}</option>`).join("")}</select></div></div></div>`;
+}
+ACTIONS.unshift(a => {
+  if (a !== "saveIng") return false;
+  const before = new Set(Object.keys(ING));
+  const want = !!$("#ni-menu")?.checked,
+    price = Math.round(+$("#ni-mp")?.value || 0),
+    mcat = $("#ni-mc")?.value,
+    unit = $("#ni-u")?.value;
+  if (want && unit !== "adet") return toast("Menüye eklemek için birim “adet” olmalı");
+  if (want && !(price > 0)) return toast("Satış fiyatını yazın");
+  setTimeout(() => {
+    const k = Object.keys(ING).find(x => !before.has(x));
+    if (!k) return;
+    ING[k].at = Date.now();
+    if (want) {
+      const id = "u" + Date.now(),
+        app = typeof sugApp === "function" ? sugApp(price) : price;
+      PRODUCTS.push({ id, cat: mcat, name: ING[k].n, price, app, ty: app, mg: app, ys: app, stop: false });
+      RECIPES[id] = [[k, 1]];
+      act("Ürün eklendi (stoktan)", `${ING[k].n} · ${fmt(price)}`, "", "Menü");
+      toast(`${ING[k].n} stoka ve menüye eklendi`);
+      if (typeof srvPushMenu === "function") srvPushMenu(true);
+    }
+    persist();
+    render();
+  }, 0);
   return false;
 });
 
@@ -20537,6 +20586,12 @@ ACTIONS.unshift((a, b) => {
 .ot-detw{max-width:560px}.ot-detw article.oc{margin:0;box-shadow:0 2px 10px rgba(0,0,0,.06)}
 .otbl tr.ot-r td:first-child{white-space:nowrap}.ot-car{vertical-align:middle;margin-right:2px}
 .overbox{display:grid;gap:6px;background:#fff3d6;border:1px solid #f3c74a;color:#5c3d00;border-radius:12px;padding:12px 14px;margin:10px 0}.overbox span{font-size:14px}.overbox .row{gap:8px;flex-wrap:wrap}.overbox .err{color:var(--bad)}
+.tomenu{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin:4px 0 10px;display:grid;gap:8px}.tomenu .check{align-items:flex-start}
+.chip.newi{background:#e6eefc;color:#2450a8;margin-left:6px;vertical-align:middle;font-size:11px;padding:1px 7px}
+/* uzun ürün / malzeme adları düzgün kırılsın */
+.mtable td b{text-wrap:balance;overflow-wrap:normal;word-break:normal;hyphens:none}
+#view[data-v="stock"] .mtable td:nth-child(2){min-width:200px}#view[data-v="stock"] .mtable td:nth-child(3),#view[data-v="stock"] .mtable td:nth-child(5){white-space:nowrap}#view[data-v="stock"] .mtable th,#view[data-v="stock"] .mtable td{padding-left:8px;padding-right:8px}#view[data-v="stock"] .mtable .acts{gap:4px;flex-wrap:nowrap}#view[data-v="stock"] .mtable .acts .btn{padding-left:10px;padding-right:10px}#view[data-v="stock"] .mtable .acts .iconbtn{padding:0;width:36px}#view[data-v="stock"] .mtable .lvl{min-width:50px}
+#view[data-v="menu"] .mtable td:first-child{min-width:170px}#view[data-v="menu"] .mtable th,#view[data-v="menu"] .mtable td{padding-left:8px;padding-right:8px}#view[data-v="menu"] .mtable td:nth-child(2),#view[data-v="menu"] .mtable td:nth-child(8){white-space:nowrap}
 </style>
 
     <!-- ============================== js/main.js ============================== -->
