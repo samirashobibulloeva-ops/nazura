@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612230100";
+      const APP_BUILD = "202612230200";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -8516,7 +8516,7 @@
           const c = o.custId && C(o.custId),
             cu = o.customer;
           head = `${o.call ? `<div class="callbar">${IC.phone}<span>Gelen arama · <b class="num">${esc(o.call)}</b>${c ? ` · ${esc(c.name)} · ${c.visits + 1}. sipariş` : " · kayıtlı değil"}</span></div>` : ""}
-         <h2>Paket sipariş</h2><span class="ch" style="--c:${CH.telefon.c}">Telefon</span>
+         <h2>Paket sipariş</h2>${typeof plSrcField === "function" ? plSrcField(o) : `<span class="ch" style="--c:${CH.telefon.c}">Telefon</span>`}
          <div class="tf2"><div class="field"><label class="lbl" for="tf-phone">Telefon</label><input id="tf-phone" class="num" data-act="tf" data-f="phone" value="${esc(cu.phone)}" placeholder="05xx xxx xx xx"></div>
          <div class="field"><label class="lbl" for="tf-name">Ad soyad</label><input id="tf-name" data-act="tf" data-f="name" value="${esc(cu.name)}" placeholder="Müşteri adı"></div></div>
          ${c && c.note ? `<div class="hint" style="width:100%">Müşteri notu: ${esc(c.note)}</div>` : ""}`;
@@ -8526,7 +8526,7 @@
          <label class="check"><input type="checkbox" id="tf-save" data-act="tfsave" ${o.saveAddr !== false ? "checked" : ""}> Adresi müşteri kartına kaydet</label>
          <div class="field"><label class="lbl" for="tf-note">Sipariş notu (mutfak ve kurye görür)</label><textarea id="tf-note" data-act="tf" data-f="note" placeholder="Örn. acısız, zile basmayın">${esc(o.note)}</textarea></div>
          ${typeof ovField === "function" ? ovField(o) : ""}
-         <div class="field"><label class="lbl" for="tf-pay">Ödeme</label><select id="tf-pay" class="sel" data-act="tfpay">${["Kapıda nakit", "Kapıda kart"].map(x => `<option ${o.pay === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>`;
+         <div class="field"><label class="lbl" for="tf-pay">Ödeme</label><select id="tf-pay" class="sel" data-act="tfpay">${(APPCH.includes(o.channel) ? ["Online", "Kapıda nakit", "Kapıda kart"] : ["Kapıda nakit", "Kapıda kart"]).map(x => `<option ${o.pay === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>`;
           acts = `<button class="btn pri wide" data-act="confirmTel" ${o.items.length ? "" : "disabled"}>Siparişi onayla ve mutfağa gönder</button><button class="btn danger wide" data-act="cancelTel">Vazgeç</button>`;
         }
         const ca = campAmt(o);
@@ -10618,7 +10618,7 @@
           yetki: () => teamPanel() + yetkiBody(false),
           kasa: kasaBody,
           dev: vDev,
-          ent: entBody,
+          ent: () => (typeof plPanel === "function" ? plPanel() : "") + entBody(),
           todo: () => (typeof todoPanel === "function" ? todoPanel() : ""),
           veri: () => authPanel() + (typeof syncPanel === "function" ? syncPanel() : "") + srvBackupPanel() + veriBody() + kvkkBody() + resetZone(),
         }[S.setTab]();
@@ -20431,6 +20431,132 @@ ACTIONS.unshift(a => {
     persist();
     render();
   }, 0);
+  return false;
+});
+
+
+// ---------- Satış kanalları: platformları aç/kapat, elle sipariş girilen yeni platform ekle (ör. Tıkla Gelsin) ----------
+const PL_BUILTIN = [
+  ["trendyol", "Trendyol Yemek", "Entegre (Trendyol Go)"],
+  ["getir", "Getir Yemek", "Entegre (Trendyol Go üzerinden)"],
+  ["yemeksepeti", "Yemeksepeti", "Elle girilir"],
+  ["migros", "Migros Yemek", "Elle girilir"],
+];
+const PLATS0 = PLATS.slice();
+const plCfg = () => (SET.plats = SET.plats || { off: {}, extra: [] });
+const plOn = ch => !plCfg().off[ch];
+function plApply() {
+  const c = plCfg();
+  c.extra.forEach(x => {
+    CH[x.id] = { n: x.n, c: x.c, pre: x.pre, manual: true };
+    if (!APPCH.includes(x.id)) APPCH.push(x.id);
+    PK[x.id] = "app"; // fiyat: "Uygulama" fiyatı
+  });
+  PLATS.splice(0, PLATS.length, ...PLATS0.filter(x => plOn(x[2])));
+}
+const _restore0 = restore;
+restore = function (d) {
+  const r = _restore0(d);
+  try {
+    plApply();
+  } catch (e) {}
+  return r;
+};
+try {
+  plApply();
+} catch (e) {}
+// Elle sipariş girilebilen kaynaklar: Telefon + açık olan entegre olmayan platformlar
+const plManual = () => ["telefon", ...APPCH.filter(ch => plOn(ch) && (CH[ch]?.manual || ch === "yemeksepeti" || ch === "migros"))];
+function plSrcField(o) {
+  const L = plManual();
+  if (L.length < 2) return `<span class="ch" style="--c:${CH[o.channel]?.c || CH.telefon.c}">${esc(CH[o.channel]?.n || "Telefon")}</span>`;
+  return `<div class="field" style="margin:0"><label class="lbl" for="tf-ch">Sipariş nereden geldi?</label><select id="tf-ch" class="sel" data-act="tfCh">${L.map(ch => `<option value="${ch}" ${o.channel === ch ? "selected" : ""}>${esc(CH[ch].n)}</option>`).join("")}</select></div>`;
+}
+document.addEventListener("change", e => {
+  if (e.target.id !== "tf-ch") return;
+  const o = S.orders.find(x => x.id === S.activeId);
+  if (!o) return;
+  const old = o.channel, ch = e.target.value;
+  o.items.forEach(i => {
+    const p = P(i.pid);
+    if (p && !i.sent) i.price = Math.round((i.price + priceFor(p, ch) - priceFor(p, old)) * 100) / 100;
+  });
+  o.channel = ch;
+  o.code = CH[ch].pre ? code(ch) : o.code;
+  if (APPCH.includes(ch)) o.pay = "Online";
+  persist();
+  render();
+});
+function plPanel() {
+  const c = plCfg();
+  const row = (id, n, typ, extra) =>
+    `<tr><td><span class="ch" style="--c:${CH[id]?.c || "#888"}">${esc(n)}</span></td><td class="hint">${typ}</td><td><button class="switch ${plOn(id) ? "on" : ""}" role="switch" aria-checked="${plOn(id)}" aria-label="${esc(n)} açık" data-act="plTog" data-ch="${id}"></button></td><td>${extra ? `<button class="btn sm ghost" data-act="plEdit" data-ch="${id}">Düzenle</button> <button class="btn sm ghost" data-act="plDel" data-ch="${id}">Sil</button>` : ""}</td></tr>`;
+  return `<section class="panel"><div class="split"><h3>Satış kanalları (platformlar)</h3><button class="btn sm pri" data-act="plAdd">${IC.plus} Platform ekle</button></div>
+    <p class="hint" style="margin:0">Restoranın çalıştığı platformları açın; çalışmadıklarını kapatın (menüde fiyat sütunu ve sipariş ekranında görünmez, eski raporlar kalır). Bağlantısı olmayan bir platform eklerseniz (ör. Tıkla Gelsin) siparişleri “Yeni paket sipariş”te <b>“Sipariş nereden geldi?”</b> seçilerek elle girilir; fiyatı ürünün “Uygulama” fiyatıdır, komisyonu aşağıdan girilir.</p>
+    <div class="wrapx"><table class="mtable sm"><thead><tr><th>Platform</th><th>Bağlantı</th><th>Açık</th><th></th></tr></thead><tbody>
+    ${PL_BUILTIN.map(([id, n, t]) => row(id, n, t)).join("")}${c.extra.map(x => row(x.id, x.n, "Elle girilir", true)).join("")}</tbody></table></div></section>`;
+}
+function plModal(x) {
+  modal(`<h2>${x ? "Platformu düzenle" : "Platform ekle"}</h2>
+    ${fld("pl-n", "Platform adı", `<input id="pl-n" maxlength="30" value="${esc(x?.n || "")}" placeholder="Örn. Tıkla Gelsin">`)}
+    <div class="tf2">${fld("pl-p", "Kısa kod (sipariş numarası için)", `<input id="pl-p" maxlength="3" value="${esc(x?.pre || "")}" placeholder="TG">`)}${fld("pl-c", "Renk", `<input id="pl-c" type="color" value="${x?.c || "#d62828"}" style="height:44px;padding:4px">`)}</div>
+    <div class="err" id="pl-err"></div><button class="btn pri" data-act="plSave" data-ch="${x?.id || ""}">Kaydet</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
+  setTimeout(() => $("#pl-n")?.focus(), 30);
+}
+ACTIONS.unshift((a, b) => {
+  const c = plCfg();
+  if (a === "plTog") {
+    const ch = b.dataset.ch;
+    if (plOn(ch)) c.off[ch] = true;
+    else delete c.off[ch];
+    plApply();
+    act("Platform " + (plOn(ch) ? "açıldı" : "kapatıldı"), CH[ch]?.n || ch, "", "Ayarlar");
+    persist();
+    return render();
+  }
+  if (a === "plAdd") return plModal();
+  if (a === "plEdit") return plModal(c.extra.find(x => x.id === b.dataset.ch));
+  if (a === "plDel") {
+    const x = c.extra.find(y => y.id === b.dataset.ch);
+    if (!x) return;
+    const used = S.orders.some(o => o.channel === x.id);
+    return alertBox(`${esc(x.n)} silinsin mi?`, used ? "Bu platformdan siparişler var: silmek yerine kapatmanız önerilir (raporlarda adı görünmeye devam eder)." : "Platform listeden kaldırılır.", `<button class="btn danger solid" data-act="plDelDo" data-ch="${x.id}">Sil</button>`);
+  }
+  if (a === "plDelDo") {
+    const x = c.extra.find(y => y.id === b.dataset.ch);
+    if (!x) return;
+    if (S.orders.some(o => o.channel === x.id)) c.off[x.id] = true;
+    else {
+      c.extra = c.extra.filter(y => y !== x);
+      const i = APPCH.indexOf(x.id);
+      if (i >= 0) APPCH.splice(i, 1);
+    }
+    act("Platform silindi", x.n, "", "Ayarlar");
+    persist();
+    modal("");
+    plApply();
+    return render();
+  }
+  if (a === "plSave") {
+    const n = ($("#pl-n")?.value || "").trim(),
+      pre = ($("#pl-p")?.value || "").trim().toUpperCase(),
+      col = $("#pl-c")?.value || "#d62828";
+    if (!n) return ($("#pl-err").textContent = "Platform adını yazın");
+    let x = c.extra.find(y => y.id === b.dataset.ch);
+    if (!x) {
+      const id = "p_" + n.toLocaleLowerCase("tr").normalize("NFD").replace(/[^a-z0-9]+/g, "").slice(0, 16) + "_" + Date.now().toString(36).slice(-3);
+      if (Object.values(CH).some(y => y.n.toLocaleLowerCase("tr") === n.toLocaleLowerCase("tr"))) return ($("#pl-err").textContent = "Bu adla bir kanal zaten var");
+      x = { id };
+      c.extra.push(x);
+    }
+    Object.assign(x, { n, pre: pre || n.slice(0, 2).toUpperCase(), c: col });
+    plApply();
+    act("Platform kaydedildi", n, "", "Ayarlar");
+    persist();
+    modal("");
+    toast(`${n} kaydedildi`);
+    return render();
+  }
   return false;
 });
 
