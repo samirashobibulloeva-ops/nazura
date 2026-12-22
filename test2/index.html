@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612231230";
+      const APP_BUILD = "202612231300";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -20866,55 +20866,122 @@ function guestBanner() {
 setInterval(guestBanner, 1500);
 
 
-// ---------- Bilgisayarda da: kapanmış siparişin ödeme şeklini düzelt (sadece yönetici) ----------
+// ---------- Ödeme şeklini düzelt (sadece yönetici) ----------
+// A: kapanmış kartta ödeme etiketine tıkla → hızlı düğmeler (Hepsi nakit / kart / online) veya bölünmüş
+// B: Kasa → "Siparişlerin ödemesi": günün siparişleri tabloda, ödeme satırda değişir
 const peCan = o => S.user?.role === "admin" && o && o.status === "kapali";
 const pePaid = o => (o.paid || []).filter(p => p.a).map(p => `${p.m} ${fmt(p.a)}`).join(" + ") || "ödeme yok";
+const PE_QUICK = ["Nakit", "Kart", "Online"];
+const peMethods = o => [...new Set([...PE_QUICK, "Havale", ...PAYM(), ...(o?.paid || []).map(p => p.m)])].filter(Boolean);
 const _oCard23 = oCard;
 oCard = function (o) {
   const h = _oCard23(o);
   if (!peCan(o)) return h;
   const i = h.lastIndexOf("</article>");
-  return h.slice(0, i) + `<div class="row lnks pe-line"><span class="hint">${esc(pePaid(o))}${o.payEdit ? " · düzeltildi" : ""}</span><button class="lnk" data-act="peAsk" data-id="${o.id}">Ödemeyi düzelt</button></div>` + h.slice(i);
+  return h.slice(0, i) + `<div class="pe-line"><button class="pechip" data-act="peAsk" data-id="${o.id}" title="Ödeme şeklini düzelt">${esc(pePaid(o))} ${IC.edit || "✎"}</button>${o.payEdit ? '<small class="hint">düzeltildi</small>' : ""}</div>` + h.slice(i);
 };
-function peModal(o) {
-  const cur = {};
-  (o.paid || []).forEach(p => (cur[p.m] = (cur[p.m] || 0) + (+p.a || 0)));
-  const pm = [...new Set([...PAYM(), ...Object.keys(cur)])];
-  modal(`<h2>${esc(oTitle(o))} · ödeme</h2><p class="hint" style="margin:0">Müşteri nasıl ödedi? Toplam <b>${fmt(net(o))}</b> olmalı (ör. bir kısmı nakit, bir kısmı kart). Şu an: ${esc(pePaid(o))}</p>
-    <div class="ynpay">${pm.map((m, n) => `<label>${esc(m)}<input class="num" type="number" min="0" step="0.5" inputmode="decimal" id="pe-${n}" data-m="${esc(m)}" value="${cur[m] || ""}"></label>`).join("")}</div>
-    <p class="hint" id="pe-sum"></p><div class="err" id="pe-err"></div><button class="btn pri" data-act="peDo" data-id="${o.id}">Kaydet</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
-  peSum();
+function peSave(o, L) {
+  const s = L.reduce((t, p) => t + p.a, 0);
+  if (!L.length || Math.abs(s - net(o)) > 1) return `Toplam tutmuyor: ${fmt(s)} ≠ ${fmt(net(o))}`;
+  const before = pePaid(o);
+  o.paid = L;
+  o.payEdit = { by: S.user?.n, t: now(), before };
+  act("Ödeme şekli düzeltildi", `${o.code || "#" + o.id} · ${before} → ${pePaid(o)}`, "", "Kasa");
+  persist();
+  return "";
 }
-function peSum() {
-  const b = $('[data-act="peDo"]');
-  if (!b) return;
-  const o = S.orders.find(x => x.id === +b.dataset.id), tot = o ? net(o) : 0;
-  const s = [...document.querySelectorAll('[id^="pe-"][data-m]')].reduce((t, i) => t + (+i.value || 0), 0);
-  const el = $("#pe-sum");
-  if (el) el.innerHTML = `Girilen: <b>${fmt(s)}</b> · ${Math.abs(s - tot) <= 1 ? "✓ tutuyor" : `kalan ${fmt(tot - s)}`}`;
+function peModal(o, split) {
+  const tot = net(o),
+    one = (o.paid || []).filter(p => p.a).length <= 1,
+    cur = one ? o.paid?.[0]?.m : "",
+    ms = peMethods(o),
+    p0 = (o.paid || []).filter(p => p.a);
+  const opt = v => ms.map(m => `<option ${m === v ? "selected" : ""}>${esc(m)}</option>`).join("");
+  modal(`<h2>${esc(oTitle(o))} · ${fmt(tot)}</h2><p class="hint" style="margin:0">Şu an: <b>${esc(pePaid(o))}</b>. Müşteri nasıl ödedi?</p>
+    <div class="pequick">${PE_QUICK.map(m => `<button class="btn ${cur === m && !split ? "pri" : ""}" data-act="peAll" data-id="${o.id}" data-m="${m}">Hepsi ${m.toLocaleLowerCase("tr")}</button>`).join("")}<button class="btn ${split || !one ? "pri" : ""}" data-act="peSplit" data-id="${o.id}">Bölünmüş</button></div>
+    ${split || !one ? `<div class="pesplit"><div class="perow"><select class="sel" id="pe-m1">${opt(one ? "Nakit" : p0[0].m)}</select><input class="num" id="pe-a1" type="number" min="0" step="0.5" inputmode="decimal" value="${one ? "" : p0[0]?.a || ""}" placeholder="Tutar"></div>
+      <div class="perow"><select class="sel" id="pe-m2">${opt(one ? "Kart" : p0[1].m)}</select><input class="num" id="pe-a2" type="number" value="${one ? "" : tot - (p0[0]?.a || 0)}" readonly tabindex="-1" aria-label="Kalan (otomatik)"></div>
+      <p class="hint" style="margin:0">Birinci tutarı yazın, kalanı otomatik hesaplanır.</p>
+      <div class="err" id="pe-err"></div><button class="btn pri" data-act="peDo" data-id="${o.id}">Kaydet</button></div>` : ""}
+    <button class="btn ghost" data-act="close">Vazgeç</button>`);
+  setTimeout(() => $("#pe-a1")?.focus(), 30);
 }
 document.addEventListener("input", e => {
-  if (!/^pe-\d/.test(e.target.id || "")) return;
-  peSum();
+  if (e.target.id !== "pe-a1") return;
+  const o = S.orders.find(x => x.id === +$('[data-act="peDo"]')?.dataset.id);
+  if (!o) return;
+  const a = +e.target.value || 0;
+  $("#pe-a2").value = Math.round((net(o) - a) * 100) / 100;
   if ($("#pe-err")) $("#pe-err").textContent = "";
 });
-ACTIONS.unshift((a, b) => {
-  if (a === "peAsk") {
-    const o = S.orders.find(x => x.id === +b.dataset.id);
-    if (!peCan(o)) return toast("Sadece yönetici düzeltebilir");
-    return peModal(o);
+// B: Kasa → siparişlerin ödemesi tablosu
+function peDayOrders() {
+  const d = S.peD || "";
+  return S.orders
+    .filter(o => o.status === "kapali" && (d ? iso(new Date(o.closedAt || o.createdAt)) === d : KASA.open ? (o.closedAt || o.createdAt) >= KASA.openAt : iso(new Date(o.closedAt || o.createdAt)) === T0))
+    .sort((a, b) => (b.closedAt || b.createdAt) - (a.closedAt || a.createdAt));
+}
+function pePanel() {
+  if (S.user?.role !== "admin") return "";
+  const L = peDayOrders(),
+    by = {};
+  L.forEach(o => (o.paid || []).forEach(p => (by[p.m] = (by[p.m] || 0) + (+p.a || 0))));
+  const cell = o => {
+    const P0 = (o.paid || []).filter(p => p.a),
+      one = P0.length <= 1,
+      ms = peMethods(o);
+    return `<select class="sel sm" data-act="peSel" data-id="${o.id}" aria-label="${esc(oTitle(o))} ödeme">${ms.map(m => `<option value="${esc(m)}" ${one && P0[0]?.m === m ? "selected" : ""}>${esc(m)}</option>`).join("")}<option value="__split" ${one ? "" : "selected"}>${one ? "Bölünmüş…" : "Bölünmüş: " + esc(pePaid(o))}</option></select>`;
+  };
+  return `<div style="height:14px"></div><section class="panel"><div class="split"><h3>Siparişlerin ödemesi</h3><label class="row" style="gap:6px;margin:0"><span class="hint">Gün</span><input type="date" id="pe-d" value="${S.peD || ""}" max="${T0}" data-act="peDay"><button class="btn sm ghost" data-act="peDayNow">${KASA.open ? "Bu kasa" : "Bugün"}</button></label></div>
+    <p class="hint" style="margin:0">Kasa tutmuyorsa buradan kontrol edin: ödeme şeklini satırda değiştirin. Bir kısmı nakit, bir kısmı kart ödendiyse <b>“Bölünmüş…”</b> seçin. Her değişiklik işlem geçmişine “önce → sonra” olarak yazılır.</p>
+    ${L.length ? `<div class="wrapx"><table class="mtable sm petab"><thead><tr><th>Saat</th><th>Sipariş</th><th>Kanal</th><th class="r">Tutar</th><th>Ödeme</th></tr></thead><tbody>${L.map(o => `<tr${o.payEdit ? ' class="peedited"' : ""}><td class="num">${tStr(o.closedAt || o.createdAt)}</td><td>${esc(oTitle(o))}${o.payEdit ? ' <small class="hint">düzeltildi</small>' : ""}</td><td><span class="ch" style="--c:${CH[o.channel]?.c || "#888"}">${esc(CH[o.channel]?.n || o.channel)}</span></td><td class="r num">${fmt(net(o))}</td><td>${cell(o)}</td></tr>`).join("")}</tbody></table></div>
+    <div class="petot">${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([m, v]) => `<span>${esc(m)} <b class="num">${fmt(v)}</b></span>`).join("")}<span>Toplam <b class="num">${fmt(L.reduce((t, o) => t + net(o), 0))}</b> · ${L.length} sipariş</span></div>` : `<div class="empty">Bu gün kapanmış sipariş yok.</div>`}</section>`;
+}
+const _kasaToday23 = kasaToday;
+kasaToday = function () {
+  return _kasaToday23() + pePanel();
+};
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.id === "pe-d") {
+    S.peD = t.value || "";
+    return render();
   }
-  if (a === "peDo") {
-    const o = S.orders.find(x => x.id === +b.dataset.id);
+  if (t.dataset?.act !== "peSel") return;
+  const o = S.orders.find(x => x.id === +t.dataset.id);
+  if (!peCan(o)) return;
+  if (t.value === "__split") return peModal(o, true);
+  const err = peSave(o, [{ m: t.value, a: net(o) }]);
+  toast(err || `${oTitle(o)} · ${t.value}`);
+  render();
+});
+ACTIONS.unshift((a, b) => {
+  if (a === "peSel" || a === "peDay") return; // select/date: "change" ile işlenir
+  if (a === "peDayNow") {
+    S.peD = "";
+    return render();
+  }
+  const o = b?.dataset?.id && S.orders.find(x => x.id === +b.dataset.id);
+  if (a === "peAsk" || a === "peSplit" || a === "peAll" || a === "peDo") {
     if (!peCan(o)) return toast("Sadece yönetici düzeltebilir");
-    const L = [...document.querySelectorAll('[id^="pe-"][data-m]')].map(i => ({ m: i.dataset.m, a: Math.round((+i.value || 0) * 100) / 100 })).filter(p => p.a > 0);
-    const s = L.reduce((t, p) => t + p.a, 0);
-    if (!L.length || Math.abs(s - net(o)) > 1) return ($("#pe-err").textContent = `Toplam tutmuyor: ${fmt(s)} ≠ ${fmt(net(o))}`);
-    const before = pePaid(o);
-    o.paid = L;
-    o.payEdit = { by: S.user?.n, t: now(), before };
-    act("Ödeme şekli düzeltildi", `${o.code || "#" + o.id} · ${before} → ${pePaid(o)}`, "", "Kasa");
-    persist();
+    if (a === "peAsk") return peModal(o);
+    if (a === "peSplit") return peModal(o, true);
+    if (a === "peAll") {
+      const err = peSave(o, [{ m: b.dataset.m, a: net(o) }]);
+      if (err) return toast(err);
+      modal("");
+      toast(`Ödeme: hepsi ${b.dataset.m.toLocaleLowerCase("tr")}`);
+      return render();
+    }
+    const a1 = Math.round((+$("#pe-a1")?.value || 0) * 100) / 100,
+      a2 = Math.round((net(o) - a1) * 100) / 100,
+      m1 = $("#pe-m1").value,
+      m2 = $("#pe-m2").value;
+    if (!(a1 > 0) || a2 < 0) return ($("#pe-err").textContent = `Birinci tutar 0 ile ${fmt(net(o))} arasında olmalı`);
+    if (m1 === m2) return ($("#pe-err").textContent = "İki farklı ödeme şekli seçin");
+    const L = [{ m: m1, a: a1 }, { m: m2, a: a2 }].filter(p => p.a > 0);
+    const err = peSave(o, L);
+    if (err) return ($("#pe-err").textContent = err);
     modal("");
     toast("Ödeme düzeltildi");
     return render();
@@ -21089,7 +21156,13 @@ ACTIONS.unshift((a, b) => {
 .plsw button:disabled{opacity:.22;cursor:not-allowed;background:linear-gradient(135deg,transparent 45%,#fff 45%,#fff 55%,transparent 55%),var(--c)}
 .guestprev{background:#b42318;color:#fff;font-weight:700;font-size:13px;text-align:center;padding:8px 10px;border-radius:8px}
 .ynpay label{min-width:0}.ynpay input{min-width:0;width:100%;box-sizing:border-box}
-.pe-line{justify-content:space-between;align-items:center;border-top:1px dashed var(--line);padding-top:6px;margin-top:4px}
+.pe-line{display:flex;align-items:center;gap:8px;border-top:1px dashed var(--line);padding-top:8px;margin-top:6px}
+.pechip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer;color:inherit}
+.pechip:hover{border-color:var(--accent);color:var(--accent)}.pechip svg{width:14px;height:14px}
+.pequick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.pequick .btn{min-width:0;padding-left:6px;padding-right:6px;white-space:normal}.perow>*{min-width:0}.pesplit,.pequick{max-width:100%}
+.pesplit{display:grid;gap:8px;margin-bottom:10px}.perow{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:8px}.perow input{min-width:0;padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit}.perow input[readonly]{background:var(--bg)}
+.petab select.sel.sm{padding:6px 28px 6px 10px;min-width:150px;max-width:340px}.petab tr.peedited td{background:color-mix(in srgb,var(--warn) 8%,transparent)}
+.petot{display:flex;flex-wrap:wrap;gap:8px 18px;padding-top:8px;border-top:1px solid var(--line);margin-top:6px;font-size:14px}
 </style>
 
     <!-- ============================== js/main.js ============================== -->
