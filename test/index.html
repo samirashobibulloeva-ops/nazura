@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612231210";
+      const APP_BUILD = "202612231230";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -20453,10 +20453,35 @@ function plApply() {
   c.extra.forEach(x => {
     CH[x.id] = { n: x.n, c: x.c, pre: x.pre, manual: true };
     if (!APPCH.includes(x.id)) APPCH.push(x.id);
-    PK[x.id] = "app"; // fiyat: "Uygulama" fiyatı
+    PK[x.id] = plKey(x); // her platformun kendi fiyat sütunu (menüde)
+    if (!APPK.includes(plKey(x))) APPK.push(plKey(x));
   });
-  PLATS.splice(0, PLATS.length, ...PLATS0.filter(x => plOn(x[2])));
+  PLATS.splice(0, PLATS.length, ...PLATS0.filter(x => plOn(x[2])), ...c.extra.filter(x => plOn(x.id)).map(x => [plKey(x), x.n, x.id]));
+  plFill();
 }
+const plKey = x => "k_" + x.id;
+// Yeni platform / yeni ürün: fiyatı boşsa "Uygulama" fiyatıyla doldur (sonra menüden değiştirilir)
+function plFill() {
+  let ch = false;
+  (plCfg().extra || []).forEach(x => {
+    const k = plKey(x);
+    PRODUCTS.forEach(p => {
+      if (p[k] == null || p[k] === "") {
+        p[k] = p.app || sugApp(p.price || 0);
+        ch = true;
+      }
+    });
+  });
+  return ch;
+}
+ACTIONS.unshift(() => {
+  setTimeout(() => {
+    try {
+      if (plFill()) render();
+    } catch (e) {}
+  }, 0);
+  return false;
+});
 const _restore0 = restore;
 restore = function (d) {
   const r = _restore0(d);
@@ -20495,7 +20520,7 @@ function plPanel() {
   const row = (id, n, typ, extra) =>
     `<tr><td><span class="ch" style="--c:${CH[id]?.c || "#888"}">${esc(n)}</span></td><td class="hint">${typ}</td><td><button class="switch ${plOn(id) ? "on" : ""}" role="switch" aria-checked="${plOn(id)}" aria-label="${esc(n)} açık" data-act="plTog" data-ch="${id}"></button></td><td>${extra ? `<button class="btn sm ghost" data-act="plEdit" data-ch="${id}">Düzenle</button> <button class="btn sm ghost" data-act="plDel" data-ch="${id}">Sil</button>` : ""}</td></tr>`;
   return `<section class="panel"><div class="split"><h3>Satış kanalları (platformlar)</h3><button class="btn sm pri" data-act="plAdd">${IC.plus} Platform ekle</button></div>
-    <p class="hint" style="margin:0">Restoranın çalıştığı platformları açın; çalışmadıklarını kapatın (menüde fiyat sütunu ve sipariş ekranında görünmez, eski raporlar kalır). Bağlantısı olmayan bir platform eklerseniz (ör. Tıkla Gelsin) siparişleri “Yeni paket sipariş”te <b>“Sipariş nereden geldi?”</b> seçilerek elle girilir; fiyatı ürünün “Uygulama” fiyatıdır, komisyonu aşağıdan girilir.</p>
+    <p class="hint" style="margin:0">Restoranın çalıştığı platformları açın; çalışmadıklarını kapatın (menüde fiyat sütunu ve sipariş ekranında görünmez, eski raporlar kalır). Bağlantısı olmayan bir platform eklerseniz (ör. Tıkla Gelsin) siparişleri “Yeni paket sipariş”te <b>“Sipariş nereden geldi?”</b> seçilerek elle girilir; fiyatı <b>Menü</b>'de o platformun sütunundan değiştirilir (ilk başta “Uygulama” fiyatı yazılır), komisyonu aşağıdan girilir.</p>
     <div class="wrapx"><table class="mtable sm"><thead><tr><th>Platform</th><th>Bağlantı</th><th>Açık</th><th></th></tr></thead><tbody>
     ${PL_BUILTIN.map(([id, n, t]) => row(id, n, t)).join("")}${c.extra.map(x => row(x.id, x.n, "Elle girilir", true)).join("")}</tbody></table></div></section>`;
 }
