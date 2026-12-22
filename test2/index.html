@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612231300";
+      const APP_BUILD = "202612231400";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -8240,6 +8240,8 @@
                   .sort((a, b) => (b.stage === "yeni") - (a.stage === "yeni") || a.createdAt - b.createdAt);
                 return `<section class="lane" style="--lc:${c}"><header><span class="ldot"></span><h3>${n}</h3><span class="lcount num">${l.length}</span></header><div class="lbody">${l.length ? l.map(oCard).join("") : `<div class="lempty">Sipariş yok</div>`}</div></section>`;
               }).join("")}</div>`
+            : typeof doneTable === "function" && oView() === "tablo"
+            ? doneTable(fit)
             : `<div class="donegrid">${done.length ? done.map(oCard).join("") : `<div class="empty">Burada sipariş yok.</div>`}</div>`;
         setTimeout(() => (S.otab === "aktif" ? act : done).forEach(o => S.seen.add(o.id)), 2500);
         return `${!KASA.open && can("kasa") ? `<div class="warnbar" style="margin-bottom:12px"><b>Kasa açılmadı.</b><span style="flex:1;min-width:0">Güne başlamak için kasadaki nakdi sayıp girin.</span><button class="btn pri" data-act="nav" data-v="kasa">Kasayı aç</button></div>` : ""}<div class="hbar">
@@ -8254,7 +8256,7 @@
          ${S.user.role === "garson" ? "" : `<div class="hsact">${alarmBtn()}<button class="btn" data-act="refreshNow" title="Siparişleri hemen kontrol et">${IC_REF} Yenile</button><button class="btn pri" data-act="newPaket">${IC.plus} Yeni paket sipariş</button>${IS_TEST && S.user.role === "admin" ? `<button class="btn" data-act="sim">${IC.plus} Platform siparişi (demo)</button><button class="btn" data-act="qrSim">${IC.plus} QR siparişi (demo)</button>` : ""}</div>`}
         </div>
         ${typeof intakeBar === "function" ? intakeBar() : ""}${connStrip()}${qrPanel(qp)}
-        <div class="home ${S.showTables ? "" : "notables"} ${S.otab === "aktif" && typeof oView === "function" && oView() === "tablo" ? "tablo" : ""}">
+        <div class="home ${S.showTables ? "" : "notables"} ${(S.otab === "aktif" || S.otab === "bitti") && typeof oView === "function" && oView() === "tablo" ? "tablo" : ""}">
         ${S.showTables ? "" : "<!--"}<section class="tables"><div class="sechead"><h2 class="sec">Masalar</h2><div class="legend"><span style="--c:var(--accent)">Dolu</span><span style="--c:var(--ok)">Hazır</span><span style="--c:var(--warn)">40 dk+</span></div></div>
          <div class="floor">${tiles}</div></section>${S.showTables ? "" : "-->"}
         <section class="board">
@@ -8304,7 +8306,7 @@
               o =>
                 o.channel === "masa" &&
                 o.items.length &&
-                iso(new Date(o.createdAt)) === d &&
+                bizIso(o.createdAt) === d &&
                 (!S.thT || String(o.table) === S.thT) &&
                 (!S.thG || waitersOf(o).includes(S.thG)),
             )
@@ -9385,7 +9387,7 @@
             ([
               id,
               n,
-            ]) => `<div class="mcat" data-cat="${id}" ${menuCatHidden(id) ? "hidden" : ""}><h3 style="font-size:18px;margin:18px 0 10px">${n}</h3><div class="wrapx"><table class="mtable menu"><thead><tr><th>Ürün</th><th class="r">Maliyet</th><th class="r">Salon (₺)</th><th class="r">Paket WhatsApp (₺)</th>${PLATS.map(([k, l]) => `<th class="r">${l} (₺)</th>`).join("")}<th class="r">Yapılabilir</th><th>Satışta</th><th></th></tr></thead><tbody>
+            ]) => `<div class="mcat" data-cat="${id}" ${menuCatHidden(id) ? "hidden" : ""}><h3 style="font-size:18px;margin:18px 0 10px">${n}</h3><div class="wrapx"><table class="mtable menu"><thead><tr><th>Ürün</th><th class="r">Maliyet</th><th class="r">Salon</th><th class="r">Paket WhatsApp</th>${PLATS.map(([k, l]) => `<th class="r">${l}</th>`).join("")}<th class="r">Yapılabilir</th><th>Satışta</th><th></th></tr></thead><tbody>
         ${AP()
           .filter(p => p.cat === id)
           .map(p => {
@@ -11383,7 +11385,7 @@
           q = norm((S.arQ || "").trim());
         return S.orders
           .filter(o => {
-            const d = iso(new Date(o.createdAt));
+            const d = bizIso(o.createdAt);
             if (d < from || d > to || (!o.items.length && !o.voids?.length)) return false;
             if (S.arCh && (S.arCh === "paket" ? o.channel === "masa" : S.arCh === "qr" ? !isQr(o) : o.channel !== S.arCh)) return false;
             if (S.arSt && o.status !== S.arSt) return false;
@@ -20091,7 +20093,7 @@ const oView = () => {
   }
 };
 function oViewSeg() {
-  if (S.otab !== "aktif") return "";
+  if (S.otab !== "aktif" && S.otab !== "bitti") return "";
   const v = oView();
   return `<div class="seg2" role="group" aria-label="Görünüm">${[["tablo", "Tablo"], ["kart", "Kart"]].map(([k, n]) => `<button class="${v === k ? "on" : ""}" data-act="oView" data-v="${k}">${n}</button>`).join("")}</div>`;
 }
@@ -20918,7 +20920,7 @@ document.addEventListener("input", e => {
 function peDayOrders() {
   const d = S.peD || "";
   return S.orders
-    .filter(o => o.status === "kapali" && (d ? iso(new Date(o.closedAt || o.createdAt)) === d : KASA.open ? (o.closedAt || o.createdAt) >= KASA.openAt : iso(new Date(o.closedAt || o.createdAt)) === T0))
+    .filter(o => o.status === "kapali" && (d ? bizIso(o.closedAt || o.createdAt) === d : KASA.open ? (o.closedAt || o.createdAt) >= KASA.openAt : iso(new Date(o.closedAt || o.createdAt)) === T0))
     .sort((a, b) => (b.closedAt || b.createdAt) - (a.closedAt || a.createdAt));
 }
 function pePanel() {
@@ -20987,6 +20989,39 @@ ACTIONS.unshift((a, b) => {
     return render();
   }
   return false;
+});
+
+// ---------- Tamamlanan: Tablo görünümü (bir sipariş = bir satır; satıra tıklayınca kartı açılır) ----------
+function doneTable(fit) {
+  const L = S.orders.filter(o => ["kapali", "iptal"].includes(o.status) && fit(o) && bizIso(o.closedAt || o.createdAt) === T0).sort((a, b) => (b.closedAt || 0) - (a.closedAt || 0));
+  const more = `<button class="lnk" data-act="nav" data-v="arsiv">Sipariş arşivi</button>`;
+  if (!L.length) return `<div class="empty">Bugün tamamlanan sipariş yok. Önceki günler: ${more}</div>`;
+  const cl = L.filter(o => o.status === "kapali");
+  const row = o => {
+    const c = CH[o.channel] || { n: o.channel, c: "#888" },
+      open = S.otExp.has(o.id),
+      items = o.items.map(i => `${i.qty > 1 ? i.qty + "× " : ""}${iName(i)}`).join(", "),
+      dur = o.closedAt ? Math.round((o.closedAt - o.createdAt) / 60000) : null,
+      pay = o.status === "iptal" ? `<span class="chip bad">İptal</span>${o.cancelReason ? `<small class="hint">${esc(o.cancelReason)}</small>` : ""}` : peCan(o) ? `<button class="pechip" data-act="peAsk" data-id="${o.id}" title="Ödeme şeklini düzelt">${esc(pePaid(o))} ✎</button>` : `<span class="hint">${esc(pePaid(o))}</span>`;
+    return `<tr class="ot-r ${open ? "ot-open" : ""}" data-act="dnRow" data-id="${o.id}" title="Ayrıntıları ${open ? "kapat" : "aç"}">
+      <td><span class="ch" style="--c:${c.c}">${esc(c.n)}</span><small class="ot-code">${esc(o.code || "#" + o.id)}</small></td>
+      <td><b>${esc(oTitle(o))}</b>${o.courier ? `<small class="hint">Kurye: ${esc(o.courier)}</small>` : ""}</td>
+      <td title="${esc(items)}"><span class="ot-items">${esc(items)}</span></td>
+      <td class="r"><b class="num">${fmt(net(o))}</b></td>
+      <td>${pay}</td>
+      <td class="c num">${tStr(o.createdAt)}–${o.closedAt ? tStr(o.closedAt) : "…"}${dur != null ? `<small class="hint">${dur} dk</small>` : ""}</td>
+      <td class="ot-act"><div><button class="btn sm" data-act="dnRow" data-id="${o.id}">${open ? "Kapat" : "Detay"}</button></div></td></tr>${open ? `<tr class="ot-det"><td colspan="7"><div class="ot-detw">${oCard(o)}</div></td></tr>` : ""}`;
+  };
+  return `<div class="ot-hrow"><h3 class="ot-h">Bugün tamamlanan <span class="num">${L.length}</span></h3><span class="hint">${cl.length} sipariş · ${fmt(cl.reduce((t, o) => t + net(o), 0))} · önceki günler: ${more}</span></div>
+    <div class="wrapx otbl-w"><table class="mtable otbl dntbl"><thead><tr><th>Kanal</th><th>Müşteri / masa</th><th>Ürünler</th><th class="r">Tutar</th><th>Ödeme</th><th class="c">Saat</th><th></th></tr></thead><tbody>${L.map(row).join("")}</tbody></table></div>`;
+}
+ACTIONS.unshift((a, b) => {
+  if (a !== "dnRow") return false;
+  if (window.event?.target?.closest("a, select, input, .pechip")) return;
+  const id = +b.dataset.id;
+  if (S.otExp.has(id)) S.otExp.delete(id);
+  else S.otExp.add(id);
+  return render();
 });
 </script>
 
@@ -21163,6 +21198,10 @@ ACTIONS.unshift((a, b) => {
 .pesplit{display:grid;gap:8px;margin-bottom:10px}.perow{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:8px}.perow input{min-width:0;padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit}.perow input[readonly]{background:var(--bg)}
 .petab select.sel.sm{padding:6px 28px 6px 10px;min-width:150px;max-width:340px}.petab tr.peedited td{background:color-mix(in srgb,var(--warn) 8%,transparent)}
 .petot{display:flex;flex-wrap:wrap;gap:8px 18px;padding-top:8px;border-top:1px solid var(--line);margin-top:6px;font-size:14px}
+
+.dntbl td{vertical-align:middle}.dntbl small{display:block}.dntbl .pechip{white-space:nowrap}
+#view .mtable.menu th{white-space:nowrap;font-size:10.5px;letter-spacing:0;padding-left:5px;padding-right:5px}#view .mtable.menu td{padding-left:5px;padding-right:5px}
+#view[data-v="menu"] .mtable.menu td:first-child{min-width:140px}#view .mtable.menu .acts{gap:4px;flex-wrap:nowrap}#view .mtable.menu .acts .btn{padding-left:10px;padding-right:10px}#view .mtable.menu .kar{font-size:10.5px;white-space:nowrap}
 </style>
 
     <!-- ============================== js/main.js ============================== -->
