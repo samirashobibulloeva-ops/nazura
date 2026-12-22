@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612230200";
+      const APP_BUILD = "202612230400";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -19422,7 +19422,7 @@ ${qr}</div>
           <div class="row"><label class="tg"><button class="switch ${SY.on ? "on" : ""}" role="switch" aria-checked="${SY.on}" data-act="syOn" ${ok ? "" : "disabled"} aria-label="Senkronu aç"></button> Senkron ${SY.on ? "açık" : "kapalı"}</label>
           <div class="field" style="margin:0"><label class="lbl" for="sy-name">Bu cihazın adı</label><input id="sy-name" value="${esc(SY.name)}" style="width:200px"></div><button class="btn" data-act="syName">Kaydet</button></div>
           ${SY.on ? `<p class="hint" style="margin:0">Ana kasa: <b>${m ? esc(m.name) + (me ? " (bu cihaz)" : "") : "—"}</b>. Trendyol/Getir ve QR siparişlerini sadece ana kasa çeker; diğer cihazlarda basılan fişler ana kasanın yazıcısından çıkar.${SY.last ? ` Son eşitleme: <b>${ago(SY.last)}</b>` : ""}${peer ? ` · son yazan: ${esc(peer)}` : ""}</p>
-          ${me ? "" : `<div class="row"><button class="btn" data-act="syMaster">Bu cihazı ana kasa yap</button></div>`}` : ""}</section>`;
+          ${me ? "" : `<div class="row"><button class="btn" data-act="syMaster">Bu cihazı ana kasa yap</button></div>`}` : ""}</section>${typeof invPanel === "function" ? invPanel() : ""}`;
       }
       ACTIONS.unshift((a, b) => {
         if (a === "syName") {
@@ -20560,6 +20560,251 @@ ACTIONS.unshift((a, b) => {
   return false;
 });
 
+
+// ---------- Yönetici telefonu: sipariş iptali + teslim edilen siparişin ödeme şeklini düzeltme ----------
+const _yonLive0 = yonLive;
+yonLive = function () {
+  const y = _yonLive0();
+  const ps = o => (o.paid || []).filter(p => p.a).map(p => [p.m, Math.round(p.a * 100) / 100]);
+  (y.active || []).forEach(x => {
+    const o = S.orders.find(z => z.id === x.oid);
+    if (o) (x.paidSum = Math.round(paidSum(o))), (x.can = 1);
+  });
+  const since = typeof bizStart === "function" ? bizStart() : new Date().setHours(0, 0, 0, 0);
+  y.done = S.orders
+    .filter(o => o.status === "kapali" && o.channel !== "masa" && (o.closedAt || 0) >= since)
+    .sort((a, b) => b.closedAt - a.closedAt)
+    .slice(0, 25)
+    .map(o => ({ oid: o.id, ch: CH[o.channel]?.n || "", c: CH[o.channel]?.c || "", title: o.code || "#" + o.id, total: Math.round(net(o) * 100) / 100, t: o.closedAt, courier: o.courier || "", paid: ps(o), items: o.items.map(i => i.qty + "× " + iName(i)) }));
+  return y;
+};
+const YN_PM = ["Nakit", "Kart", "Havale", "Online"];
+const _yonApply0 = yonApply;
+yonApply = function (c, asUser, who) {
+  const d = c.data || {};
+  if (c.kind === "cancel") {
+    const x = S.orders.find(o => o.id === +d.id);
+    if (!x || x.status !== "acik") return "Sipariş açık değil";
+    const tmp = [["cr", String(d.why || "Diğer").slice(0, 80)], ["cr-ref", d.ref ? "1" : ""]].map(([id, v]) => {
+      const e = document.createElement("input");
+      e.id = id;
+      e.hidden = true;
+      if (id === "cr-ref") (e.type = "checkbox"), (e.checked = !!v);
+      else e.value = v;
+      document.body.appendChild(e);
+      return e;
+    });
+    try {
+      asUser(() => runAct("doCancel", { id: String(x.id) }));
+    } finally {
+      tmp.forEach(e => e.remove());
+      modal("");
+    }
+    if (x.status !== "iptal") return "İptal edilemedi (ödeme alınmışsa “iade edildi” işaretlenmeli)";
+    act("Sipariş iptal (telefondan)", `${x.code || "#" + x.id} · ${x.cancelReason}`, "", "Sipariş", who);
+    return "ok";
+  }
+  if (c.kind === "payset") {
+    const x = S.orders.find(o => o.id === +d.id);
+    if (!x || x.status !== "kapali") return "Sipariş bulunamadı";
+    const L = YN_PM.map(m => ({ m, a: Math.round((+d.p?.[m] || 0) * 100) / 100 })).filter(p => p.a > 0);
+    const sum = L.reduce((s, p) => s + p.a, 0);
+    if (Math.abs(sum - net(x)) > 1) return `Toplam tutmuyor: ${fmt(sum)} ≠ ${fmt(net(x))}`;
+    const before = (x.paid || []).filter(p => p.a).map(p => `${p.m} ${fmt(p.a)}`).join(" + ");
+    x.paid = L;
+    x.payEdit = { by: c.staff, t: now(), before };
+    act("Ödeme şekli düzeltildi (telefondan)", `${x.code || "#" + x.id} · ${before} → ${L.map(p => `${p.m} ${fmt(p.a)}`).join(" + ")}`, "", "Kasa", who);
+    persist();
+    return "ok";
+  }
+  return _yonApply0(c, asUser, who);
+};
+// Telefon ekranı: düğmeler
+const _rmYon0 = rmYon;
+rmYon = function (y) {
+  let h = _rmYon0(y);
+  if (YN.tab !== "sip") return h;
+  (y.active || []).forEach(x => {
+    const card = `${esc(x.title)}</b><b class="num">${fmt(x.total)}</b>`;
+    const btn = `<div class="row yn-btns"><button class="btn ghost danger" data-act="ynCan" data-id="${x.oid}" data-paid="${x.paidSum || 0}" data-t="${esc(x.title)}">Siparişi iptal et</button></div>`;
+    const i = h.indexOf(card);
+    if (i < 0) return;
+    const end = h.indexOf("</article>", i);
+    if (end > 0) h = h.slice(0, end) + btn + h.slice(end);
+  });
+  const dn = y.done || [];
+  if (dn.length)
+    h += `<h3 class="yn-h">Bugün teslim edilenler (${dn.length})</h3>` + dn.map(x => ynCard({ ...x, st: "Teslim", pay: x.paid.map(p => p[0] + " " + fmt(p[1])).join(" + ") || "ödeme yok" }, `<div class="row yn-btns"><button class="btn" data-act="ynPayEd" data-id="${x.oid}">Ödemeyi düzelt</button></div>`)).join("");
+  return h;
+};
+ACTIONS.unshift((a, b) => {
+  if (a === "ynCan") {
+    const paid = +b.dataset.paid || 0;
+    return modal(`<h2>${esc(b.dataset.t)} · iptal</h2>
+      <div class="field"><label class="lbl" for="ync-why">İptal nedeni</label><select id="ync-why" class="sel">${["Müşteri iptal etti", "Platform iptal etti", "Ürün kalmadı", "Adres bulunamadı", "Diğer"].map(r => `<option>${r}</option>`).join("")}</select></div>
+      ${paid > 0 ? `<label class="check"><input type="checkbox" id="ync-ref"> Alınan ${fmt(paid)} müşteriye iade edildi</label>` : ""}
+      <button class="btn danger solid" data-act="ynCanDo" data-id="${b.dataset.id}" data-paid="${paid}">İptal et</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
+  }
+  if (a === "ynCanDo") {
+    if (+b.dataset.paid > 0 && !$("#ync-ref")?.checked) return toast("Ödeme alınmış: önce iadeyi işaretleyin");
+    const data = { id: +b.dataset.id, why: $("#ync-why")?.value || "Diğer", ref: !!$("#ync-ref")?.checked };
+    modal("");
+    return yonSend("cancel", data, "İptal gönderildi");
+  }
+  if (a === "ynPayEd") {
+    const x = (RM.st?.items?.done || []).find(z => z.oid === +b.dataset.id);
+    if (!x) return;
+    const cur = Object.fromEntries(x.paid.map(([m, v]) => [m, v]));
+    return modal(`<h2>${esc(x.title)} · ödeme</h2><p class="hint" style="margin:0">Müşteri nasıl ödedi? Toplam <b>${fmt(x.total)}</b> olmalı (ör. bir kısmı nakit, bir kısmı karta).</p>
+      <div class="ynpay">${YN_PM.map(m => `<label>${m}<input class="num" type="number" min="0" step="1" inputmode="decimal" id="ynp-${m}" value="${cur[m] || ""}"></label>`).join("")}</div>
+      <p class="hint" id="ynp-sum"></p><button class="btn pri" data-act="ynPayDo" data-id="${x.oid}" data-tot="${x.total}">Kaydet</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
+  }
+  if (a === "ynPayDo") {
+    const p = Object.fromEntries(YN_PM.map(m => [m, +($("#ynp-" + m)?.value || 0)]));
+    const s = Object.values(p).reduce((t, v) => t + v, 0), tot = +b.dataset.tot;
+    if (Math.abs(s - tot) > 1) return toast(`Toplam ${fmt(s)} · olması gereken ${fmt(tot)}`);
+    modal("");
+    return yonSend("payset", { id: +b.dataset.id, p }, "Ödeme düzeltmesi gönderildi");
+  }
+  return false;
+});
+document.addEventListener("input", e => {
+  if (!/^ynp-/.test(e.target.id || "")) return;
+  const s = YN_PM.reduce((t, m) => t + (+($("#ynp-" + m)?.value || 0)), 0), tot = +$('[data-act="ynPayDo"]')?.dataset.tot || 0;
+  const el = $("#ynp-sum");
+  if (el) el.innerHTML = `Girilen: <b>${fmt(s)}</b> · ${Math.abs(s - tot) <= 1 ? "✓ tutuyor" : `kalan ${fmt(tot - s)}`}`;
+});
+
+// ---------- QR / online siparişi misafir iptal ettiyse (restoran onaylamadan) burada da kapanır ----------
+const _srvPull0 = srvPullOrders;
+srvPullOrders = async function () {
+  await _srvPull0();
+  if (!srvReady()) return;
+  const pend = [...QRQ.filter(q => q.status === "bekliyor" && q.srv).map(q => ({ q })), ...S.orders.filter(o => o.srv && o.status === "acik" && o.stage === "yeni").map(o => ({ o }))];
+  for (const p of pend.slice(0, 10)) {
+    const id = p.q ? p.q.srv : p.o.srv;
+    try {
+      const r = await srvRpc("get_qr_order", { p_id: id });
+      if (r?.status !== "cancelled") continue;
+      const why = r.reason || "Misafir iptal etti";
+      if (p.q) {
+        p.q.status = "iptal";
+        p.q.why = why;
+        act("QR sipariş misafir tarafından iptal edildi", `Masa ${p.q.table} · ${p.q.code || ""} · ${why}`, "", "Sipariş", "Misafir (QR)");
+      } else {
+        p.o.status = "iptal";
+        p.o.closedAt = now();
+        p.o.cancelReason = why;
+        p.o.cancelBy = "Misafir";
+        act("Sipariş misafir tarafından iptal edildi", `${p.o.code || "#" + p.o.id} · ${why}`, "", "Sipariş", "Misafir");
+      }
+      toast("Bir sipariş misafir tarafından iptal edildi");
+      persist();
+      if (S.user) render();
+    } catch (e) {}
+  }
+};
+
+
+// ---------- Davet linki: başka bir kişiyi / cihazı bu hesaba bağla (senkron) + "Müşterinin hesabı" uyarısı ----------
+function invPanel() {
+  if (!IS_TEST) return "";
+  const master = SY.on && EXTRA.syncMaster?.dev === SY.dev;
+  return `<section class="panel"><h3>Davet linki (başka bir kişi / bilgisayar)</h3>
+    <p class="hint" style="margin:0">Link ile açılan bilgisayar bu hesabın verilerini alır ve senkrona katılır: orada yapılan her şey burada, burada yapılan her şey orada görünür. Davet edilen kişi kendi PIN'ini belirler; işlem geçmişinde onun adı yazar. Link 24 saat geçerli, tek kullanımlık.</p>
+    ${!SY.on ? `<p class="notice warn" style="margin:0">Önce yukarıdan senkronu açın.</p>` : !master ? `<p class="hint" style="margin:0">Davet linkini ana kasa oluşturur.</p>` : `<div class="row" style="align-items:end;gap:8px;flex-wrap:wrap"><div class="field" style="margin:0"><label class="lbl" for="inv-n">Kim için? (adı)</label><input id="inv-n" maxlength="40" placeholder="Örn. Samira"></div>
+    <div class="field" style="margin:0"><label class="lbl" for="inv-r">Yetkisi</label>${sel("inv-r", Object.entries(ROLES).map(([k, r]) => [k, r.n]), "admin")}</div><button class="btn pri" data-act="invMake">Davet linki oluştur</button></div>
+    ${S.invLink ? `<div class="invlink"><code id="inv-l">${esc(S.invLink)}</code><button class="btn" data-act="invCopy">Kopyala</button></div><p class="hint" style="margin:0">Bu linki sadece davet ettiğiniz kişiye gönderin.</p>` : ""}`}</section>`;
+}
+ACTIONS.unshift((a, b) => {
+  if (a === "invMake") {
+    const n = ($("#inv-n")?.value || "").trim();
+    if (!n) return toast("Kim için olduğunu yazın");
+    b.disabled = true;
+    srvRpc("nazura_invite_create", { p_key: SRV.sync, p_name: n, p_role: $("#inv-r")?.value || "admin" })
+      .then(code => {
+        S.invLink = location.origin + location.pathname + "?davet=" + code;
+        act("Davet linki oluşturuldu", n, "", "Ayarlar");
+        render();
+      })
+      .catch(e => alertBox("Davet oluşturulamadı", /function|schema/.test(e.message) ? "Sunucu kurulumu eski: kurulum-v10.sql çalıştırılmalı." : "İnternet bağlantısını kontrol edin."))
+      .finally(() => (b.disabled = false));
+    return;
+  }
+  if (a === "invCopy") {
+    navigator.clipboard?.writeText(S.invLink).then(() => toast("Link kopyalandı"), () => toast("Linki elle seçip kopyalayın"));
+    return;
+  }
+  if (a === "invJoin") {
+    const pin = ($("#inv-pin")?.value || "").trim(), err = t => ($("#inv-err").textContent = t);
+    if (!/^\d{4,6}$/.test(pin)) return err("PIN 4–6 rakam olmalı");
+    b.disabled = true;
+    srvRpc("nazura_invite_take", { p_code: S.invCode })
+      .then(r => {
+        if (!r?.ok) throw new Error("used");
+        SRV.sync = r.key;
+        SRV.on = true;
+        SRV.err = "";
+        S.invNew = { n: r.name || "Davetli", role: r.role || "admin", pin };
+        persist();
+        runAct("syJoin", {});
+        // senkron verisi gelince personel kaydı ve "müşterinin hesabı" uyarısı
+        const wait = setInterval(() => {
+          if (!SY.on || !SY.base) return;
+          clearInterval(wait);
+          const u = S.invNew;
+          if (STAFF.some(s => s.pin === u.pin)) u.pin = "";
+          if (u.pin) STAFF.push({ id: Date.now(), n: u.n, role: u.role, pin: u.pin });
+          try {
+            localStorage.setItem("nz-guest-acct", S.rname || "Müşteri");
+          } catch (e) {}
+          act("Davetle bağlandı", `${u.n} · ${ROLES[u.role]?.n || u.role}`, "", "Ayarlar", u.n);
+          persist();
+          history.replaceState(null, "", location.pathname);
+          modal("");
+          alertBox("Bağlandı ✓", u.pin ? `Bu bilgisayar <b>${esc(S.rname || "müşteri")}</b> hesabına bağlandı. Kendi PIN'inizle giriş yapın: <b>${esc(u.n)}</b>.` : "Bağlandı, ama bu PIN başka bir personelde kullanılıyor: hesap sahibinden size personel kaydı açmasını isteyin.");
+        }, 500);
+      })
+      .catch(() => {
+        b.disabled = false;
+        err("Davet linki geçersiz, kullanılmış ya da süresi dolmuş. Yeni link isteyin.");
+      });
+    return;
+  }
+  return false;
+});
+// Davet linkiyle açıldıysa
+(function () {
+  const code = new URLSearchParams(location.search).get("davet");
+  if (!code || !IS_TEST) return;
+  S.invCode = code;
+  const show = () =>
+    modal(`<h2>Davet ile bağlan</h2><p>Bu bilgisayar davet eden restoranın hesabına bağlanacak. Siparişler, kasa, menü, stok — her şey iki tarafta da aynı olacak.</p>
+      <div class="warnbox"><b>Bu bilgisayardaki mevcut veriler silinir</b> ve yerine o hesabın verileri gelir. Önce mevcut veriler dosya olarak indirilir.</div>
+      ${fld("inv-pin", "Kendi PIN'iniz (4–6 rakam)", `<input id="inv-pin" class="num" inputmode="numeric" maxlength="6" type="password" autocomplete="new-password">`)}
+      <div class="err" id="inv-err"></div><button class="btn pri" data-act="invJoin">Bağlan</button><button class="btn ghost" data-act="close">Vazgeç</button>`);
+  if (document.readyState === "complete") setTimeout(show, 600);
+  else addEventListener("load", () => setTimeout(show, 600));
+})();
+// Uyarı şeridi: bu bilgisayar başka birinin (müşterinin) hesabına bağlı
+function guestBanner() {
+  let name = "";
+  try {
+    name = localStorage.getItem("nz-guest-acct") || "";
+  } catch (e) {}
+  const on = !!name && SY.on && !(EXTRA.syncMaster?.dev === SY.dev);
+  let el = document.getElementById("guest-acct");
+  if (!on) return el && el.remove();
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "guest-acct";
+    document.body.prepend(el);
+  }
+  const t = `⚠ DİKKAT · Bu, müşterinin hesabı: ${S.rname || name}. Burada yaptığınız her değişiklik müşteride de görünür.`;
+  if (el.textContent !== t) el.textContent = t;
+}
+setInterval(guestBanner, 1500);
+
 </script>
 
     <style>
@@ -20718,6 +20963,9 @@ ACTIONS.unshift((a, b) => {
 .mtable td b{text-wrap:balance;overflow-wrap:normal;word-break:normal;hyphens:none}
 #view[data-v="stock"] .mtable td:nth-child(2){min-width:200px}#view[data-v="stock"] .mtable td:nth-child(3),#view[data-v="stock"] .mtable td:nth-child(5){white-space:nowrap}#view[data-v="stock"] .mtable th,#view[data-v="stock"] .mtable td{padding-left:8px;padding-right:8px}#view[data-v="stock"] .mtable .acts{gap:4px;flex-wrap:nowrap}#view[data-v="stock"] .mtable .acts .btn{padding-left:10px;padding-right:10px}#view[data-v="stock"] .mtable .acts .iconbtn{padding:0;width:36px}#view[data-v="stock"] .mtable .lvl{min-width:50px}
 #view[data-v="menu"] .mtable td:first-child{min-width:170px}#view[data-v="menu"] .mtable th,#view[data-v="menu"] .mtable td{padding-left:8px;padding-right:8px}#view[data-v="menu"] .mtable td:nth-child(2),#view[data-v="menu"] .mtable td:nth-child(8){white-space:nowrap}
+.ynpay{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.ynpay label{display:grid;gap:4px;font-size:13px;font-weight:600}.ynpay input{padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit}
+#guest-acct{position:sticky;top:0;z-index:9500;background:#b3261e;color:#fff;font:700 15px/1.35 system-ui,-apple-system,sans-serif;text-align:center;padding:10px 14px;letter-spacing:.2px}
+.invlink{display:flex;gap:8px;align-items:center;margin-top:8px}.invlink code{flex:1;min-width:0;overflow:auto;white-space:nowrap;background:var(--surface2);padding:10px 12px;border-radius:10px;font-size:13px}
 </style>
 
     <!-- ============================== js/main.js ============================== -->
