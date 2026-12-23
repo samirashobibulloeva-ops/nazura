@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612231400";
+      const APP_BUILD = "202612231420";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -19415,16 +19415,21 @@ ${qr}</div>
         if (!IS_TEST) return ""; // şimdilik sadece test sürümünde
         const ok = srvReady(),
           m = EXTRA.syncMaster,
-          me = m && m.dev === SY.dev;
-        const st = !SY.on ? '<span class="chip">Kapalı</span>' : SY.err ? `<span class="chip bad">${esc(SY.err)}</span>` : SY.last ? '<span class="chip ok">Açık · güncel</span>' : '<span class="chip warn">Bağlanıyor…</span>';
+          me = m && m.dev === SY.dev,
+          canMake = ok && (!SY.on || me);
+        const st = !SY.on ? '<span class="chip">Bağlı cihaz yok</span>' : SY.err ? `<span class="chip bad">${esc(SY.err)}</span>` : SY.last ? '<span class="chip ok">Bağlı · güncel</span>' : '<span class="chip warn">Bağlanıyor…</span>';
         const peer = SY.peer?.src ? SY.peer.src.split("|")[0] : "";
-        return `<section class="panel sync"><div class="split"><h3>Cihazlar arası senkron</h3>${st}</div>
-          <p class="hint" style="margin:0">Açıkken bu programın <b>tüm verileri</b> (siparişler, kasa, menü, stok, müşteriler, ayarlar) senkronu açık diğer cihazlarla <b>3 saniyede bir</b> eşitlenir. İki cihazda da çalışılabilir; aynı anda yapılan farklı değişikliklerin ikisi de kalır.</p>
-          ${!ok ? '<p class="notice warn" style="margin:0">Önce sunucu bağlantısını açın (Ayarlar → Menü ve QR → Sunucu).</p>' : ""}
-          <div class="row"><label class="tg"><button class="switch ${SY.on ? "on" : ""}" role="switch" aria-checked="${SY.on}" data-act="syOn" ${ok ? "" : "disabled"} aria-label="Senkronu aç"></button> Senkron ${SY.on ? "açık" : "kapalı"}</label>
-          <div class="field" style="margin:0"><label class="lbl" for="sy-name">Bu cihazın adı</label><input id="sy-name" value="${esc(SY.name)}" style="width:200px"></div><button class="btn" data-act="syName">Kaydet</button></div>
-          ${SY.on ? `<p class="hint" style="margin:0">Ana kasa: <b>${m ? esc(m.name) + (me ? " (bu cihaz)" : "") : "—"}</b>. Trendyol/Getir ve QR siparişlerini sadece ana kasa çeker; diğer cihazlarda basılan fişler ana kasanın yazıcısından çıkar.${SY.last ? ` Son eşitleme: <b>${ago(SY.last)}</b>` : ""}${peer ? ` · son yazan: ${esc(peer)}` : ""}</p>
-          ${me ? "" : `<div class="row"><button class="btn" data-act="syMaster">Bu cihazı ana kasa yap</button></div>`}` : ""}</section>${typeof invPanel === "function" ? invPanel() : ""}`;
+        return `<section class="panel sync"><div class="split"><h3>Başka cihaz / kişi bağla</h3>${st}</div>
+          <p class="hint" style="margin:0">Başka bir bilgisayar, tablet ya da telefon bu programın <b>aynı verileriyle</b> (siparişler, kasa, menü, stok, müşteriler) çalışsın istiyorsanız: adını yazın, <b>Link oluştur</b>'a basın ve linki o kişiye gönderin. Link 24 saat geçerli, tek kullanımlık. Bağlanan kişi kendi PIN'ini belirler; işlem geçmişinde onun adı yazar.</p>
+          ${!ok ? '<p class="notice warn" style="margin:0">Önce sunucu bağlantısını açın (Ayarlar → Menü ve QR → Sunucu).</p>' : SY.on && !me ? `<p class="notice warn" style="margin:0">Link oluşturmayı ana kasa yapar: <b>${esc(m?.name || "—")}</b>.</p>` : ""}
+          <div class="row" style="align-items:end;gap:8px;flex-wrap:wrap"><div class="field" style="margin:0"><label class="lbl" for="inv-n">Kim için? (adı)</label><input id="inv-n" maxlength="40" placeholder="Örn. Samira"></div>
+          <div class="field" style="margin:0"><label class="lbl" for="inv-r">Yetkisi</label>${sel("inv-r", Object.entries(ROLES).map(([k, r]) => [k, r.n]), "admin")}</div><button class="btn pri" data-act="invMake" ${canMake ? "" : "disabled"}>Link oluştur</button><button class="btn ghost" data-act="invPrev">Bağlanan kişi ne görür?</button></div>
+          ${me && S.invLink ? `<div class="invlink"><code id="inv-l">${esc(S.invLink)}</code><button class="btn" data-act="invCopy">Kopyala</button></div><p class="hint" style="margin:0">Bu linki sadece davet ettiğiniz kişiye gönderin.</p>` : ""}
+          ${SY.on ? `<p class="hint" style="margin:0">Veriler bağlı cihazlarla <b>3 saniyede bir</b> eşitlenir. Ana kasa: <b>${m ? esc(m.name) + (me ? " (bu cihaz)" : "") : "—"}</b>. Trendyol/Getir ve QR siparişlerini sadece ana kasa çeker.${SY.last ? ` Son eşitleme: <b>${ago(SY.last)}</b>` : ""}${peer ? ` · son yazan: ${esc(peer)}` : ""}</p>` : ""}
+          <details class="syadv"><summary>Gelişmiş</summary>
+          <p class="hint" style="margin:0">Eşitleme ilk link oluşturulunca kendiliğinden açılır. Buradan kapatabilir veya cihazın adını değiştirebilirsiniz.</p>
+          <div class="row"><label class="tg"><button class="switch ${SY.on ? "on" : ""}" role="switch" aria-checked="${SY.on}" data-act="syOn" ${ok ? "" : "disabled"} aria-label="Eşitlemeyi aç/kapat"></button> Eşitleme ${SY.on ? "açık" : "kapalı"}</label>
+          <div class="field" style="margin:0"><label class="lbl" for="sy-name">Bu cihazın adı</label><input id="sy-name" value="${esc(SY.name)}" style="width:200px"></div><button class="btn" data-act="syName">Kaydet</button>${SY.on && !me ? `<button class="btn" data-act="syMaster">Bu cihazı ana kasa yap</button>` : ""}</div></details></section>`;
       }
       ACTIONS.unshift((a, b) => {
         if (a === "syName") {
@@ -20780,13 +20785,31 @@ ACTIONS.unshift((a, b) => {
     const n = ($("#inv-n")?.value || "").trim();
     if (!n) return toast("Kim için olduğunu yazın");
     b.disabled = true;
-    srvRpc("nazura_invite_create", { p_key: SRV.sync, p_name: n, p_role: $("#inv-r")?.value || "admin" })
-      .then(code => {
+    const role = $("#inv-r")?.value || "admin";
+    // eşitleme kapalıysa önce aç (sunucu boşsa bu cihaz ana kasa olur)
+    const ready = SY.on
+      ? Promise.resolve(true)
+      : srvRpc("nazura_sync_ver", { p_key: SRV.sync }).then(v => {
+          if (v && v.ver) {
+            runAct("syOn");
+            return false;
+          }
+          SY.on = true;
+          SY.base = null;
+          SY.baseVer = 0;
+          EXTRA.syncMaster = { dev: SY.dev, name: SY.name };
+          sySave();
+          persist();
+          act("Cihazlar arası senkron", "açıldı (ilk link ile, ana kasa)", "", "Ayarlar");
+          return syTick().then(() => true);
+        });
+    ready
+      .then(go => go && srvRpc("nazura_invite_create", { p_key: SRV.sync, p_name: n, p_role: role }).then(code => {
         S.invLink = location.origin + location.pathname + "?davet=" + code;
         act("Davet linki oluşturuldu", n, "", "Ayarlar");
         render();
-      })
-      .catch(e => alertBox("Davet oluşturulamadı", /function|schema/.test(e.message) ? "Sunucu kurulumu eski: kurulum-v10.sql çalıştırılmalı." : "İnternet bağlantısını kontrol edin."))
+      }))
+      .catch(e => alertBox("Link oluşturulamadı", /function|schema/.test(e.message) ? "Sunucu kurulumu eski: kurulum-v10.sql çalıştırılmalı." : "İnternet bağlantısını kontrol edin."))
       .finally(() => (b.disabled = false));
     return;
   }
@@ -21202,6 +21225,8 @@ ACTIONS.unshift((a, b) => {
 .dntbl td{vertical-align:middle}.dntbl small{display:block}.dntbl .pechip{white-space:nowrap}
 #view .mtable.menu th{white-space:nowrap;font-size:10.5px;letter-spacing:0;padding-left:5px;padding-right:5px}#view .mtable.menu td{padding-left:5px;padding-right:5px}
 #view[data-v="menu"] .mtable.menu td:first-child{min-width:140px}#view .mtable.menu .acts{gap:4px;flex-wrap:nowrap}#view .mtable.menu .acts .btn{padding-left:10px;padding-right:10px}#view .mtable.menu .kar{font-size:10.5px;white-space:nowrap}
+
+.syadv{border-top:1px solid var(--line);padding-top:10px}.syadv summary{cursor:pointer;font-weight:600;color:var(--muted)}.syadv[open] summary{margin-bottom:8px}.syadv>*+*{margin-top:8px}
 </style>
 
     <!-- ============================== js/main.js ============================== -->
