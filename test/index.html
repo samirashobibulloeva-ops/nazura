@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612231640";
+      const APP_BUILD = "202612231645";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -20906,6 +20906,8 @@ function guestBanner() {
     el.setAttribute("role", "alert");
     document.body.prepend(el);
   }
+  const gh = el.offsetHeight + "px";
+  if (document.documentElement.style.getPropertyValue("--ga-h") !== gh) document.documentElement.style.setProperty("--ga-h", gh);
   const nm = S.rname || name;
   if (el.dataset.n !== nm) {
     el.dataset.n = nm;
@@ -21232,7 +21234,7 @@ ACTIONS.unshift((a, b) => {
 .ynpay{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.ynpay label{display:grid;gap:4px;font-size:13px;font-weight:600}.ynpay input{padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit}
 #guest-acct{position:sticky;top:0;z-index:9500;background:#8B000E;color:#fff;font:400 15px/1.35 system-ui,-apple-system,sans-serif;text-align:center;padding:16px 14px 14px;letter-spacing:.2px;display:flex;flex-direction:column;gap:4px;align-items:center}
 #guest-acct{flex-direction:row!important;justify-content:space-between;gap:16px!important;padding:12px 22px!important}#guest-acct .ga-txt{display:flex;flex-direction:column;gap:4px;align-items:center;flex:1}#guest-acct b{font-size:22px;font-weight:800;letter-spacing:.5px}#guest-acct .ga-sign{width:54px;height:48px;flex:none}
-body.guest-on::after{content:"";position:fixed;inset:0;border:10px solid #8B000E;pointer-events:none;z-index:9499}
+body.guest-on::after{content:"";position:fixed;top:var(--ga-h,0px);left:10px;right:10px;bottom:10px;border-radius:12px;box-shadow:0 0 0 60px #8B000E;pointer-events:none;z-index:9499}
 .invlink{display:flex;gap:8px;align-items:center;margin-top:8px}.invlink code{flex:1;min-width:0;overflow:auto;white-space:nowrap;background:var(--surface2);padding:10px 12px;border-radius:10px;font-size:13px}
 
 .plsw{display:grid;grid-template-columns:repeat(10,1fr);gap:8px;margin-top:4px}
