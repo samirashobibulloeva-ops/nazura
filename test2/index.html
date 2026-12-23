@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612231635";
+      const APP_BUILD = "202612231640";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -20909,7 +20909,8 @@ function guestBanner() {
   const nm = S.rname || name;
   if (el.dataset.n !== nm) {
     el.dataset.n = nm;
-    el.innerHTML = `<b>⚠ DİKKAT · MÜŞTERİNİN HESABI: ${esc(nm)}</b><span>Bu senin test programın değil. Burada yaptığın her değişiklik müşteride de görünür.</span>`;
+    const sign = `<svg class="ga-sign" viewBox="0 0 100 90" aria-hidden="true"><path d="M50 6 L95 84 H5 Z" fill="#fff" stroke="#E3202A" stroke-width="10" stroke-linejoin="round"/><path d="M44 30 Q50 26 56 30 L53 60 H47 Z" fill="#111"/><circle cx="50" cy="70" r="5.5" fill="#111"/></svg>`;
+    el.innerHTML = `${sign}<div class="ga-txt"><b>DİKKAT · MÜŞTERİNİN HESABI: ${esc(nm)}</b><span>Bu senin test programın değil. Burada yaptığın her değişiklik müşteride de görünür.</span></div>${sign}`;
   }
 }
 setInterval(guestBanner, 1500);
@@ -21229,9 +21230,9 @@ ACTIONS.unshift((a, b) => {
 #view[data-v="stock"] .mtable td:nth-child(2){min-width:200px}#view[data-v="stock"] .mtable td:nth-child(3),#view[data-v="stock"] .mtable td:nth-child(5){white-space:nowrap}#view[data-v="stock"] .mtable th,#view[data-v="stock"] .mtable td{padding-left:8px;padding-right:8px}#view[data-v="stock"] .mtable .acts{gap:4px;flex-wrap:nowrap}#view[data-v="stock"] .mtable .acts .btn{padding-left:10px;padding-right:10px}#view[data-v="stock"] .mtable .acts .iconbtn{padding:0;width:36px}#view[data-v="stock"] .mtable .lvl{min-width:50px}
 #view[data-v="menu"] .mtable td:first-child{min-width:170px}#view[data-v="menu"] .mtable th,#view[data-v="menu"] .mtable td{padding-left:8px;padding-right:8px}#view[data-v="menu"] .mtable td:nth-child(2),#view[data-v="menu"] .mtable td:nth-child(8){white-space:nowrap}
 .ynpay{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.ynpay label{display:grid;gap:4px;font-size:13px;font-weight:600}.ynpay input{padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit}
-#guest-acct{position:sticky;top:0;z-index:9500;background:#F09642;color:#1f1300;font:400 15px/1.35 system-ui,-apple-system,sans-serif;text-align:center;padding:16px 14px 14px;letter-spacing:.2px;display:flex;flex-direction:column;gap:4px;align-items:center}
-#guest-acct b{font-size:22px;font-weight:800;letter-spacing:.5px}
-body.guest-on::after{content:"";position:fixed;inset:0;border:6px solid #F09642;pointer-events:none;z-index:9499}
+#guest-acct{position:sticky;top:0;z-index:9500;background:#8B000E;color:#fff;font:400 15px/1.35 system-ui,-apple-system,sans-serif;text-align:center;padding:16px 14px 14px;letter-spacing:.2px;display:flex;flex-direction:column;gap:4px;align-items:center}
+#guest-acct{flex-direction:row!important;justify-content:space-between;gap:16px!important;padding:12px 22px!important}#guest-acct .ga-txt{display:flex;flex-direction:column;gap:4px;align-items:center;flex:1}#guest-acct b{font-size:22px;font-weight:800;letter-spacing:.5px}#guest-acct .ga-sign{width:54px;height:48px;flex:none}
+body.guest-on::after{content:"";position:fixed;inset:0;border:10px solid #8B000E;pointer-events:none;z-index:9499}
 .invlink{display:flex;gap:8px;align-items:center;margin-top:8px}.invlink code{flex:1;min-width:0;overflow:auto;white-space:nowrap;background:var(--surface2);padding:10px 12px;border-radius:10px;font-size:13px}
 
 .plsw{display:grid;grid-template-columns:repeat(10,1fr);gap:8px;margin-top:4px}
