@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612231420";
+      const APP_BUILD = "202612231440";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -20837,7 +20837,7 @@ ACTIONS.unshift((a, b) => {
           clearInterval(wait);
           const u = S.invNew;
           if (STAFF.some(s => s.pin === u.pin)) u.pin = "";
-          if (u.pin) STAFF.push({ id: Date.now(), n: u.n, role: u.role, pin: u.pin });
+          if (u.pin) STAFF.push({ id: Date.now(), n: u.n, role: u.role, pin: u.pin, active: true, adv: [], paid: {}, mh: 0 });
           try {
             localStorage.setItem("nz-guest-acct", S.rname || "Müşteri");
           } catch (e) {}
@@ -20856,6 +20856,20 @@ ACTIONS.unshift((a, b) => {
   }
   return false;
 });
+// Eski sürümde davetle eklenen personel "aktif" işaretsiz kaldı (PIN ile giremiyordu): düzelt
+function staffFix() {
+  let ch = false;
+  STAFF.forEach(x => {
+    if (x.active === undefined) {
+      Object.assign(x, { active: true }, x.adv ? {} : { adv: [] }, x.paid ? {} : { paid: {} }, x.mh == null ? { mh: 0 } : {});
+      ch = true;
+    }
+  });
+  if (ch) persist();
+  return ch;
+}
+setTimeout(staffFix, 1500);
+setInterval(staffFix, 10000);
 // Davet linkiyle açıldıysa
 (function () {
   const code = new URLSearchParams(location.search).get("davet");
