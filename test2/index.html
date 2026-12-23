@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612231440";
+      const APP_BUILD = "202612231515";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -11950,7 +11950,7 @@
         modDel: b => ["Menü", "Seçenek grubu silindi", MODS.find(x => x.id === b.dataset.g)?.n],
         katAdd: () => ($("#newkat").value.trim() ? ["Menü", "Kategori eklendi", $("#newkat").value.trim()] : null),
         katDel: b => ["Menü", "Kategori silindi", catName(b.dataset.id)],
-        addGider: () =>
+        _addGiderOld: () =>
           +$("#g-amt").value > 0
             ? [
                 "Kasa ve gider",
@@ -11958,7 +11958,7 @@
                 `${$("#g-cat").value} · ${fmt(+$("#g-amt").value)}${$("#g-note").value ? " · " + $("#g-note").value : ""}`,
               ]
             : null,
-        delGider: b => {
+        _delGiderOld: b => {
           const g = GIDER.find(x => x.id === +b.dataset.id);
           return g ? ["Kasa ve gider", "Gider silindi", `${g.cat} · ${fmt(g.amt)}`] : null;
         },
