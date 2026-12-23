@@ -6380,7 +6380,7 @@
 
       // ---------- Sürüm ve kurulum (PWA) ----------
       // Program internetten açılınca (GitHub/Cloudflare) yeni sürümü kendisi fark eder: "Yeni sürüm var — Yenile".
-      const APP_BUILD = "202612231645";
+      const APP_BUILD = "202612231650";
       const webHosted = () => /^https?:$/.test(location.protocol) && !/claudeusercontent|claude\.ai/.test(location.hostname);
       async function checkUpdate() {
         if (!webHosted() || APP_BUILD === "__BUILD__") return;
@@ -19423,7 +19423,7 @@ ${qr}</div>
           <p class="hint" style="margin:0">Başka bir bilgisayar, tablet ya da telefon bu programın <b>aynı verileriyle</b> (siparişler, kasa, menü, stok, müşteriler) çalışsın istiyorsanız: adını yazın, <b>Link oluştur</b>'a basın ve linki o kişiye gönderin. Link 24 saat geçerli, tek kullanımlık. Bağlanan kişi kendi PIN'ini belirler; işlem geçmişinde onun adı yazar.</p>
           ${!ok ? '<p class="notice warn" style="margin:0">Önce sunucu bağlantısını açın (Ayarlar → Menü ve QR → Sunucu).</p>' : SY.on && !me ? `<p class="notice warn" style="margin:0">Link oluşturmayı ana kasa yapar: <b>${esc(m?.name || "—")}</b>.</p>` : ""}
           <div class="row" style="align-items:end;gap:8px;flex-wrap:wrap"><div class="field" style="margin:0"><label class="lbl" for="inv-n">Kim için? (adı)</label><input id="inv-n" maxlength="40" placeholder="Örn. Samira"></div>
-          <div class="field" style="margin:0"><label class="lbl" for="inv-r">Yetkisi</label>${sel("inv-r", Object.entries(ROLES).map(([k, r]) => [k, r.n]), "admin")}</div><button class="btn pri" data-act="invMake" ${canMake ? "" : "disabled"}>Link oluştur</button><button class="btn ghost" data-act="invPrev">Bağlanan kişi ne görür?</button></div>
+          <div class="field" style="margin:0"><label class="lbl" for="inv-r">Yetkisi</label>${sel("inv-r", Object.entries(ROLES).map(([k, r]) => [k, r.n]), "admin")}</div><label class="chk invw" title="Bağlanan bilgisayarda en üstte kırmızı “MÜŞTERİNİN HESABI” uyarısı ve kırmızı çerçeve görünür"><input type="checkbox" id="inv-w" checked> Uyarı göster <small class="hint">(dışarıdan bağlanan kişi için)</small></label><button class="btn pri" data-act="invMake" ${canMake ? "" : "disabled"}>Link oluştur</button><button class="btn ghost" data-act="invPrev">Bağlanan kişi ne görür?</button></div>
           ${me && S.invLink ? `<div class="invlink"><code id="inv-l">${esc(S.invLink)}</code><button class="btn" data-act="invCopy">Kopyala</button></div><p class="hint" style="margin:0">Bu linki sadece davet ettiğiniz kişiye gönderin.</p>` : ""}
           ${SY.on ? `<p class="hint" style="margin:0">Veriler bağlı cihazlarla <b>3 saniyede bir</b> eşitlenir. Ana kasa: <b>${m ? esc(m.name) + (me ? " (bu cihaz)" : "") : "—"}</b>. Trendyol/Getir ve QR siparişlerini sadece ana kasa çeker.${SY.last ? ` Son eşitleme: <b>${ago(SY.last)}</b>` : ""}${peer ? ` · son yazan: ${esc(peer)}` : ""}</p>` : ""}
           <details class="syadv"><summary>Gelişmiş</summary>
@@ -20785,7 +20785,8 @@ ACTIONS.unshift((a, b) => {
     const n = ($("#inv-n")?.value || "").trim();
     if (!n) return toast("Kim için olduğunu yazın");
     b.disabled = true;
-    const role = $("#inv-r")?.value || "admin";
+    const role = $("#inv-r")?.value || "admin",
+      warn = $("#inv-w")?.checked !== false;
     // eşitleme kapalıysa önce aç (sunucu boşsa bu cihaz ana kasa olur)
     const ready = SY.on
       ? Promise.resolve(true)
@@ -20805,8 +20806,8 @@ ACTIONS.unshift((a, b) => {
         });
     ready
       .then(go => go && srvRpc("nazura_invite_create", { p_key: SRV.sync, p_name: n, p_role: role }).then(code => {
-        S.invLink = location.origin + location.pathname + "?davet=" + code;
-        act("Davet linki oluşturuldu", n, "", "Ayarlar");
+        S.invLink = location.origin + location.pathname + "?davet=" + code + (warn ? "&u=1" : "");
+        act("Davet linki oluşturuldu", `${n}${warn ? " · uyarılı" : ""}`, "", "Ayarlar");
         render();
       }))
       .catch(e => alertBox("Link oluşturulamadı", /function|schema/.test(e.message) ? "Sunucu kurulumu eski: kurulum-v10.sql çalıştırılmalı." : "İnternet bağlantısını kontrol edin."))
@@ -20839,7 +20840,8 @@ ACTIONS.unshift((a, b) => {
           if (STAFF.some(s => s.pin === u.pin)) u.pin = "";
           if (u.pin) STAFF.push({ id: Date.now(), n: u.n, role: u.role, pin: u.pin, active: true, adv: [], paid: {}, mh: 0 });
           try {
-            localStorage.setItem("nz-guest-acct", S.rname || "Müşteri");
+            if (S.invWarn) localStorage.setItem("nz-guest-acct", S.rname || "Müşteri");
+            else localStorage.removeItem("nz-guest-acct");
           } catch (e) {}
           act("Davetle bağlandı", `${u.n} · ${ROLES[u.role]?.n || u.role}`, "", "Ayarlar", u.n);
           persist();
@@ -20875,6 +20877,7 @@ setInterval(staffFix, 10000);
   const code = new URLSearchParams(location.search).get("davet");
   if (!code || !IS_TEST) return;
   S.invCode = code;
+  S.invWarn = new URLSearchParams(location.search).get("u") === "1";
   const show = () => invJoinModal();
   if (document.readyState === "complete") setTimeout(show, 600);
   else addEventListener("load", () => setTimeout(show, 600));
@@ -21256,6 +21259,8 @@ body.guest-on::after{content:"";position:fixed;top:var(--ga-h,0px);left:10px;rig
 #view[data-v="menu"] .mtable.menu td:first-child{min-width:140px}#view .mtable.menu .acts{gap:4px;flex-wrap:nowrap}#view .mtable.menu .acts .btn{padding-left:10px;padding-right:10px}#view .mtable.menu .kar{font-size:10.5px;white-space:nowrap}
 
 .syadv{border-top:1px solid var(--line);padding-top:10px}.syadv summary{cursor:pointer;font-weight:600;color:var(--muted)}.syadv[open] summary{margin-bottom:8px}.syadv>*+*{margin-top:8px}
+
+.invw{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer}.invw input{width:18px;height:18px}
 </style>
 
     <!-- ============================== js/main.js ============================== -->
